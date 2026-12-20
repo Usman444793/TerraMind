@@ -1,0 +1,220 @@
+import { getFertilityPillClass } from '../utils/fertilityStyle';
+
+export function SoilHealthGauge({ sample }) {
+  const score = Math.max(0, Math.min(100, Number(sample?.soilHealthScore ?? 0)));
+  const radius = 62;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (score / 100) * circumference;
+
+  const strokeColor =
+    score >= 75 ? '#10B981' : score >= 50 ? '#F59E0B' : '#D41514';
+
+  const topCrops = Array.isArray(sample?.topCrops) ? sample.topCrops : [];
+  const sc = sample?.soilConstraints || null;
+  const isProvisional =
+    sample?.recommendationStatus === 'PROVISIONAL_REQUIRES_EXPERT_VERIFICATION' ||
+    Boolean(sample?.agronomistReviewRequired);
+
+  return (
+    <div className="glass-panel" style={{ padding: 24 }}>
+      {isProvisional && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: 'rgba(212,21,20,0.14)',
+            border: '1px solid rgba(212,21,20,0.55)',
+            color: '#ffb4b4',
+            fontSize: '0.79rem',
+            lineHeight: 1.5
+          }}
+        >
+          <strong>PROVISIONAL — AGRONOMIST VERIFICATION REQUIRED:</strong> This sample falls outside the validated domain or exhibits a critical soil constraint ({sample.fertilityClass}). Crop probabilities are provisional benchmark scores, not guaranteed harvest rates.
+        </div>
+      )}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
+        <div>
+          <span className="micro-eyebrow" style={{ marginBottom: 4 }}>
+            ML + AGRONOMY RULES ({sample.ruleEngineVersion || 'TM-AGRO-2.0.0'})
+          </span>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-strong)' }}>
+            Sample {sample.sampleCode}
+          </h3>
+          <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: 2 }}>
+            {sample.region || 'Field Sample'} • {sample.soilTexture} • {sample.season}
+            {sample.qcStatus ? ` • QC: ${sample.qcStatus}` : ''}
+          </div>
+        </div>
+        <span className={getFertilityPillClass(sample.fertilityClass)}>
+          {sample.fertilityClass} ({((sample.fertilityConfidence || 0) * 100).toFixed(1)}%)
+        </span>
+      </div>
+
+      {/* Multi-Axis Scientific Soil Constraint Strip (Acidity vs Salinity vs Sodicity) */}
+      {sc && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+            gap: 8,
+            marginBottom: 18,
+            padding: 12,
+            borderRadius: 10,
+            background: 'var(--card-inner)',
+            border: '1px solid var(--border)'
+          }}
+        >
+          <div>
+            <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>SOIL REACTION (pH)</div>
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-strong)', marginTop: 2 }}>
+              {sc.soil_reaction?.class || '—'}
+            </div>
+          </div>
+          <div>
+            <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>SALINITY (USDA ECe)</div>
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-strong)', marginTop: 2 }}>
+              {sc.salinity?.class || '—'}
+            </div>
+          </div>
+          <div>
+            <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>SODICITY (SAR / ESP)</div>
+            <div
+              style={{
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                color: sc.sodicity?.measured ? 'var(--accent-emerald-text)' : 'var(--accent-amber-text)',
+                marginTop: 2
+              }}
+            >
+              {sc.sodicity?.class || 'Unverified (SAR/ESP Not Measured)'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 26, alignItems: 'center' }}>
+        {/* Radial SVG Gauge */}
+        <div style={{ position: 'relative', width: 152, height: 152, margin: '0 auto' }}>
+          <svg width="152" height="152" viewBox="0 0 152 152" style={{ transform: 'rotate(-90deg)' }}>
+            <circle cx="76" cy="76" r={radius} fill="none" stroke="var(--track-bg)" strokeWidth="10" />
+            <circle
+              cx="76"
+              cy="76"
+              r={radius}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth="10"
+              strokeDasharray={circumference}
+              strokeDashoffset={offset}
+              strokeLinecap="round"
+              style={{ transition: 'stroke-dashoffset 0.7s ease' }}
+            />
+          </svg>
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <span className="font-display" style={{ fontSize: '2.1rem', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1 }}>
+              {score.toFixed(0)}
+            </span>
+            <span className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--muted)', letterSpacing: '0.1em', marginTop: 4 }}>
+              HEALTH INDEX
+            </span>
+          </div>
+        </div>
+
+        {/* Top-3 Recommended Crops */}
+        <div>
+          <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--chrome)', marginBottom: 12, fontWeight: 600 }}>
+            Top-3 Crop Suitability Rankings {isProvisional ? '(Provisional Only)' : '(Model Benchmark Score)'}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {topCrops.map((c, idx) => {
+              const pct = Math.min(100, Math.max(2, Number(c.confidence || 0) * 100));
+              const isPrimary = idx === 0;
+              return (
+                <div key={c.crop}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: '0.88rem' }}>
+                    <span style={{ fontWeight: isPrimary ? 700 : 500, color: isPrimary ? 'var(--text-strong)' : 'var(--chrome)', textTransform: 'capitalize' }}>
+                      #{c.rank || idx + 1} {c.crop} {c.is_provisional ? '• Provisional' : ''}
+                    </span>
+                    <span className="font-mono" style={{ color: isPrimary ? 'var(--accent-crimson-text)' : 'var(--chrome)', fontWeight: 600 }}>
+                      {pct.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div style={{ height: 8, background: 'var(--track-bg)', borderRadius: 99, overflow: 'hidden', border: '1px solid var(--border)' }}>
+                    <div
+                      style={{
+                        width: `${pct}%`,
+                        height: '100%',
+                        borderRadius: 99,
+                        background: isPrimary
+                          ? 'linear-gradient(90deg, #D41514, #ff4745)'
+                          : 'linear-gradient(90deg, #52525b, #a1a1aa)',
+                        transition: 'width 0.6s ease'
+                      }}
+                    />
+                  </div>
+                  {c.suitability_factors && (
+                    <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)', marginTop: 4 }}>
+                      Salinity Yield {(Number(c.suitability_factors.maas_hoffman_salinity_yield || 0) * 100).toFixed(0)}% • pH {(Number(c.suitability_factors.ph_niche_match || 0) * 100).toFixed(0)}% • Climate {(Number(c.suitability_factors.temperature_niche_match || 0) * 100).toFixed(0)}% • NPK {(Number(c.suitability_factors.nutrient_supply_fit || 0) * 100).toFixed(0)}%
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {sc?.sqi_breakdown?.components && (
+        <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+            <span className="font-mono" style={{ fontSize: '0.64rem', color: 'var(--muted)' }}>
+              DYNAMIC USDA-NRCS SOIL QUALITY INDEX (SQI) BREAKDOWN
+            </span>
+            <span className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--accent-crimson-text)', fontWeight: 700 }}>
+              Limiting Factor: {sc.sqi_breakdown.limiting_factor} ({sc.sqi_breakdown.limiting_factor_score}/100)
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: 6 }}>
+            {[
+              ['pH Score', sc.sqi_breakdown.components.ph_score],
+              ['Salinity (EC)', sc.sqi_breakdown.components.salinity_score],
+              ['Sodicity', sc.sqi_breakdown.components.sodicity_score],
+              ['Organic C', sc.sqi_breakdown.components.organic_carbon_score],
+              ['NPK Fit', sc.sqi_breakdown.components.nutrient_score]
+            ].map(([label, val]) => (
+              <div key={label} style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px' }}>
+                <div className="font-mono" style={{ fontSize: '0.6rem', color: 'var(--muted)' }}>{label}</div>
+                <div className="font-mono" style={{ fontSize: '0.78rem', fontWeight: 700, color: Number(val) >= 70 ? 'var(--accent-emerald-text)' : Number(val) >= 45 ? 'var(--accent-amber-text)' : 'var(--accent-crimson-text)' }}>
+                  {val}/100
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {sc?.sodicity?.ml_triage_screening && (
+        <div className="font-mono" style={{ marginTop: 10, fontSize: '0.66rem', color: 'var(--info)' }}>
+          USDA 50k Zero-Leakage Sodicity Triage: {sc.sodicity.ml_triage_screening.triage_tier} ({(Number(sc.sodicity.ml_triage_screening.triage_probability || 0) * 100).toFixed(1)}% signal — lab SAR/ESP still required)
+        </div>
+      )}
+
+      {Array.isArray(sc?.missing_parameters) && sc.missing_parameters.length > 0 && (
+        <div className="font-mono" style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: '0.67rem', color: 'var(--accent-amber-text)' }}>
+          Unmeasured Lab Tests (NEVER assumed zero): {sc.missing_parameters.join(' • ')}
+        </div>
+      )}
+    </div>
+  );
+}

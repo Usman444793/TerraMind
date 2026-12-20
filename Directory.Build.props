@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- Prevent 3-5 minute Visual Studio build hangs when api.nuget.org audit/index is slow -->
+    <NuGetAudit>false</NuGetAudit>
+    <RestoreIgnoreFailedSources>true</RestoreIgnoreFailedSources>
+    <DisableFastUpToDateCheck>false</DisableFastUpToDateCheck>
+  </PropertyGroup>
+</Project>

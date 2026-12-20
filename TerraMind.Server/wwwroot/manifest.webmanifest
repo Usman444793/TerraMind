@@ -1,0 +1,16 @@
+{
+  "name": "TerraMind — Enterprise Soil Intelligence",
+  "short_name": "TerraMind",
+  "description": "AI Soil Fertility Classification, Crop ROI Recommendation, SHAP XAI, NASA Climate Auto-Fill, Vision Fusion & Gemini MCP.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080808",
+  "theme_color": "#D41514",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

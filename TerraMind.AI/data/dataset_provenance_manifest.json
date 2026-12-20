@@ -1,0 +1,77 @@
+{
+  "generated_at_utc": "2026-12-20T09:26:26.543403+00:00",
+  "architecture": "TerraMind Global Soil Intelligence \u2014 Strict 3-Tier Provenance Separation (Zero Synthetic Rows in Tier 1/2)",
+  "files": {
+    "tier2_global_lab": {
+      "path": "tier2_isric_wosis_global_lab.csv",
+      "source": "ISRIC WoSIS 2023 December Full Snapshot",
+      "rows": 91032,
+      "unique_profiles": 91032,
+      "countries": 156,
+      "sha256": "5f38f9b3bacdbe1cf283feb1500a6dd46d6cb157c0540279f1294414a9082fa0",
+      "observation_type": "Lab_Observed_Global"
+    },
+    "tier2_south_asia_validation": {
+      "path": "tier2_isric_wosis_south_asia_validation.csv",
+      "source": "ISRIC WoSIS 2023 December \u2014 South Asia & Pakistan Holdout",
+      "rows": 313,
+      "countries": {
+        "India": 161,
+        "Pakistan": 79,
+        "Afghanistan": 19,
+        "Nepal": 17,
+        "Sri Lanka": 17,
+        "Bangladesh": 14,
+        "Jammu and Kashmir": 6
+      },
+      "sha256": "ee8489501cd1ffb1939746a6f46fbd82b75edf311c49f6b66fd72993bffe490f",
+      "observation_type": "Lab_Observed_Regional_Holdout"
+    },
+    "tier2_usda_ssurgo_topsoil": {
+      "path": "tier2_usda_ssurgo_topsoil.csv",
+      "source": "USDA NRCS SSURGO Soil Characterization Database (Table.txt)",
+      "rows": 150805,
+      "survey_areas": 1412,
+      "states": 27,
+      "sha256": "969d4ac5f225128e191b2c02374ca15dc3aed9cb9bd28874196629e38746cc80",
+      "observation_type": "USDA_Observed_Horizon_Characterization",
+      "sar_non_null": 147381,
+      "esp_non_null": 55851,
+      "gypsum_non_null": 148118
+    },
+    "tier2_lucas_texture": {
+      "path": "LUCAS_Text_All_10032025.csv",
+      "source": "EU JRC LUCAS Laboratory Texture Database",
+      "rows": 27819,
+      "observation_type": "Lab_Observed_EU_Texture"
+    },
+    "tier1_punjab_lab_template": {
+      "path": "tier1_punjab_lab_template.csv",
+      "purpose": "Schema-locked Tier 1 ingestion template for Professor / Soil Survey of Punjab laboratory CSVs"
+    }
+  },
+  "total_real_soil_profiles_curated": 269656,
+  "top_wosis_countries": {
+    "United States of America": 34403,
+    "Australia": 14236,
+    "Belgium": 6645,
+    "Mexico": 2481,
+    "France": 2273,
+    "Switzerland": 2260,
+    "Botswana": 1886,
+    "South Africa": 1663,
+    "Benin": 1432,
+    "United Republic of Tanzania": 1269,
+    "Ethiopia": 1225,
+    "Malawi": 1140,
+    "Angola": 1116,
+    "Nigeria": 1081,
+    "Niger": 928
+  },
+  "scientific_guarantees": [
+    "Zero synthetic rows in any Tier 2 master file.",
+    "1 representative topsoil horizon per unique soil profile/component to prevent within-profile data leakage.",
+    "Explicit NaN missingness preserved across every soil chemistry parameter (never zero-filled).",
+    "Spatial GroupKFold CV grouped strictly by Country (WoSIS) and Soil Survey State/Area (USDA SSURGO)."
+  ]
+}

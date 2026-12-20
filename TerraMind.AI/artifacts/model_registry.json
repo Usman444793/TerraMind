@@ -1,0 +1,48 @@
+{
+  "registry_version": "2.0.0",
+  "model_release_id": "terramind-ml-v2.0.0-dev",
+  "trained_at_utc": "2026-12-20T16:48:46.941143+00:00",
+  "approval_status": "DEVELOPMENT_BENCHMARK_PENDING_PROFESSOR_LAB_SIGNOFF",
+  "random_seed": 42,
+  "feature_schema_version": "terramind-features-v2.0",
+  "rule_engine_version": "TM-AGRO-2.0.0",
+  "artifacts": {
+    "crop_model.joblib": {
+      "file": "crop_model.joblib",
+      "sha256": "fb899221485ece8864b71b153219968c6174f0d48a8a9ececef0ede290378445"
+    },
+    "fertility_model.joblib": {
+      "file": "fertility_model.joblib",
+      "sha256": "bc9f692669627e2491bb6fe8cedb811e21a2866ac61384ab615207559b073546"
+    },
+    "crop_label_encoder.joblib": {
+      "file": "crop_label_encoder.joblib",
+      "sha256": "849e4040b5b2750c052caf208ff1a207bb491a48d563732c5582f1f3318a3695"
+    },
+    "fertility_label_encoder.joblib": {
+      "file": "fertility_label_encoder.joblib",
+      "sha256": "c3d6ffb04ead5df99799e8a236a2c73a6e7eacaa407948c011ae29eca7114bce"
+    },
+    "embedding_scaler.joblib": {
+      "file": "embedding_scaler.joblib",
+      "sha256": "eec83b212d38c19c991b3891a05477a1c8588779eed9129a08e9c9a14243a850"
+    },
+    "ood_detector.joblib": {
+      "file": "ood_detector.joblib",
+      "sha256": "9bc70590c0e2dec16dca139af69cdf64e50517f8d5ad38006e8015ee2f6ceb31"
+    },
+    "reference_stats.json": {
+      "file": "reference_stats.json",
+      "sha256": "351a5e298fb40dccc37274d16f0d72b0aeacd4785347382df0352687ab034fb4"
+    },
+    "benchmarks.json": {
+      "file": "benchmarks.json",
+      "sha256": "8d6c58a6ae1bf3cd57b72a99d72b13d589ed6c7e1fb69d5302b12ab0d9ef6a40"
+    }
+  },
+  "datasets": {
+    "tier2_isric_wosis_global_lab.csv": "5f38f9b3bacdbe1cf283feb1500a6dd46d6cb157c0540279f1294414a9082fa0",
+    "tier2_isric_wosis_south_asia_validation.csv": "ee8489501cd1ffb1939746a6f46fbd82b75edf311c49f6b66fd72993bffe490f",
+    "crop_recommendation_kaggle.csv": "808e1d84a544647f1ab2fdae04f434b1842692d6be09eee18a5c2d43eb78d77c"
+  }
+}

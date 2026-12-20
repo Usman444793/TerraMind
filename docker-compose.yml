@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: terramind-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-terramind}
+      POSTGRES_USER: ${POSTGRES_USER:-terramind_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ChangeMeStrongPgPass2026!}
+    ports:
+      - "5432:5432"
+    volumes:
+      - terramind_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-terramind_admin} -d ${POSTGRES_DB:-terramind}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  terramind-ai:
+    build:
+      context: ./TerraMind.AI
+      dockerfile: Dockerfile
+    container_name: terramind-ai
+    restart: unless-stopped
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      TERRAMIND_AI_INTERNAL_KEY: ${TERRAMIND_AI_INTERNAL_KEY:-terramind-internal-zero-trust-key-2026}
+      ALLOWED_ORIGINS: "http://localhost:8080,https://localhost:7273"
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  terramind-server:
+    build:
+      context: .
+      dockerfile: TerraMind.Server/Dockerfile
+    container_name: terramind-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      terramind-ai:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-terramind};Username=${POSTGRES_USER:-terramind_admin};Password=${POSTGRES_PASSWORD:-ChangeMeStrongPgPass2026!}"
+      AiService__BaseUrl: "http://terramind-ai:8001"
+      AiService__InternalApiKey: "${TERRAMIND_AI_INTERNAL_KEY:-terramind-internal-zero-trust-key-2026}"
+      Jwt__SigningKey: "${TERRAMIND_JWT_SECRET:-ReplaceWithAtLeast64CharacterRandomProductionJwtSigningKey2026!!}"
+      Security__EncryptionKey: "${TERRAMIND_ENCRYPTION_KEY:-ReplaceWith32ByteBase64ProductionAes256GcmKey2026!}"
+      Authentication__Google__ClientId: "${GOOGLE_CLIENT_ID:-}"
+      Authentication__Google__ClientSecret: "${GOOGLE_CLIENT_SECRET:-}"
+      Authentication__Facebook__AppId: "${META_APP_ID:-}"
+      Authentication__Facebook__AppSecret: "${META_APP_SECRET:-}"
+    ports:
+      - "8080:8080"
+
+volumes:
+  terramind_pgdata:

@@ -1,0 +1,45 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".env.example" />
+    <File Path=".github/workflows/ci.yml" />
+    <File Path="Directory.Build.props" />
+    <File Path="docker-compose.yml" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/TerraMind.AI/">
+    <File Path="TerraMind.AI/Dockerfile" />
+    <File Path="TerraMind.AI/pytest.ini" />
+    <File Path="TerraMind.AI/requirements.txt" />
+  </Folder>
+  <Folder Name="/TerraMind.AI/app/">
+    <File Path="TerraMind.AI/app/main.py" />
+    <File Path="TerraMind.AI/app/schemas.py" />
+  </Folder>
+  <Folder Name="/TerraMind.AI/app/services/">
+    <File Path="TerraMind.AI/app/services/drift_service.py" />
+    <File Path="TerraMind.AI/app/services/gemini_mcp_service.py" />
+    <File Path="TerraMind.AI/app/services/inference_service.py" />
+    <File Path="TerraMind.AI/app/services/vision_service.py" />
+  </Folder>
+  <Folder Name="/TerraMind.AI/mcp_server/">
+    <File Path="TerraMind.AI/mcp_server/agronomy_mcp.py" />
+    <File Path="TerraMind.AI/mcp_server/geo_and_roi_mcp.py" />
+  </Folder>
+  <Folder Name="/TerraMind.AI/ml/">
+    <File Path="TerraMind.AI/ml/features.py" />
+    <File Path="TerraMind.AI/ml/train_pipeline.py" />
+  </Folder>
+  <Folder Name="/TerraMind.AI/tests/">
+    <File Path="TerraMind.AI/tests/test_terramind_ai.py" />
+  </Folder>
+  <Folder Name="/TerraMind.AI/data/">
+    <File Path="TerraMind.AI/data/crop_recommendation_kaggle.csv" />
+    <File Path="TerraMind.AI/data/terramind_soil_fertility_dataset.csv" />
+  </Folder>
+  <Project Path="terramind.client/terramind.client.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="TerraMind.Server/TerraMind.Server.csproj" />
+  <Project Path="TerraMind.Tests/TerraMind.Tests.csproj" />
+</Solution>

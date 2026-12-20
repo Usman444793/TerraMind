@@ -1,0 +1,588 @@
+using TerraMind.Server.Application.DTOs;
+
+namespace TerraMind.Server.Infrastructure.AI;
+
+/// <summary>
+/// TerraMind.AgronomyEngine (v2.0.0) — Deterministic, traceable soil science & farm economics engine.
+/// Mirrors TerraMind.AI/app/services/agronomy_rules_engine.py so both online FastAPI and standalone
+/// ASP.NET Core paths enforce identical USDA Handbook 60 / FAO / NFDC-PARC scientific invariants.
+/// </summary>
+public static class ScientificAgronomyEngine
+{
+    public const string RuleEngineVersion = "TM-AGRO-2.0.0";
+    public const string PriceTableVersion = "NFDC-PARC-Punjab-Ref-2026Q1";
+    public const string PriceTableDisclaimer =
+        "Reference benchmark prices (NFDC/PARC & Punjab Crop Reporting Service 2025-2026); " +
+        "NOT a live mandi feed. Verify against local district market rates before procurement.";
+    public const double UsdToPkr = 278.5;
+
+    private sealed record CropBench(
+        double NReq, double P2O5Req, double K2OReq,
+        double PhMin, double PhMax, double EcMax,
+        double YieldTHa, double PriceUsdT,
+        double SeedUsdHa, double IrrigUsdHa, double LabourMachUsdHa, double PrepTransUsdHa);
+
+    private static readonly Dictionary<string, CropBench> Benchmarks = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["rice"]        = new(120, 60, 60, 5.5, 7.5, 3.0, 4.4, 340, 52, 185, 265, 95),
+        ["maize"]       = new(135, 65, 55, 5.8, 7.5, 1.8, 6.2, 225, 78, 120, 215, 85),
+        ["wheat"]       = new(120, 60, 40, 6.0, 8.2, 6.0, 3.8, 285, 60, 105, 190, 75),
+        ["barley"]      = new(90,  45, 35, 6.0, 8.5, 8.0, 3.4, 245, 48, 75,  165, 65),
+        ["mustard"]     = new(85,  45, 35, 6.0, 8.2, 4.5, 1.6, 680, 32, 65,  145, 55),
+        ["sugarcane"]   = new(175, 85, 95, 5.8, 8.0, 1.7, 72.0, 38, 240, 295, 420, 260),
+        ["cotton"]      = new(115, 55, 50, 6.0, 8.3, 7.7, 2.4, 780, 55, 145, 310, 95),
+        ["chickpea"]    = new(25,  55, 35, 6.0, 8.0, 2.0, 1.4, 780, 68, 55,  145, 55),
+        ["lentil"]      = new(25,  50, 30, 6.0, 8.0, 2.0, 1.2, 840, 64, 50,  140, 50),
+        ["mungbean"]    = new(25,  45, 30, 6.2, 7.8, 1.8, 1.1, 880, 50, 65,  135, 50),
+        ["blackgram"]   = new(25,  45, 30, 6.0, 7.8, 2.0, 1.0, 860, 48, 60,  135, 48),
+        ["kidneybeans"] = new(35,  60, 40, 5.8, 7.2, 1.5, 1.6, 820, 72, 85,  165, 60),
+        ["pigeonpeas"]  = new(25,  50, 30, 5.5, 7.8, 2.5, 1.5, 790, 45, 65,  145, 55),
+        ["mothbeans"]   = new(20,  40, 25, 6.0, 8.2, 3.5, 0.9, 760, 38, 45,  115, 42),
+        ["banana"]      = new(180, 75, 200, 5.5, 7.5, 2.0, 24.0, 220, 420, 340, 620, 310),
+        ["mango"]       = new(100, 50, 100, 5.5, 7.8, 2.5, 10.5, 440, 260, 240, 450, 230),
+        ["grapes"]      = new(90,  65, 130, 6.0, 7.8, 2.5, 14.0, 460, 480, 290, 680, 290),
+        ["watermelon"]  = new(100, 50, 80,  6.0, 7.5, 2.5, 22.0, 135, 135, 175, 310, 185),
+        ["muskmelon"]   = new(95,  50, 75,  6.0, 7.6, 2.5, 16.0, 175, 130, 165, 290, 165),
+        ["apple"]       = new(85,  50, 110, 5.8, 7.0, 1.8, 13.0, 490, 410, 260, 610, 270),
+        ["orange"]      = new(100, 55, 90,  5.8, 7.6, 2.0, 16.0, 310, 340, 250, 490, 240),
+        ["papaya"]      = new(140, 65, 120, 6.0, 7.2, 2.0, 28.0, 165, 210, 240, 440, 210),
+        ["coconut"]     = new(90,  45, 120, 5.5, 8.0, 4.0, 8.5,  410, 260, 190, 380, 180),
+        ["jute"]        = new(80,  40, 40,  5.5, 7.5, 2.5, 2.5,  470, 42,  105, 245, 85),
+        ["coffee"]      = new(110, 45, 95,  5.0, 6.5, 1.5, 1.5,  2250, 390, 240, 580, 210),
+        ["pomegranate"] = new(85,  45, 80,  5.8, 8.2, 4.5, 11.5, 480, 360, 230, 470, 215),
+    };
+
+    public sealed record ConstraintSummary(
+        string PrimaryConstraintClass,
+        string OverallRiskLevel,
+        string ReactionClass,
+        string SalinityClass,
+        string SodicityClass,
+        bool ConfirmedSodic,
+        bool SuspectedSodic,
+        bool SodicityMeasured,
+        bool HumanReviewRequired,
+        List<string> HumanReviewReasons,
+        List<string> MissingParameters,
+        List<object> Constraints,
+        List<string> ExtendedFindings,
+        Dictionary<string, object> Payload);
+
+    public static ConstraintSummary ClassifySoilConstraints(AnalyzeSoilRequest s)
+    {
+        var missing = new List<string>();
+        var constraints = new List<object>();
+        var reviewReasons = new List<string>();
+        var extended = new List<string>();
+
+        // 1. Soil Reaction (pH)
+        string reactionClass, reactionSev;
+        if (s.Ph < 4.5)
+        {
+            reactionClass = "Ultra-Acidic (Severe Al/Mn Toxicity Risk)";
+            reactionSev = "Critical";
+            constraints.Add(new { axis = "Acidity", severity = "Critical", rule_id = "FAO-PH-01", diagnosis = $"Extreme soil acidity (pH {s.Ph:F2} < 4.5): severe Al/Mn toxicity risk; agricultural liming required." });
+            reviewReasons.Add($"Extreme soil acidity (pH {s.Ph:F2}) requires lab SMP/Sikora lime-requirement buffer test before sowing.");
+        }
+        else if (s.Ph < 5.5)
+        {
+            reactionClass = "Strongly Acidic";
+            reactionSev = "High";
+            constraints.Add(new { axis = "Acidity", severity = "High", rule_id = "FAO-PH-02", diagnosis = $"Strongly acidic soil (pH {s.Ph:F2}): P fixation and Ca/Mg deficiency likely; liming advised." });
+            reviewReasons.Add($"Strongly acidic pH ({s.Ph:F2}) requires agronomic liming plan.");
+        }
+        else if (s.Ph < 6.0) { reactionClass = "Moderately Acidic"; reactionSev = "Moderate"; }
+        else if (s.Ph < 6.5) { reactionClass = "Slightly Acidic"; reactionSev = "Low"; }
+        else if (s.Ph <= 7.5) { reactionClass = "Neutral / Optimal"; reactionSev = "None"; }
+        else if (s.Ph <= 8.0) { reactionClass = "Slightly Alkaline"; reactionSev = "Low"; }
+        else if (s.Ph <= 8.5)
+        {
+            reactionClass = "Moderately Alkaline";
+            reactionSev = "Moderate";
+            constraints.Add(new { axis = "Alkalinity", severity = "Moderate", rule_id = "FAO-PH-07", diagnosis = $"Moderately alkaline soil (pH {s.Ph:F2}): reduced P, Zn, Fe, and B bioavailability." });
+        }
+        else
+        {
+            reactionClass = "Strongly Alkaline";
+            reactionSev = "High";
+            constraints.Add(new { axis = "Alkalinity", severity = "High", rule_id = "FAO-PH-08", diagnosis = $"Strongly alkaline soil (pH {s.Ph:F2} > 8.5): micronutrient lockup and potential sodium carbonate dominance." });
+            reviewReasons.Add($"Strongly alkaline soil (pH {s.Ph:F2} > 8.5) requires specialist verification.");
+        }
+
+        // 2. Salinity (USDA ECe)
+        string salinityClass, salinitySev;
+        if (s.Ec < 2.0) { salinityClass = "Non-Saline"; salinitySev = "None"; }
+        else if (s.Ec < 4.0)
+        {
+            salinityClass = "Slightly Saline";
+            salinitySev = "Low";
+            constraints.Add(new { axis = "Salinity", severity = "Low", rule_id = "USDA-EC-02", diagnosis = $"Slightly saline (EC {s.Ec:F2} dS/m): salt-sensitive legumes may see mild yield decline." });
+        }
+        else if (s.Ec < 8.0)
+        {
+            salinityClass = "Moderately Saline";
+            salinitySev = "High";
+            constraints.Add(new { axis = "Salinity", severity = "High", rule_id = "USDA-EC-03", diagnosis = $"Moderately saline (EC {s.Ec:F2} dS/m): restrict to salt-tolerant crops with leaching irrigation." });
+            reviewReasons.Add($"Moderately saline soil (EC {s.Ec:F2} dS/m) requires leaching fraction & irrigation water ECw test.");
+        }
+        else if (s.Ec < 16.0)
+        {
+            salinityClass = "Strongly Saline";
+            salinitySev = "Critical";
+            constraints.Add(new { axis = "Salinity", severity = "Critical", rule_id = "USDA-EC-04", diagnosis = $"Strongly saline (EC {s.Ec:F2} dS/m): severe osmotic stress; drainage & leaching required." });
+            reviewReasons.Add($"Critical salinity (EC {s.Ec:F2} dS/m) requires reclamation specialist sign-off.");
+        }
+        else
+        {
+            salinityClass = "Very Strongly Saline";
+            salinitySev = "Critical";
+            constraints.Add(new { axis = "Salinity", severity = "Critical", rule_id = "USDA-EC-05", diagnosis = $"Very strongly saline (EC {s.Ec:F2} dS/m >= 16): unsuitable for crops without reclamation." });
+            reviewReasons.Add($"Extreme salinity (EC {s.Ec:F2} dS/m) renders conventional crop recommendations unsafe.");
+        }
+
+        // 3. Sodicity (USDA Handbook 60 — SAR >= 13 or ESP >= 15%; EXPLICIT MISSINGNESS + Gapon consistency check!)
+        bool sodicityMeasured = s.Sar.HasValue || s.EspPct.HasValue;
+        bool confirmedSodic = false;
+        bool suspectedSodic = false;
+        bool sarEspInconsistent = false;
+        if (s.Sar.HasValue && s.EspPct.HasValue)
+        {
+            double gapon = -0.0126 + 0.01475 * s.Sar.Value;
+            double expectedEsp = gapon > -0.95 ? Math.Clamp(100.0 * gapon / (1.0 + gapon), 0.0, 100.0) : 0.0;
+            if (Math.Abs(s.EspPct.Value - expectedEsp) >= 10.0)
+            {
+                sarEspInconsistent = true;
+                constraints.Add(new
+                {
+                    axis = "Data Consistency",
+                    severity = "High",
+                    rule_id = "USDA-SAR-ESP-MISMATCH",
+                    diagnosis = $"Chemical inconsistency between SAR ({s.Sar.Value:F1}) and ESP ({s.EspPct.Value:F1}%): USDA Gapon equilibrium predicts ESP ≈ {expectedEsp:F1}%. Verify lab units before applying gypsum."
+                });
+                reviewReasons.Add($"SAR ({s.Sar.Value:F1}) vs ESP ({s.EspPct.Value:F1}%) mismatch (expected ESP ≈ {expectedEsp:F1}%): re-verify lab sheet.");
+            }
+        }
+        string sodicityClass, sodicitySev;
+        if (sodicityMeasured)
+        {
+            if ((s.EspPct ?? 0) >= 15.0 || (s.Sar ?? 0) >= 13.0)
+            {
+                confirmedSodic = true;
+                sodicityClass = "Confirmed Sodic (USDA SAR>=13 or ESP>=15%)";
+                sodicitySev = "Critical";
+                constraints.Add(new { axis = "Sodicity", severity = "Critical", rule_id = "USDA-SOD-01", diagnosis = $"Lab-confirmed sodic soil (SAR={s.Sar}, ESP={s.EspPct}%): Gypsum + leaching reclamation required." });
+                reviewReasons.Add("Lab-confirmed sodic soil requires Gypsum Requirement (GR) sign-off.");
+            }
+            else if ((s.EspPct ?? 0) >= 8.0 || (s.Sar ?? 0) >= 8.0)
+            {
+                sodicityClass = "Slightly Sodic / Watch";
+                sodicitySev = "Moderate";
+            }
+            else
+            {
+                sodicityClass = "Non-Sodic (Lab Verified)";
+                sodicitySev = "None";
+            }
+        }
+        else
+        {
+            missing.Add("SAR");
+            missing.Add("ESP (%)");
+            if (s.Ph >= 8.5)
+            {
+                suspectedSodic = true;
+                sodicityClass = "Unverified — Suspected Sodic (pH >= 8.5; Lab SAR/ESP Mandatory)";
+                sodicitySev = "High";
+                constraints.Add(new { axis = "Sodicity", severity = "High", rule_id = "USDA-SOD-UNVERIFIED-ALK", diagnosis = $"High pH ({s.Ph:F2}) without SAR/ESP: sodicity is suspected but UNVERIFIED. Do not apply Gypsum without lab GR/SAR/ESP test." });
+                reviewReasons.Add("SAR/ESP missing on strongly alkaline soil (pH >= 8.5): laboratory sodicity verification required before gypsum prescription.");
+            }
+            else
+            {
+                sodicityClass = "Unverified (SAR/ESP Not Measured)";
+                sodicitySev = "Unknown";
+            }
+        }
+
+        // 4. Unified Scientific Constraint Class (Fixes pH 2.55 -> Saline-Sodic defect permanently!)
+        string primaryClass;
+        if (s.Ph < 5.5 && s.Ec >= 4.0) primaryClass = "Acid-Saline Hazard";
+        else if (s.Ph < 4.5) primaryClass = "Ultra-Acidic Soil Hazard";
+        else if (s.Ph < 5.5) primaryClass = "Acidic Soil Constraint";
+        else if (s.Ec >= 4.0 && confirmedSodic) primaryClass = "Saline-Sodic (USDA Confirmed)";
+        else if (s.Ec >= 4.0 && suspectedSodic) primaryClass = "Saline (Sodicity Unverified — Test SAR/ESP)";
+        else if (s.Ec >= 4.0) primaryClass = sodicityMeasured ? "Saline (Non-Sodic)" : "Saline (SAR/ESP Not Measured)";
+        else if (confirmedSodic) primaryClass = "Sodic (Non-Saline — USDA Confirmed)";
+        else if (suspectedSodic) primaryClass = "Strongly Alkaline (Suspected Sodic — Test SAR/ESP)";
+        else if (s.OrganicCarbon < 0.40) primaryClass = "Severe Organic Carbon Depletion";
+        else primaryClass = "Normal / No Major Salt-Acid Hazard";
+
+        // 5. Explicit Missingness Tracking for Optional Extended Lab Parameters
+        if (!s.CecCmolKg.HasValue) missing.Add("CEC (cmol+/kg)");
+        else if (s.CecCmolKg < 10.0) extended.Add($"Low CEC ({s.CecCmolKg:F1} cmol+/kg): high nutrient leaching risk; split fertilizers into 3+ doses.");
+
+        if (!s.CaCo3Pct.HasValue) missing.Add("CaCO3 (%)");
+        else if (s.CaCo3Pct >= 10.0) extended.Add($"Strongly calcareous soil (CaCO3 {s.CaCo3Pct:F1}%): band-place P and monitor DTPA-Zn/Fe.");
+
+        if (!s.ZincMgKg.HasValue) missing.Add("Zinc (DTPA mg/kg)");
+        else if (s.ZincMgKg < 0.6) extended.Add($"Zinc deficient ({s.ZincMgKg:F2} mg/kg < 0.6 NFDC critical): apply ZnSO4 (33%) @ 12.5 kg/ha.");
+
+        if (!s.IronMgKg.HasValue) missing.Add("Iron (DTPA mg/kg)");
+        else if (s.IronMgKg < 4.5) extended.Add($"Iron deficient ({s.IronMgKg:F2} mg/kg < 4.5): foliar FeSO4 (0.5%) + organic chelates advised.");
+
+        if (!s.BoronMgKg.HasValue) missing.Add("Boron (mg/kg)");
+        else if (s.BoronMgKg < 0.5) extended.Add($"Boron deficient ({s.BoronMgKg:F2} mg/kg < 0.5): apply Borax cautiously @ 5–8 kg/ha.");
+        else if (s.BoronMgKg > 2.0) extended.Add($"Boron toxicity risk ({s.BoronMgKg:F2} mg/kg > 2.0): avoid boron fertilizers and leach.");
+
+        if (!s.BulkDensityGCm3.HasValue) missing.Add("Bulk Density (g/cm3)");
+        else if (s.BulkDensityGCm3 >= 1.60) extended.Add($"Compaction risk (Bulk Density {s.BulkDensityGCm3:F2} g/cm3 >= 1.60): deep chiseling advised.");
+
+        if (s.Phosphorus < 20.0)
+        {
+            constraints.Add(new { axis = "Phosphorus", severity = "High", rule_id = "NFDC-P-DEF", diagnosis = $"Available Phosphorus deficient ({s.Phosphorus:F1} kg/ha < 20 kg/ha; Olsen P < ~9 mg/kg): band-place DAP at sowing." });
+            extended.Add($"Phosphorus deficient ({s.Phosphorus:F1} kg/ha): prioritize basal DAP band placement near seed furrow.");
+        }
+
+        if (!s.SoilDepthCm.HasValue) missing.Add("Soil Depth (cm)");
+        else if (s.SoilDepthCm < 10.0) extended.Add($"Very shallow sampling/root depth ({s.SoilDepthCm:F0} cm): verify effective root zone before planting deep crops.");
+
+        string overallRisk =
+            (reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical") ? "Critical" :
+            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High") ? "High" :
+            (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40) ? "Moderate" : "Low";
+
+        var payload = new Dictionary<string, object>
+        {
+            ["rule_engine_version"] = RuleEngineVersion,
+            ["authority_standard"] = "USDA Handbook 60 / FAO Soils Bulletin / NFDC-PARC",
+            ["primary_constraint_class"] = primaryClass,
+            ["overall_risk_level"] = overallRisk,
+            ["soil_reaction"] = new { @class = reactionClass, severity = reactionSev, ph = Math.Round(s.Ph, 2), method = s.PhMethod ?? "Assumed H2O" },
+            ["salinity"] = new { @class = salinityClass, severity = salinitySev, ec_dsm = Math.Round(s.Ec, 2) },
+            ["sodicity"] = new { @class = sodicityClass, severity = sodicitySev, measured = sodicityMeasured, confirmed_sodic = confirmedSodic, suspected_sodic = suspectedSodic, sar = s.Sar, esp_pct = s.EspPct, sar_esp_inconsistent = sarEspInconsistent },
+            ["constraints"] = constraints,
+            ["extended_findings"] = extended,
+            ["missing_parameters"] = missing,
+            ["human_review_required"] = reviewReasons.Count > 0,
+            ["human_review_reasons"] = reviewReasons
+        };
+
+        return new ConstraintSummary(
+            primaryClass, overallRisk, reactionClass, salinityClass, sodicityClass,
+            confirmedSodic, suspectedSodic, sodicityMeasured, reviewReasons.Count > 0,
+            reviewReasons, missing, constraints, extended, payload);
+    }
+
+    public sealed record PrescriptionResult(
+        double UreaKgHa, double DapKgHa, double MopKgHa, double NFromDapKgHa,
+        double FertAndAmendCostUsdHa, List<object> Amendments, object FullPrescriptionObject);
+
+    public static PrescriptionResult CalculatePrescription(AnalyzeSoilRequest s, string targetCrop, ConstraintSummary diag)
+    {
+        var bench = Benchmarks.GetValueOrDefault(targetCrop, Benchmarks["maize"]);
+        double p2o5Gap = Math.Max(0, bench.P2O5Req - s.Phosphorus * 1.15);
+        double k2oGap = Math.Max(0, bench.K2OReq - s.Potassium * 0.90);
+
+        double dapKg = Math.Round(p2o5Gap / 0.46, 1);
+        double nFromDap = Math.Round(dapKg * 0.18, 1);
+        double grossNGap = Math.Max(0, bench.NReq - s.Nitrogen * 0.65);
+        double netNGap = Math.Max(0, grossNGap - nFromDap);
+        double ureaKg = Math.Round(netNGap / 0.46, 1);
+        double mopKg = Math.Round(k2oGap / 0.60, 1);
+
+        var amendments = new List<object>();
+        double limeT = 0, gypsumT = 0, compostT = 0, zincKg = 0;
+
+        if (s.Ph < 5.5)
+        {
+            limeT = Math.Round(Math.Max(1.5, Math.Min(3.5, 6.2 - s.Ph) * 2.2), 2);
+            amendments.Add(new { material = "Agricultural Lime (CaCO3, >=85% CCE)", dosage = $"{limeT} t/ha (provisional — confirm via lab SMP buffer test)", rule_id = "AMEND-LIME-ACID" });
+        }
+        else if (diag.ConfirmedSodic)
+        {
+            // Standard USDA/Schoonover formula: GR_pure (t/ha) = 0.00086 * (ESP_i - 10) * CEC * depth_cm * bulk_density
+            double effDepth = s.SoilDepthCm ?? 15.0;
+            double effBd = s.BulkDensityGCm3 ?? 1.4;
+            double effEsp = s.EspPct ?? (s.Sar.HasValue
+                ? Math.Clamp(100.0 * (-0.0126 + 0.01475 * s.Sar.Value) / (1.0 + (-0.0126 + 0.01475 * s.Sar.Value)), 15.0, 60.0)
+                : 20.0);
+            double pureGr;
+            if (s.CecCmolKg.HasValue && effEsp > 10.0)
+            {
+                pureGr = Math.Round(0.00086 * (effEsp - 10.0) * s.CecCmolKg.Value * effDepth * effBd, 2);
+                gypsumT = Math.Round(pureGr / 0.75, 2);
+            }
+            else
+            {
+                pureGr = 3.0;
+                gypsumT = 4.0;
+            }
+            amendments.Add(new
+            {
+                material = "Agricultural Gypsum (CaSO4·2H2O, 75% commercial purity)",
+                dosage = $"{pureGr} t/ha pure ({gypsumT} t/ha @ 75% purity) + 15–20 cm leaching irrigation",
+                pure_gypsum_t_ha = pureGr,
+                commercial_gypsum_75pct_t_ha = gypsumT,
+                rule_id = "AMEND-GYPSUM-SODIC"
+            });
+        }
+        else if (diag.SuspectedSodic)
+        {
+            amendments.Add(new { material = "Gypsum Dose WITHHELD — Lab SAR/ESP & GR Test Required", dosage = "0 t/ha until laboratory confirmation", rule_id = "AMEND-GYPSUM-HOLD" });
+        }
+
+        if (s.OrganicCarbon < 0.65)
+        {
+            compostT = s.OrganicCarbon < 0.40 ? 8.0 : 5.0;
+            amendments.Add(new { material = "Well-Decomposed FYM / Compost", dosage = $"{compostT} t/ha incorporated 14 days pre-sowing", rule_id = "AMEND-OM-01" });
+        }
+
+        if (s.ZincMgKg.HasValue && s.ZincMgKg < 0.6)
+        {
+            zincKg = 12.5;
+            amendments.Add(new { material = "Zinc Sulfate (ZnSO4 33% Zn)", dosage = "12.5 kg/ha basal application", rule_id = "AMEND-ZN-NFDC" });
+        }
+
+        double fertCostUsd =
+            ureaKg * 0.34 + dapKg * 0.86 + mopKg * 0.72 +
+            (limeT * 1000.0) * 0.055 + (gypsumT * 1000.0) * 0.032 +
+            (compostT * 1000.0) * 0.025 + zincKg * 2.40;
+
+        var obj = new
+        {
+            rule_engine_version = RuleEngineVersion,
+            table_version = PriceTableVersion,
+            target_crop = targetCrop.ToLowerInvariant(),
+            nutrient_balance_kg_ha = new
+            {
+                crop_target_n = bench.NReq,
+                crop_target_p2o5 = bench.P2O5Req,
+                crop_target_k2o = bench.K2OReq,
+                n_credited_from_dap_18pct = nFromDap,
+                net_n_gap_for_urea = Math.Round(netNGap, 1),
+                p2o5_gap = Math.Round(p2o5Gap, 1),
+                k2o_gap = Math.Round(k2oGap, 1)
+            },
+            commercial_fertilizers_kg_ha = new { urea_46_0_0 = ureaKg, dap_18_46_0 = dapKg, mop_0_0_60 = mopKg },
+            soil_amendments = amendments,
+            estimated_fertilizer_and_amendment_cost_usd_ha = Math.Round(fertCostUsd, 2),
+            application_schedule = new[]
+            {
+                $"Basal (at sowing): 100% DAP ({dapKg} kg/ha) + 100% MOP ({mopKg} kg/ha) + 33% Urea ({Math.Round(ureaKg / 3.0, 1)} kg/ha).",
+                $"1st Top-Dress (25–30 DAS): 33% Urea ({Math.Round(ureaKg / 3.0, 1)} kg/ha) after irrigation.",
+                $"2nd Top-Dress (50–55 DAS): 34% Urea ({Math.Round(ureaKg * 0.34, 1)} kg/ha)."
+            },
+            soil_constraints = diag.Payload
+        };
+
+        return new PrescriptionResult(ureaKg, dapKg, mopKg, nFromDap, Math.Round(fertCostUsd, 2), amendments, obj);
+    }
+
+    public static object CalculateHonestFarmRoi(
+        AnalyzeSoilRequest s,
+        List<AiCropCandidate> topCrops,
+        ConstraintSummary diag,
+        string currency,
+        bool isOod)
+    {
+        var cur = currency.Equals("USD", StringComparison.OrdinalIgnoreCase) ? "USD" : "PKR";
+        var fx = cur == "USD" ? 1.0 : UsdToPkr;
+        var sym = cur == "USD" ? "$" : "PKR";
+        bool severe = s.Ph < 4.5 || s.Ph > 9.5 || s.Ec >= 12.0;
+        bool provisional = isOod || severe;
+
+        var rows = new List<Dictionary<string, object>>();
+        foreach (var cand in topCrops.Take(3))
+        {
+            var cropKey = cand.Crop.ToLowerInvariant();
+            var rx = CalculatePrescription(s, cropKey, diag);
+            if (!Benchmarks.TryGetValue(cropKey, out var bench))
+            {
+                rows.Add(new Dictionary<string, object>
+                {
+                    ["crop"] = cropKey,
+                    ["ml_suitability_pct"] = Math.Round(cand.Confidence * 100.0, 1),
+                    ["estimate_status"] = "INCOMPLETE_MISSING_COST_BENCHMARK",
+                    ["warning"] = $"No verified NFDC/PARC cost benchmark exists for '{cropKey}'. Net profit withheld."
+                });
+                continue;
+            }
+
+            double stress = 1.0;
+            if (s.Ph < bench.PhMin) stress *= Math.Max(0.35, 1.0 - (bench.PhMin - s.Ph) * 0.22);
+            else if (s.Ph > bench.PhMax) stress *= Math.Max(0.45, 1.0 - (s.Ph - bench.PhMax) * 0.18);
+            if (s.Ec > bench.EcMax) stress *= Math.Max(0.25, 1.0 - (s.Ec - bench.EcMax) * 0.10);
+
+            double expYield = Math.Round(bench.YieldTHa * stress, 2);
+            double pricePerT = Math.Round(bench.PriceUsdT * fx, 0);
+
+            double seedCost = Math.Round(bench.SeedUsdHa * fx, 0);
+            double fertAmendCost = Math.Round(rx.FertAndAmendCostUsdHa * fx, 0);
+            double irrigCost = Math.Round(bench.IrrigUsdHa * fx, 0);
+            double labourMachCost = Math.Round(bench.LabourMachUsdHa * fx, 0);
+            double prepTransCost = Math.Round(bench.PrepTransUsdHa * fx, 0);
+            double totalCost = Math.Round(seedCost + fertAmendCost + irrigCost + labourMachCost + prepTransCost, 0);
+
+            double grossRev = Math.Round(expYield * pricePerT, 0);
+            double netProfit = Math.Round(grossRev - totalCost, 0);
+            double roiPct = totalCost > 0 ? Math.Round((netProfit / totalCost) * 100.0, 1) : 0.0;
+            double netMarginPct = grossRev > 0 ? Math.Round((netProfit / grossRev) * 100.0, 1) : 0.0;
+            double bcr = totalCost > 0 ? Math.Round(grossRev / totalCost, 2) : 0.0;
+
+            double worstProfit = Math.Round((expYield * 0.75) * (pricePerT * 0.90) - totalCost, 0);
+            double bestProfit = Math.Round((expYield * 1.15) * (pricePerT * 1.08) - totalCost, 0);
+            double breakEvenYield = pricePerT > 0 ? Math.Round(totalCost / pricePerT, 2) : 0.0;
+            double breakEvenPrice = expYield > 0 ? Math.Round(totalCost / expYield, 0) : 0.0;
+
+            rows.Add(new Dictionary<string, object>
+            {
+                ["crop"] = cropKey,
+                ["ml_suitability_pct"] = Math.Round(cand.Confidence * 100.0, 1),
+                ["estimate_status"] = provisional ? "PROVISIONAL_OOD_OR_EXTREME_STRESS" : "COMPLETE_REFERENCE_BENCHMARK",
+                ["agronomic_yield_factor"] = Math.Round(stress, 2),
+                ["expected_yield_tons_ha"] = expYield,
+                ["farm_gate_price_per_t"] = pricePerT,
+                ["gross_revenue"] = grossRev,
+                ["fertilizer_and_amendment_cost"] = fertAmendCost,
+                ["total_production_cost"] = totalCost,
+                ["cost_breakdown"] = new
+                {
+                    seed = seedCost,
+                    fertilizer_and_amendments = fertAmendCost,
+                    irrigation_and_energy = irrigCost,
+                    labour_and_machinery = labourMachCost,
+                    land_prep_and_transport = prepTransCost
+                },
+                ["expected_net_profit"] = netProfit,
+                ["benefit_cost_ratio"] = bcr,
+                ["roi_pct"] = roiPct,
+                ["net_margin_pct"] = netMarginPct,
+                ["scenarios"] = new
+                {
+                    worst_case_net_profit = worstProfit,
+                    expected_net_profit = netProfit,
+                    best_case_net_profit = bestProfit
+                },
+                ["break_even_yield_t_ha"] = breakEvenYield,
+                ["break_even_price_per_t"] = breakEvenPrice,
+                ["urea_kg_ha"] = rx.UreaKgHa,
+                ["dap_kg_ha"] = rx.DapKgHa,
+                ["mop_kg_ha"] = rx.MopKgHa,
+                ["currency"] = cur
+            });
+        }
+
+        var ordered = rows
+            .OrderByDescending(r => r.TryGetValue("expected_net_profit", out var np) ? Convert.ToDouble(np) : double.MinValue)
+            .ToList();
+        for (int i = 0; i < ordered.Count; i++) ordered[i]["economic_rank"] = i + 1;
+
+        return new
+        {
+            currency = cur,
+            symbol = sym,
+            exchange_rate_pkr_per_usd = UsdToPkr,
+            price_table_version = PriceTableVersion,
+            disclaimer = PriceTableDisclaimer,
+            is_provisional = provisional,
+            provisional_reason = provisional
+                ? "Sample is Out-of-Distribution or exhibits critical unreclaimed toxicity (pH < 4.5 / > 9.5 or EC >= 12 dS/m). Economic projections are provisional pending reclamation and expert sign-off."
+                : null,
+            most_profitable_crop = ordered.FirstOrDefault()?.GetValueOrDefault("crop"),
+            crops = ordered
+        };
+    }
+
+    /// <summary>
+    /// Honest image quality inspection + laboratory cross-check when FastAPI spectral CV is offline.
+    /// Never returns misleading unvalidated deficiency diagnoses.
+    /// </summary>
+    public static object InspectImageQualityAndLabCrossCheck(
+        byte[] bytes, string sampleType, double nitrogen, double ph, double ec, double organicCarbon)
+    {
+        string format = "Unknown";
+        int width = 0, height = 0;
+        var issues = new List<string>();
+
+        if (bytes.Length >= 24 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+        {
+            format = "PNG";
+            width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+            height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+        }
+        else if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xD8)
+        {
+            format = "JPEG";
+            int idx = 2;
+            while (idx + 9 < bytes.Length)
+            {
+                if (bytes[idx] != 0xFF) break;
+                byte marker = bytes[idx + 1];
+                int segLen = (bytes[idx + 2] << 8) | bytes[idx + 3];
+                if (marker is 0xC0 or 0xC1 or 0xC2 && idx + 8 < bytes.Length)
+                {
+                    height = (bytes[idx + 5] << 8) | bytes[idx + 6];
+                    width = (bytes[idx + 7] << 8) | bytes[idx + 8];
+                    break;
+                }
+                if (segLen < 2) break;
+                idx += 2 + segLen;
+            }
+        }
+        else if (bytes.Length >= 12 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[8] == 'W' && bytes[9] == 'E')
+        {
+            format = "WEBP";
+        }
+        else
+        {
+            issues.Add("Unrecognized image header; upload a standard JPEG, PNG, or WEBP photograph.");
+        }
+
+        if (bytes.Length < 4096) issues.Add("Very small file size (< 4 KB); image may lack sufficient visual detail.");
+        if (width > 0 && height > 0 && Math.Min(width, height) < 128)
+            issues.Add($"Low image resolution ({width}x{height} px); capture >= 512px in natural daylight.");
+
+        var diag = ClassifySoilConstraints(new AnalyzeSoilRequest
+        {
+            Nitrogen = nitrogen, Phosphorus = 35, Potassium = 35,
+            Temperature = 25, Humidity = 60, Ph = ph, Rainfall = 100,
+            Ec = ec, OrganicCarbon = organicCarbon
+        });
+
+        var findingsEn = new List<string>
+        {
+            $"Image Quality Check: {format} ({(width > 0 ? $"{width}x{height} px, " : "")}{bytes.Length / 1024.0:F1} KB) — {(issues.Count == 0 ? "Passed basic quality checks" : string.Join(" ", issues))}.",
+            $"Lab Chemistry Cross-Check ({RuleEngineVersion}): {diag.PrimaryConstraintClass} (pH {ph:F2}, EC {ec:F2} dS/m, N {nitrogen:F0} kg/ha, OC {organicCarbon:F2}%).",
+            "Pixel-level RGB/HSV spectral indices require the TerraMind.AI Python vision service; color screening alone is experimental and never replaces DTPA/lab chemistry."
+        };
+        var findingsUr = new List<string>
+        {
+            $"تصویر کا معیار: {format} ({bytes.Length / 1024.0:F1} KB) — {(issues.Count == 0 ? "بنیادی معیار درست ہے" : "تصویر کا معیار بہتر بنائیں")}۔",
+            $"لیبارٹری کراس چیک: {diag.PrimaryConstraintClass} (pH {ph:F2}, EC {ec:F2} dS/m)۔",
+            "رنگین تصویری اسکریننگ تجرباتی ہے اور لیبارٹری ٹیسٹ کا متبادل نہیں۔"
+        };
+
+        return new
+        {
+            engine_mode = "image_quality_and_lab_crosscheck_experimental",
+            is_experimental = true,
+            validation_status = "EXPERIMENTAL_UNVALIDATED_SCREENING",
+            scientific_disclaimer =
+                "Experimental image quality & lab-chemistry cross-check — NOT a trained clinical plant-pathology model. " +
+                "Confirm suspected micronutrient or salinity symptoms via certified laboratory testing.",
+            image_quality = new
+            {
+                format,
+                width_px = width,
+                height_px = height,
+                file_bytes = bytes.Length,
+                passed = issues.Count == 0,
+                issues
+            },
+            detected_subject = sampleType == "leaf" ? "Crop Leaf / Canopy Sample" : "Agricultural Soil Core Sample",
+            visual_severity = diag.OverallRiskLevel,
+            findings_en = findingsEn,
+            findings_ur = findingsUr,
+            soil_constraints = diag.Payload
+        };
+    }
+}

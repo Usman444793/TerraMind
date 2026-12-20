@@ -1,0 +1,233 @@
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using NUnit.Framework;
+using TerraMind.Server.Domain.Entities;
+using TerraMind.Server.Infrastructure.Persistence;
+using TerraMind.Server.Infrastructure.Reporting;
+using TerraMind.Server.Infrastructure.Security;
+
+namespace TerraMind.Tests;
+
+[TestFixture]
+public sealed class PgVectorAndEncryptionIntegrationTests
+{
+    [Test]
+    public void PgVectorHelper_CosineSimilarityAndLiteralRoundTrip_AreMathematicallyExact()
+    {
+        var v1 = new float[] { 1f, 0f, 0f, 0f };
+        var v2 = new float[] { 1f, 0f, 0f, 0f };
+        var ortho = new float[] { 0f, 1f, 0f, 0f };
+        var opposite = new float[] { -1f, 0f, 0f, 0f };
+
+        Assert.That(PgVectorStoreHelper.CosineSimilarity(v1, v2), Is.EqualTo(1.0).Within(1e-6));
+        Assert.That(PgVectorStoreHelper.CosineSimilarity(v1, ortho), Is.EqualTo(0.0).Within(1e-6));
+        Assert.That(PgVectorStoreHelper.CosineSimilarity(v1, opposite), Is.EqualTo(-1.0).Within(1e-6));
+
+        var sample128 = Enumerable.Range(0, 128).Select(i => (float)Math.Sin(i * 0.1)).ToArray();
+        var literal = PgVectorStoreHelper.ToVectorLiteral(sample128);
+        Assert.That(literal, Does.StartWith("["));
+        Assert.That(literal, Does.EndWith("]"));
+
+        var parsed = PgVectorStoreHelper.ParseVectorLiteral(literal);
+        Assert.That(parsed.Length, Is.EqualTo(128));
+        Assert.That(PgVectorStoreHelper.CosineSimilarity(sample128, parsed), Is.EqualTo(1.0).Within(1e-5));
+    }
+
+    [Test]
+    public async Task EfCoreValueConverter_EncryptsSensitiveColumnsWithAes256Gcm()
+    {
+        var enc = new AesGcmEncryptionService("CounterVerification-AES256-GCM-Key-2026!!");
+        var options = new DbContextOptionsBuilder<TerraMindDbContext>()
+            .UseInMemoryDatabase($"EncProof_{Guid.NewGuid():N}")
+            .Options;
+
+        await using var db = new TerraMindDbContext(options, enc);
+
+        // Counter-verify EF Core model metadata attaches AES-256-GCM ValueConverters to every sensitive column
+        var encryptedColumns = new[]
+        {
+            (typeof(ApplicationUser), nameof(ApplicationUser.EncryptedContactPhone), "+92-333-4445556"),
+            (typeof(SoilSample), nameof(SoilSample.EncryptedFieldNotes), "Confidential farmer plot coordinates 31.45N 73.13E"),
+            (typeof(SoilSample), nameof(SoilSample.EncryptedPlotIdentifier), "SECRET-PLOT-77"),
+            (typeof(AdvisoryReport), nameof(AdvisoryReport.EncryptedAdvisoryMarkdown), "## Confidential Advisory Markdown")
+        };
+
+        foreach (var (entityType, propName, sampleSecret) in encryptedColumns)
+        {
+            var converter = db.Model.FindEntityType(entityType)?.FindProperty(propName)?.GetValueConverter();
+            Assert.That(converter, Is.Not.Null, $"{entityType.Name}.{propName} must have an AES-256-GCM ValueConverter");
+
+            var providerCiphertext = converter!.ConvertToProvider(sampleSecret) as string;
+            Assert.That(providerCiphertext, Is.Not.Null);
+            Assert.That(providerCiphertext, Does.StartWith("v1:"));
+            Assert.That(providerCiphertext, Does.Not.Contain(sampleSecret));
+
+            var roundTripped = converter.ConvertFromProvider(providerCiphertext) as string;
+            Assert.That(roundTripped, Is.EqualTo(sampleSecret));
+        }
+
+        // End-to-end persistence round-trip verification
+        var user = new ApplicationUser
+        {
+            FullName = "Prof. Soil Scientist",
+            Email = "prof@terramind.ai",
+            NormalizedEmail = "PROF@TERRAMIND.AI",
+            EncryptedContactPhone = "+92-333-4445556"
+        };
+        db.Users.Add(user);
+        db.SoilSamples.Add(new SoilSample
+        {
+            UserId = user.Id,
+            SampleCode = "TM-ENC-PROOF-01",
+            TopRecommendedCrop = "wheat",
+            EncryptedFieldNotes = "Confidential farmer plot coordinates 31.45N 73.13E",
+            EncryptedPlotIdentifier = "SECRET-PLOT-77"
+        });
+        await db.SaveChangesAsync();
+
+        var loaded = await db.SoilSamples.AsNoTracking().FirstAsync(s => s.SampleCode == "TM-ENC-PROOF-01");
+        Assert.That(loaded.EncryptedFieldNotes, Is.EqualTo("Confidential farmer plot coordinates 31.45N 73.13E"));
+        Assert.That(loaded.EncryptedPlotIdentifier, Is.EqualTo("SECRET-PLOT-77"));
+    }
+
+    [Test]
+    public void QuestPdfService_HandlesMinimalAndExtremeSalineSamplesGracefully()
+    {
+        var pdf = new SoilReportPdfService();
+        var extremeSample = new SoilSample
+        {
+            SampleCode = "TM-EXTREME-99",
+            Region = "Hyper-Saline Basin",
+            Nitrogen = 12,
+            Phosphorus = 8,
+            Potassium = 15,
+            Ph = 9.3,
+            Ec = 7.4,
+            OrganicCarbon = 0.18,
+            SoilTexture = "Sandy",
+            Season = "Zaid",
+            FertilityClass = "Marginal / Saline-Sodic Risk",
+            SoilHealthScore = 18.5,
+            TopRecommendedCrop = "cotton",
+            TopCropConfidence = 0.72,
+            TopCropsJson = """[{"crop":"cotton","confidence":0.72,"rank":1}]""",
+            ShapFertilityJson = "[]"
+        };
+
+        var bytes = pdf.GenerateSoilReportPdf(extremeSample, null);
+        Assert.That(bytes.Length, Is.GreaterThan(3000));
+        Assert.That(Encoding.ASCII.GetString(bytes, 0, 5), Is.EqualTo("%PDF-"));
+
+        // Verify NASA POWER + Open-Meteo environmental telemetry section renders cleanly into PDF
+        extremeSample.EnvironmentalTelemetryJson = """
+        {
+          "latitude": 29.3956,
+          "longitude": 71.6836,
+          "resolvedLocation": "Bahawalpur, Punjab, Pakistan",
+          "mode": "live-nasa-openmeteo",
+          "soilTemperatureC": 27.4,
+          "soilMoistureM3M3": 0.165,
+          "evapotranspirationEt0MmDay": 6.42,
+          "solarRadiationMjM2Day": 22.8,
+          "windSpeedMs": 3.4,
+          "dewPointC": 14.2,
+          "vaporPressureDeficitKpa": 2.15,
+          "estimatedVegetationVigorIndex": 0.41,
+          "moistureStatus": "Dry — Immediate Irrigation Required"
+        }
+        """;
+        var nasaPdfBytes = pdf.GenerateSoilReportPdf(extremeSample, null);
+        Assert.That(nasaPdfBytes.Length, Is.GreaterThan(bytes.Length));
+        Assert.That(Encoding.ASCII.GetString(nasaPdfBytes, 0, 5), Is.EqualTo("%PDF-"));
+    }
+
+    [Test]
+    public void ScientificAgronomyEngine_SeparatesUltraAcidicFromSalineSodic_AndEnforcesFullCostRoiAndOodGate()
+    {
+        // Exact demo-video defect case: pH 2.55, EC 1.0, OC 0.45, SAR/ESP unmeasured
+        var acidicReq = new TerraMind.Server.Application.DTOs.AnalyzeSoilRequest
+        {
+            Nitrogen = 45,
+            Phosphorus = 25,
+            Potassium = 30,
+            Temperature = 26,
+            Humidity = 65,
+            Ph = 2.55,
+            Rainfall = 110,
+            Ec = 1.0,
+            OrganicCarbon = 0.45,
+            SoilTexture = "Loamy",
+            Season = "Kharif"
+        };
+
+        var pred = TerraMind.Server.Infrastructure.AI.PythonAiClient.BuildFallbackPrediction(acidicReq);
+        Assert.That(pred.FertilityClass, Does.Not.Contain("Saline-Sodic"));
+        Assert.That(pred.FertilityClass, Is.EqualTo("Ultra-Acidic Soil Hazard"));
+        Assert.That(pred.RecommendationStatus, Is.EqualTo("PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"));
+        Assert.That(pred.TopCrops.All(c => c.IsProvisional), Is.True);
+
+        var diag = TerraMind.Server.Infrastructure.AI.ScientificAgronomyEngine.ClassifySoilConstraints(acidicReq);
+        Assert.That(diag.SodicityMeasured, Is.False);
+        Assert.That(diag.ConfirmedSodic, Is.False);
+        Assert.That(diag.MissingParameters, Does.Contain("SAR"));
+        Assert.That(diag.MissingParameters, Does.Contain("ESP (%)"));
+        Assert.That(diag.HumanReviewRequired, Is.True);
+
+        var rx = TerraMind.Server.Infrastructure.AI.ScientificAgronomyEngine.CalculatePrescription(acidicReq, "maize", diag);
+        Assert.That(rx.FertAndAmendCostUsdHa, Is.GreaterThan(50.0));
+        var rxJson = System.Text.Json.JsonSerializer.Serialize(rx.FullPrescriptionObject);
+        Assert.That(rxJson, Does.Contain("Agricultural Lime"));
+        Assert.That(rxJson, Does.Not.Contain("AMEND-GYPSUM-SODIC"));
+
+        // Confirm Honest Farm ROI never hides PKR 0 production costs
+        var roiObj = TerraMind.Server.Infrastructure.AI.ScientificAgronomyEngine.CalculateHonestFarmRoi(
+            acidicReq, pred.TopCrops, diag, "PKR", isOod: true);
+        var roiJson = System.Text.Json.JsonSerializer.Serialize(roiObj);
+        Assert.That(roiJson, Does.Contain("\"is_provisional\":true"));
+        Assert.That(roiJson, Does.Contain("\"cost_breakdown\""));
+        Assert.That(roiJson, Does.Contain("\"break_even_yield_t_ha\""));
+        Assert.That(roiJson, Does.Contain("\"worst_case_net_profit\""));
+    }
+
+    [Test]
+    public void ScientificAgronomyEngine_PassesIndependentKnownAnswers_GypsumFormula_GaponMismatch_AndSeasonSeparation()
+    {
+        // 1. USDA Schoonover Gypsum Formula: ESP=20, target=10, CEC=15, depth=15cm, BD=1.4 -> 2.71 t/ha pure / 3.61 @ 75%
+        var sodicReq = new TerraMind.Server.Application.DTOs.AnalyzeSoilRequest
+        {
+            Nitrogen = 90, Phosphorus = 40, Potassium = 40, Temperature = 26, Humidity = 65, Rainfall = 100,
+            Ph = 9.0, Ec = 1.5, OrganicCarbon = 0.7, Sar = 18, EspPct = 20, CecCmolKg = 15, SoilDepthCm = 15, BulkDensityGCm3 = 1.4,
+            SoilTexture = "Loamy", Season = "Rabi"
+        };
+        var sodicDiag = TerraMind.Server.Infrastructure.AI.ScientificAgronomyEngine.ClassifySoilConstraints(sodicReq);
+        Assert.That(sodicDiag.ConfirmedSodic, Is.True);
+        var sodicRx = TerraMind.Server.Infrastructure.AI.ScientificAgronomyEngine.CalculatePrescription(sodicReq, "wheat", sodicDiag);
+        var sodicJson = System.Text.Json.JsonSerializer.Serialize(sodicRx.FullPrescriptionObject);
+        Assert.That(sodicJson, Does.Contain("2.71"));
+        Assert.That(sodicJson, Does.Contain("3.61"));
+
+        // 2. SAR=25 vs ESP=5 chemical inconsistency trap
+        var mismatchReq = new TerraMind.Server.Application.DTOs.AnalyzeSoilRequest
+        {
+            Nitrogen = 90, Phosphorus = 40, Potassium = 40, Temperature = 26, Humidity = 65, Rainfall = 100,
+            Ph = 8.2, Ec = 3.0, OrganicCarbon = 0.8, Sar = 25, EspPct = 5, SoilTexture = "Loamy", Season = "Rabi"
+        };
+        var mismatchDiag = TerraMind.Server.Infrastructure.AI.ScientificAgronomyEngine.ClassifySoilConstraints(mismatchReq);
+        Assert.That(mismatchDiag.HumanReviewRequired, Is.True);
+        Assert.That(System.Text.Json.JsonSerializer.Serialize(mismatchDiag.Payload), Does.Contain("USDA-SAR-ESP-MISMATCH"));
+
+        // 3. Case 8a (Rabi) vs Case 8b (Kharif) identical soil -> completely distinct seasonal crops
+        var rabi = TerraMind.Server.Infrastructure.AI.PythonAiClient.BuildFallbackPrediction(new TerraMind.Server.Application.DTOs.AnalyzeSoilRequest
+        {
+            Nitrogen = 90, Phosphorus = 40, Potassium = 40, Temperature = 26, Humidity = 65, Rainfall = 100,
+            Ph = 7.5, Ec = 1.0, OrganicCarbon = 1.0, Sar = 3, EspPct = 4, SoilTexture = "Loamy", Season = "Rabi"
+        });
+        var kharif = TerraMind.Server.Infrastructure.AI.PythonAiClient.BuildFallbackPrediction(new TerraMind.Server.Application.DTOs.AnalyzeSoilRequest
+        {
+            Nitrogen = 90, Phosphorus = 40, Potassium = 40, Temperature = 26, Humidity = 65, Rainfall = 100,
+            Ph = 7.5, Ec = 1.0, OrganicCarbon = 1.0, Sar = 3, EspPct = 4, SoilTexture = "Loamy", Season = "Kharif"
+        });
+        Assert.That(new[] { "wheat", "barley", "chickpea", "mustard", "lentil" }, Does.Contain(rabi.TopCrops[0].Crop));
+        Assert.That(new[] { "maize", "rice", "cotton", "sugarcane" }, Does.Contain(kharif.TopCrops[0].Crop));
+    }
+}

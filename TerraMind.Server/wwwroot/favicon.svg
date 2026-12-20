@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="crimsonGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF2B2A" />
+      <stop offset="100%" stop-color="#9A0D0C" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#080808" />
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#CDCBCA" stroke-opacity="0.22" stroke-width="2" />
+  <rect x="14" y="15" width="36" height="9" rx="3" fill="url(#crimsonGlow)" />
+  <rect x="27" y="21" width="10" height="29" rx="3" fill="#F4F3F2" />
+  <circle cx="48" cy="46" r="4" fill="#D41514" />
+</svg>

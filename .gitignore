@@ -1,0 +1,22 @@
+# Build & Dependencies
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.vs/
+*.user
+*.suo
+
+# Large raw public datasets (manifest & hashes tracked instead)
+TerraMind.AI/data/Table.txt
+TerraMind.AI/data/tier2_usda_ssurgo_topsoil.csv
+TerraMind.AI/data/tier2_isric_wosis_global_lab.csv
+TerraMind.AI/data/LUCAS_Text_All_10032025.csv
+TerraMind.AI/data/WoSIS_2023_December/
+TerraMind_Data/
+*.tif
+*.part
+.env

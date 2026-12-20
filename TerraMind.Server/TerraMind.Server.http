@@ -1,0 +1,11 @@
+@TerraMind.Server_HostAddress = http://localhost:5159
+
+GET {{TerraMind.Server_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{TerraMind.Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
