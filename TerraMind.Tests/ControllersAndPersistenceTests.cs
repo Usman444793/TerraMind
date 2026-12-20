@@ -35,7 +35,8 @@ public sealed class ControllersAndPersistenceTests
             string? question,
             string language = "en",
             string currency = "PKR",
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            string? targetCrop = null)
         {
             var pred = PythonAiClient.BuildFallbackPrediction(sample);
             return Task.FromResult(new AiAdvisoryEnvelope

@@ -1,7 +1,9 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
+using TerraMind.Server.Application.DTOs;
 using TerraMind.Server.Domain.Entities;
+using TerraMind.Server.Infrastructure.AI;
 using TerraMind.Server.Infrastructure.Persistence;
 using TerraMind.Server.Infrastructure.Reporting;
 using TerraMind.Server.Infrastructure.Security;
@@ -229,5 +231,41 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         });
         Assert.That(new[] { "wheat", "barley", "chickpea", "mustard", "lentil" }, Does.Contain(rabi.TopCrops[0].Crop));
         Assert.That(new[] { "maize", "rice", "cotton", "sugarcane" }, Does.Contain(kharif.TopCrops[0].Crop));
+    }
+
+    [Test]
+    public void Dimension2AndBacklogRules_EnforcedIdenticallyInDotNetEngine()
+    {
+        // 1. Sodicity tolerance: pulses never rank in Top-3 on Rabi sodic soil (pH 9.0, ESP 22)
+        var rabiSodic = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Nitrogen = 20, Phosphorus = 10, Potassium = 60,
+            Temperature = 15, Humidity = 50, Ph = 9.0, Rainfall = 20, Ec = 1.5,
+            OrganicCarbon = 0.5, SoilTexture = "Loamy", Season = "Rabi",
+            Sar = 20, EspPct = 22, CecCmolKg = 10
+        });
+        var rabiNames = rabiSodic.TopCrops.Select(c => c.Crop).ToList();
+        Assert.That(rabiNames, Does.Not.Contain("chickpea"));
+        Assert.That(rabiNames, Does.Not.Contain("lentil"));
+        Assert.That(rabiNames, Does.Contain("barley"));
+
+        // 2. Nutrient-deficiency cap: Low Zn or Low K never labelled "Optimal"
+        var lowZn = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Nitrogen = 75, Phosphorus = 100, Potassium = 60,
+            Temperature = 32, Humidity = 65, Ph = 7.4, Rainfall = 150, Ec = 1.0,
+            OrganicCarbon = 0.85, SoilTexture = "Clay", Season = "Kharif",
+            Sar = 2, EspPct = 2, ZincMgKg = 0.35
+        });
+        Assert.That(lowZn.FertilityClass, Is.Not.EqualTo("Optimal"));
+
+        // 3. Calibrated human-review flag: mild acidity (pH 5.4) does not spam human review
+        var mildAcidDiag = ScientificAgronomyEngine.ClassifySoilConstraints(new AnalyzeSoilRequest
+        {
+            Nitrogen = 60, Phosphorus = 40, Potassium = 60,
+            Temperature = 22, Humidity = 65, Ph = 5.4, Rainfall = 150, Ec = 0.3,
+            OrganicCarbon = 2.0, SoilTexture = "Loamy", Season = "Kharif", Sar = 1, EspPct = 1
+        });
+        Assert.That(mildAcidDiag.HumanReviewRequired, Is.False);
     }
 }

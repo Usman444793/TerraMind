@@ -24,7 +24,7 @@ public sealed class IsolationAndMfaTests
         public Task<AiPredictionResponse> PredictAsync(AnalyzeSoilRequest sample, CancellationToken ct = default) =>
             Task.FromResult(PythonAiClient.BuildFallbackPrediction(sample));
 
-        public Task<AiAdvisoryEnvelope> GenerateAdvisoryAsync(AnalyzeSoilRequest sample, string? question, string language = "en", string currency = "PKR", CancellationToken ct = default) =>
+        public Task<AiAdvisoryEnvelope> GenerateAdvisoryAsync(AnalyzeSoilRequest sample, string? question, string language = "en", string currency = "PKR", CancellationToken ct = default, string? targetCrop = null) =>
             Task.FromResult(new AiAdvisoryEnvelope
             {
                 Prediction = PythonAiClient.BuildFallbackPrediction(sample),

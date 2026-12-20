@@ -156,6 +156,7 @@ class TerraMindInferenceEngine:
             esp_pct=payload.get("esp_pct"),
             sar=payload.get("sar"),
             region=payload.get("region"),
+            soil_texture=payload.get("soil_texture"),
         )
         top_crop_name = top_crops[0]["crop"]
         if top_crop_name in set(self.crop_le.classes_):
@@ -243,6 +244,9 @@ class TerraMindInferenceEngine:
             sar=payload.get("sar"),
             esp_pct=payload.get("esp_pct"),
             cec_cmol_kg=payload.get("cec_cmol_kg"),
+            zinc_mg_kg=payload.get("zinc_mg_kg"),
+            iron_mg_kg=payload.get("iron_mg_kg"),
+            boron_mg_kg=payload.get("boron_mg_kg"),
         )
         soil_health_score = sqi_result["overall_sqi"]
 
@@ -293,6 +297,9 @@ class TerraMindInferenceEngine:
             ml_expected = sum(fert_breakdown.get(k, 0.0) * w for k, w in tier_weights.items())
             hybrid_idx = 0.65 * soil_health_score + 0.35 * ml_expected
             fert_class = "Optimal" if hybrid_idx >= 78.0 else ("Moderate" if hybrid_idx >= 52.0 else "Deficient")
+            # Liebig Nutrient Cap: never label a soil "Optimal" when any critical macro- or micro-nutrient (P, K, Zn, Fe, B) is deficient!
+            if fert_class == "Optimal" and sqi_result.get("has_nutrient_deficiency"):
+                fert_class = "Moderate"
 
         # STRICT OOD & CRITICAL TOXICITY ENFORCEMENT GATE:
         # Never allow a high ML probability to override an Out-of-Distribution or critical hazard warning!

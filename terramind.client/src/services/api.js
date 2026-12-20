@@ -131,10 +131,10 @@ export const api = {
     form.append('language', language);
     return request('/api/v1/vision/analyze', { method: 'POST', body: form });
   },
-  generateAdvisory: (soilSampleId, question = null, language = 'en', currency = 'PKR') =>
+  generateAdvisory: (soilSampleId, question = null, language = 'en', currency = 'PKR', targetCrop = null) =>
     request('/api/v1/advisory/generate', {
       method: 'POST',
-      body: JSON.stringify({ soilSampleId, question, language, currency })
+      body: JSON.stringify({ soilSampleId, question, language, currency, targetCrop })
     }),
   listAdvisories: (sampleId) => request(`/api/v1/advisory/sample/${sampleId}`),
   getBenchmarks: () => request('/api/v1/models/benchmarks'),

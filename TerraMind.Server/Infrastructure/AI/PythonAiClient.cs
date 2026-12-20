@@ -15,7 +15,8 @@ public interface IPythonAiClient
         string? question,
         string language = "en",
         string currency = "PKR",
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? targetCrop = null);
     Task<JsonElement> GetGeoClimateAsync(double latitude, double longitude, CancellationToken ct = default);
     Task<JsonElement> AnalyzeVisionAsync(
         Stream imageStream,
@@ -117,10 +118,12 @@ public sealed class PythonAiClient : IPythonAiClient
         string? question,
         string language = "en",
         string currency = "PKR",
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? targetCrop = null)
     {
         var lang = language.Equals("ur", StringComparison.OrdinalIgnoreCase) ? "ur" : "en";
         var cur = currency.Equals("USD", StringComparison.OrdinalIgnoreCase) ? "USD" : "PKR";
+        var cleanTargetCrop = string.IsNullOrWhiteSpace(targetCrop) ? null : targetCrop.Trim().ToLowerInvariant();
         try
         {
             var body = new
@@ -129,6 +132,7 @@ public sealed class PythonAiClient : IPythonAiClient
                 question,
                 language = lang,
                 currency = cur,
+                target_crop = cleanTargetCrop,
                 environmental_telemetry = sample.EnvironmentalTelemetry
             };
             using var req = CreateRequest(HttpMethod.Post, "/api/v1/advisory", body);
@@ -143,7 +147,7 @@ public sealed class PythonAiClient : IPythonAiClient
             _logger.LogWarning(ex, "Python FastAPI advisory unavailable; using deterministic bilingual fallback.");
         }
         var fallbackPred = BuildFallbackPrediction(sample);
-        var topCrop = fallbackPred.TopCrops[0].Crop;
+        var topCrop = cleanTargetCrop ?? fallbackPred.TopCrops[0].Crop;
         var diag = ScientificAgronomyEngine.ClassifySoilConstraints(sample);
         var rx = ScientificAgronomyEngine.CalculatePrescription(sample, topCrop, diag);
         bool isOod = fallbackPred.RecommendationStatus == "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION";
@@ -844,9 +848,14 @@ public sealed class PythonAiClient : IPythonAiClient
         }
 
         // USDA-NRCS Nonlinear Soil Quality Index (smooth, monotonic, zero floor plateaus) + FAO EcoCrop / Maas-Hoffman Top-3
-        var (sqiScore, sqiBreakdown) = EcoCropSqiEngine.ComputeSoilQualityIndex(s);
+        var (sqiScore, hasNutrientDeficiency, sqiBreakdown) = EcoCropSqiEngine.ComputeSoilQualityIndex(s);
         score = sqiScore;
         diag.Payload["sqi_breakdown"] = sqiBreakdown;
+        // Liebig Nutrient Cap: never label a soil "Optimal" when any critical macro- or micro-nutrient (P, K, Zn, Fe, B) is deficient!
+        if (fertility == "Optimal" && hasNutrientDeficiency)
+        {
+            fertility = "Moderate";
+        }
 
         var isOod = s.Ec > 10.0 || s.Ph > 9.8 || s.Ph < 3.8 || s.OrganicCarbon >= 12.0 || (s.Ec == 0.0 && s.OrganicCarbon == 0.0);
         var isProvisional = isOod || diag.OverallRiskLevel == "Critical";

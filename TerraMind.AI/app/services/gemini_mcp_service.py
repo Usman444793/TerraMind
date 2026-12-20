@@ -55,9 +55,10 @@ def _run_mcp_grounding_bundle(
     prediction: dict[str, Any],
     question: str | None = None,
     currency: str = "PKR",
+    target_crop: str | None = None,
 ) -> dict[str, Any]:
     """Invoke all 5 relevant TerraMind MCP tools and record transparent tool execution traces."""
-    top_crop = prediction["top_crops"][0]["crop"]
+    top_crop = (target_crop or prediction["top_crops"][0]["crop"]).strip().lower()
     second_crop = prediction["top_crops"][1]["crop"] if len(prediction["top_crops"]) > 1 else top_crop
     tool_trace: list[dict[str, Any]] = []
     crop_profile = lookup_crop_agronomy_profile(top_crop)
@@ -319,12 +320,15 @@ def generate_advisory(
     language: str = "en",
     currency: str = "PKR",
     environmental_telemetry: dict[str, Any] | None = None,
+    target_crop: str | None = None,
 ) -> dict[str, Any]:
     """
     Generate a deeply grounded Soil, Crop, NASA Environment & Economic ROI Advisory in English ('en') or Urdu ('ur').
     """
     lang = "ur" if str(language).strip().lower().startswith("ur") else "en"
-    mcp_bundle = _run_mcp_grounding_bundle(soil_input, prediction, user_question, currency=currency)
+    mcp_bundle = _run_mcp_grounding_bundle(
+        soil_input, prediction, user_question, currency=currency, target_crop=target_crop
+    )
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     advisory_markdown = ""
     engine_mode = "mcp_agronomic_engine"

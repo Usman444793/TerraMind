@@ -128,7 +128,8 @@ public static class ScientificAgronomyEngine
             reactionClass = "Strongly Acidic";
             reactionSev = "High";
             constraints.Add(new { axis = "Acidity", severity = "High", rule_id = "FAO-PH-02", diagnosis = $"Strongly acidic soil (pH {s.Ph:F2}): P fixation and Ca/Mg deficiency likely; liming advised." });
-            reviewReasons.Add($"Strongly acidic pH ({s.Ph:F2}) requires agronomic liming plan.");
+            if (s.Ph < 5.0)
+                reviewReasons.Add($"Severe soil acidity (pH {s.Ph:F2} < 5.0) carries Al/Mn toxicity risk and requires agronomist liming verification.");
         }
         else if (s.Ph < 6.0) { reactionClass = "Moderately Acidic"; reactionSev = "Moderate"; }
         else if (s.Ph < 6.5) { reactionClass = "Slightly Acidic"; reactionSev = "Low"; }
@@ -145,7 +146,8 @@ public static class ScientificAgronomyEngine
             reactionClass = "Strongly Alkaline";
             reactionSev = "High";
             constraints.Add(new { axis = "Alkalinity", severity = "High", rule_id = "FAO-PH-08", diagnosis = $"Strongly alkaline soil (pH {s.Ph:F2} > 8.5): micronutrient lockup and potential sodium carbonate dominance." });
-            reviewReasons.Add($"Strongly alkaline soil (pH {s.Ph:F2} > 8.5) requires specialist verification.");
+            if (s.Ph > 8.8)
+                reviewReasons.Add($"Strongly alkaline soil (pH {s.Ph:F2} > 8.8) requires specialist verification.");
         }
 
         // 2. Salinity (USDA ECe)
@@ -162,7 +164,6 @@ public static class ScientificAgronomyEngine
             salinityClass = "Moderately Saline";
             salinitySev = "High";
             constraints.Add(new { axis = "Salinity", severity = "High", rule_id = "USDA-EC-03", diagnosis = $"Moderately saline (EC {s.Ec:F2} dS/m): restrict to salt-tolerant crops with leaching irrigation." });
-            reviewReasons.Add($"Moderately saline soil (EC {s.Ec:F2} dS/m) requires leaching fraction & irrigation water ECw test.");
         }
         else if (s.Ec < 16.0)
         {
@@ -220,7 +221,6 @@ public static class ScientificAgronomyEngine
         if ((s.Ec is >= 3.5 and <= 4.5) || (s.Sar is >= 11.5 and <= 14.5) || (s.EspPct is >= 13.5 and <= 16.5))
         {
             constraints.Add(new { axis = "Borderline Threshold", severity = "Low", rule_id = "USDA-BORDERLINE-RETEST", diagnosis = $"Borderline salinity/sodicity near USDA cutoffs (EC={s.Ec:F2}, SAR={s.Sar}, ESP={s.EspPct}): advise composite re-test & RSC check." });
-            reviewReasons.Add("Borderline salinity/sodicity reading near USDA cutoffs — re-verify before major reclamation.");
         }
         string sodicityClass, sodicitySev;
         if (sodicityMeasured)
@@ -325,6 +325,11 @@ public static class ScientificAgronomyEngine
         {
             constraints.Add(new { axis = "Phosphorus", severity = "High", rule_id = "NFDC-P-DEF", diagnosis = $"Available Phosphorus deficient ({s.Phosphorus:F1} kg/ha < 20 kg/ha; Olsen P < ~9 mg/kg): band-place DAP at sowing." });
             extended.Add($"Phosphorus deficient ({s.Phosphorus:F1} kg/ha): prioritize basal DAP band placement near seed furrow.");
+        }
+        if (s.Potassium < 30.0)
+        {
+            constraints.Add(new { axis = "Potassium", severity = "Moderate", rule_id = "NFDC-K-DEF", diagnosis = $"Available Potassium deficient ({s.Potassium:F1} kg/ha < 30 kg/ha): apply Muriate of Potash (MOP 0-0-60) at basal." });
+            extended.Add($"Potassium deficient ({s.Potassium:F1} kg/ha): basal MOP application recommended.");
         }
 
         if (!s.SoilDepthCm.HasValue) missing.Add("Soil Depth (cm)");
@@ -453,8 +458,11 @@ public static class ScientificAgronomyEngine
 
         if (s.ZincMgKg.HasValue && s.ZincMgKg < 0.6)
         {
-            zincKg = 12.5;
-            amendments.Add(new { material = "Zinc Sulfate (ZnSO4 33% Zn)", dosage = "12.5 kg/ha basal application", rule_id = "AMEND-ZN-NFDC" });
+            string znTier;
+            if (s.ZincMgKg.Value < 0.30) { zincKg = 18.0; znTier = "Severe deficiency (< 0.30 mg/kg)"; }
+            else if (s.ZincMgKg.Value < 0.45) { zincKg = 15.0; znTier = "Moderate deficiency (0.30–0.45 mg/kg)"; }
+            else { zincKg = 10.0; znTier = "Mild deficiency (0.45–0.60 mg/kg)"; }
+            amendments.Add(new { material = "Zinc Sulfate (ZnSO4 33% Zn)", dosage = $"{zincKg} kg/ha basal application ({znTier})", quantity_kg_ha = zincKg, rule_id = "AMEND-ZN-NFDC" });
         }
 
         double fertCostUsd =

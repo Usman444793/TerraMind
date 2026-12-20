@@ -424,3 +424,59 @@ def test_systemic_blind_audit_regression_rules(loaded_engine: TerraMindInference
     assert "rice" in punjab_crops
 
 
+def test_dimension2_and_holdout_backlog_scientific_rules(loaded_engine: TerraMindInferenceEngine):
+    """Permanent regression guard for the 6 universal rules from H1-H10 & Dimension 2 Crop Ranking."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    # Rule 1 (Backlog 1): USDA Handbook 60 Sodicity Tolerance — pulses & maize NEVER in Top-3 on sodic soils
+    r_rabi_sodic = loaded_engine.predict({**BASE_SAMPLE, "ph": 9.0, "ec": 1.5, "sar": 20.0, "esp_pct": 22.0, "season": "Rabi", "temperature": 15.0, "rainfall": 20.0})
+    rabi_crops = [c["crop"] for c in r_rabi_sodic["top_crops"]]
+    assert "chickpea" not in rabi_crops and "lentil" not in rabi_crops
+    assert "barley" in rabi_crops and "wheat" in rabi_crops
+
+    r_kharif_sodic = loaded_engine.predict({**BASE_SAMPLE, "ph": 9.0, "ec": 1.5, "sar": 18.0, "esp_pct": 20.0, "season": "Kharif", "temperature": 33.0, "rainfall": 120.0})
+    kharif_crops = [c["crop"] for c in r_kharif_sodic["top_crops"]]
+    assert "rice" in kharif_crops and "cotton" in kharif_crops
+    assert "maize" not in kharif_crops and "pigeonpeas" not in kharif_crops
+
+    # Rule 2 (Backlog 2): Liebig Nutrient Deficiency Cap — low K or low Zn NEVER labelled "Optimal"
+    r_low_k = loaded_engine.predict({**BASE_SAMPLE, "nitrogen": 60, "phosphorus": 40, "potassium": 20, "ph": 7.9, "ec": 0.8, "sar": 2.0, "esp_pct": 2.0, "organic_carbon": 0.9, "zinc_mg_kg": 0.7})
+    assert r_low_k["fertility_class"] != "Optimal"
+    assert r_low_k["soil_constraints"]["sqi_breakdown"]["has_nutrient_deficiency"] is True
+
+    r_low_zn = loaded_engine.predict({**BASE_SAMPLE, "nitrogen": 60, "phosphorus": 100, "potassium": 60, "ph": 7.9, "ec": 1.0, "sar": 2.0, "esp_pct": 2.0, "organic_carbon": 0.8, "zinc_mg_kg": 0.35})
+    assert r_low_zn["fertility_class"] != "Optimal"
+    assert "Zinc" in r_low_zn["soil_constraints"]["sqi_breakdown"]["limiting_factor"]
+
+    # Rule 3 (Backlog 3): Soil-test-calibrated Zinc Sulfate dosing scales by DTPA-Zn severity
+    rx_zn_sev = calculate_scientific_prescription(current_n=60, current_p=40, current_k=60, current_ph=7.9, current_ec=1.0, organic_carbon=0.8, target_crop="rice", zinc_mg_kg=0.25)
+    rx_zn_mod = calculate_scientific_prescription(current_n=60, current_p=40, current_k=60, current_ph=7.9, current_ec=1.0, organic_carbon=0.8, target_crop="rice", zinc_mg_kg=0.35)
+    rx_zn_mld = calculate_scientific_prescription(current_n=60, current_p=40, current_k=60, current_ph=7.9, current_ec=1.0, organic_carbon=0.8, target_crop="rice", zinc_mg_kg=0.50)
+    zn_sev = [a["quantity_kg_ha"] for a in rx_zn_sev["soil_amendments"] if a["rule_id"] == "AMEND-ZN-NFDC"][0]
+    zn_mod = [a["quantity_kg_ha"] for a in rx_zn_mod["soil_amendments"] if a["rule_id"] == "AMEND-ZN-NFDC"][0]
+    zn_mld = [a["quantity_kg_ha"] for a in rx_zn_mld["soil_amendments"] if a["rule_id"] == "AMEND-ZN-NFDC"][0]
+    assert zn_sev > zn_mod > zn_mld > 0
+
+    # Rule 4 (Backlog 4): User-selectable target_crop overrides legume N=0 prescription (e.g. picking cotton on low-N soil)
+    payload_h5 = {**BASE_SAMPLE, "nitrogen": 20, "phosphorus": 10, "potassium": 150, "ph": 8.0, "ec": 1.3, "sar": 3.0, "esp_pct": 3.0, "organic_carbon": 0.5, "cec_cmol_kg": 32.0, "soil_texture": "Clay", "season": "Kharif", "temperature": 34.0, "rainfall": 120.0}
+    pred_h5 = loaded_engine.predict(payload_h5)
+    adv_cotton = generate_advisory(payload_h5, pred_h5, language="en", currency="PKR", target_crop="cotton")
+    assert adv_cotton["fertilizer_prescription"]["target_crop"] == "cotton"
+    assert adv_cotton["fertilizer_prescription"]["commercial_fertilizers_kg_ha"]["urea_46_0_0"] > 100.0
+
+    # Rule 5 (Backlog 5): Calibrated human-review threshold — mild acidity (pH 5.4) & non-sodic EC 6.0 do NOT spam human_review
+    d_mild_acid = classify_soil_constraints(ph=5.4, ec=0.3, organic_carbon=2.0, sar=1.0, esp_pct=1.0)
+    d_mod_sal = classify_soil_constraints(ph=8.2, ec=6.0, organic_carbon=0.5, sar=5.0, esp_pct=6.0)
+    assert d_mild_acid["human_review_required"] is False
+    assert d_mod_sal["human_review_required"] is False
+
+    # Rule 6 (Backlog 6): Readable plain-English validation error on implausible P=450
+    client = TestClient(app)
+    resp = client.post("/api/v1/predict", json={**BASE_SAMPLE, "phosphorus": 450.0})
+    assert resp.status_code == 422
+    body = resp.json()
+    assert "Phosphorus" in body.get("message", "") and "450" in body.get("message", "") and "unit" in body.get("message", "").lower()
+
+
+

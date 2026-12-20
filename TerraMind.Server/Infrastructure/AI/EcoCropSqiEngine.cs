@@ -20,20 +20,20 @@ public static class EcoCropSqiEngine
 
     private static readonly EcoCropSpec[] Registry =
     [
-        new("barley",      ["Rabi"],            8.0,  5.0, 5.0, 6.2, 8.3, 9.2,  4, 12, 28.5, 36,  25,  60, 180, 450,  85, 40,  35, 35),
-        new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.0, 9.0,  4, 14, 27, 35,  30,  70, 200, 500, 110, 50,  40, 25),
-        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.0,  5, 14, 27, 35,  20,  50, 160, 420,  80, 40,  35, 22),
-        new("chickpea",    ["Rabi"],            1.8, 14.0, 5.2, 6.0, 7.8, 8.8,  6, 15, 27, 35,  25,  60, 150, 380,  30, 50,  35, 12),
-        new("lentil",      ["Rabi"],            1.7, 15.0, 5.2, 6.0, 7.8, 8.7,  5, 14, 26, 34,  20,  45, 140, 360,  25, 45,  30, 12),
-        new("cotton",      ["Kharif"],          7.7,  5.2, 5.2, 6.0, 8.3, 9.2, 15, 22, 36, 45,  30,  65, 160, 360, 110, 50,  45, 30),
-        new("rice",        ["Kharif"],          3.0, 12.0, 4.5, 5.5, 7.5, 8.6, 14, 21, 34, 42,  90, 175, 320, 800, 110, 50,  50, 28),
-        new("maize",       ["Kharif"],          1.7, 12.0, 5.0, 5.8, 7.6, 8.6, 12, 20, 32, 40,  40,  75, 165, 400, 120, 55,  45, 15),
-        new("sugarcane",   ["Kharif"],          1.7,  5.9, 5.0, 5.8, 7.8, 8.8, 15, 24, 36, 44,  65, 120, 260, 600, 150, 70,  80, 20),
+        new("barley",      ["Rabi"],            8.0,  5.0, 5.5, 6.3, 8.4, 9.5,  1.0, 12, 28.5, 36,  25,  60, 180, 450,  85, 40,  35, 45),
+        new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.2, 9.3,  1.5, 14, 27, 35,  30,  70, 200, 500, 110, 50,  40, 35),
+        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  2.0, 14, 27, 35,  20,  50, 160, 420,  80, 40,  35, 24),
+        new("chickpea",    ["Rabi"],            1.8, 14.0, 5.5, 6.3, 7.8, 8.5,  5.5, 15, 27, 35,  25,  60, 150, 380,  30, 50,  35, 10),
+        new("lentil",      ["Rabi"],            1.7, 15.0, 5.5, 6.3, 7.8, 8.5,  4.5, 14, 26, 34,  20,  45, 140, 360,  25, 45,  30, 10),
+        new("cotton",      ["Kharif"],          7.7,  5.2, 5.4, 6.2, 8.4, 9.5, 15, 22, 37, 46,  25,  60, 160, 360, 110, 50,  45, 40),
+        new("rice",        ["Kharif"],          3.0, 12.0, 4.2, 5.2, 8.2, 9.6, 14, 21, 35, 42,  90, 160, 320, 800, 110, 50,  50, 35),
+        new("maize",       ["Kharif"],          1.7, 12.0, 4.6, 5.5, 7.6, 8.5, 12, 20, 32, 40,  40,  75, 165, 400, 120, 55,  45, 14),
+        new("sugarcane",   ["Kharif"],          1.7,  5.9, 5.0, 5.8, 7.8, 8.7, 15, 24, 36, 43,  70, 130, 260, 600, 150, 70,  80, 18),
         new("jute",        ["Kharif"],          2.2, 11.0, 4.8, 5.6, 7.3, 8.2, 16, 24, 35, 42, 110, 165, 280, 600,  80, 40,  40, 15),
-        new("pigeonpeas",  ["Kharif"],          2.0, 11.5, 4.8, 5.5, 7.6, 8.6, 14, 22, 35, 43,  35,  80, 180, 420,  25, 50,  30, 15),
-        new("blackgram",   ["Kharif", "Zaid"],  1.8, 13.0, 5.2, 6.0, 7.6, 8.5, 15, 24, 35, 42,  30,  60, 140, 350,  25, 45,  30, 12),
-        new("mungbean",    ["Kharif", "Zaid"],  1.8, 14.0, 5.4, 6.2, 7.6, 8.5, 16, 25, 36, 43,  25,  45, 120, 300,  25, 45,  30, 12),
-        new("kidneybeans", ["Kharif"],          1.0, 19.0, 5.0, 5.6, 7.0, 8.0, 10, 17, 27, 35,  45,  80, 170, 380,  35, 55,  35, 10),
+        new("pigeonpeas",  ["Kharif"],          2.0, 11.5, 4.8, 5.5, 7.6, 8.4, 14, 22, 35, 44,  30,  75, 180, 420,  25, 50,  30, 11),
+        new("blackgram",   ["Kharif", "Zaid"],  1.8, 13.0, 5.2, 6.0, 7.6, 8.4, 15, 24, 35, 43,  28,  55, 140, 350,  25, 45,  30, 10),
+        new("mungbean",    ["Kharif", "Zaid"],  1.8, 14.0, 5.4, 6.2, 7.6, 8.4, 16, 25, 36, 44,  22,  45, 120, 300,  25, 45,  30, 10),
+        new("kidneybeans", ["Kharif"],          1.0, 19.0, 5.0, 5.6, 7.0, 8.0, 10, 17, 27, 35,  45,  80, 170, 380,  35, 55,  35,  9),
         new("mothbeans",   ["Zaid"],            3.5,  9.0, 5.2, 6.0, 8.2, 9.0, 18, 26, 38, 46,  15,  35,  95, 250,  20, 35,  25, 20),
         new("watermelon",  ["Zaid"],            2.2, 11.0, 5.2, 6.0, 7.5, 8.3, 16, 24, 34, 42,  20,  40,  95, 240,  95, 45,  65, 15),
         new("muskmelon",   ["Zaid"],            2.2, 10.5, 5.4, 6.0, 7.6, 8.4, 16, 24, 35, 43,  15,  30,  85, 220,  90, 45,  60, 15),
@@ -53,14 +53,22 @@ public static class EcoCropSqiEngine
         if (x >= optMin && x <= optMax) return 1.0;
         if (x < optMin)
         {
-            if (x <= absMin) return 0.04;
+            if (x <= absMin)
+            {
+                double span = Math.Max(1.0, optMin - absMin);
+                return Math.Max(0.002, 0.04 * Math.Exp(-1.8 * (absMin - x) / span));
+            }
             return 0.04 + 0.96 * ((x - absMin) / Math.Max(1e-6, optMin - absMin));
         }
-        if (x >= absMax) return 0.04;
+        if (x >= absMax)
+        {
+            double span = Math.Max(1.0, absMax - optMax);
+            return Math.Max(0.002, 0.04 * Math.Exp(-1.8 * (x - absMax) / span));
+        }
         return 0.04 + 0.96 * ((absMax - x) / Math.Max(1e-6, absMax - optMax));
     }
 
-    public static (double OverallSqi, object Breakdown) ComputeSoilQualityIndex(AnalyzeSoilRequest s)
+    public static (double OverallSqi, bool HasNutrientDeficiency, object Breakdown) ComputeSoilQualityIndex(AnalyzeSoilRequest s)
     {
         double phDev = Math.Max(0.0, Math.Abs(s.Ph - 6.8) - 0.5);
         double phScore = 100.0 / (1.0 + Math.Pow(phDev / 1.45, 2.2));
@@ -95,13 +103,33 @@ public static class EcoCropSqiEngine
         double kS = Math.Min(100.0, 100.0 * (Math.Max(0.0, s.Potassium) / (Math.Max(0.0, s.Potassium) + 22.0)) / 0.72);
         double nutScore = 0.42 * nS + 0.32 * pS + 0.26 * kS;
 
+        var nutrientDeficiencies = new List<string>();
+        double microMin = 100.0;
+        if (s.Phosphorus < 20.0) nutrientDeficiencies.Add($"Phosphorus deficient ({s.Phosphorus:F1} kg/ha)");
+        if (s.Potassium < 30.0) nutrientDeficiencies.Add($"Potassium deficient ({s.Potassium:F1} kg/ha)");
+        if (s.ZincMgKg is < 0.6)
+        {
+            nutrientDeficiencies.Add($"Zinc deficient ({s.ZincMgKg:F2} mg/kg < 0.6 NFDC critical)");
+            microMin = Math.Min(microMin, Math.Max(28.0, 100.0 * (s.ZincMgKg.Value / 0.6) * 0.68));
+        }
+        if (s.IronMgKg is < 4.5)
+        {
+            nutrientDeficiencies.Add($"Iron deficient ({s.IronMgKg:F2} mg/kg < 4.5 NFDC critical)");
+            microMin = Math.Min(microMin, Math.Max(32.0, 100.0 * (s.IronMgKg.Value / 4.5) * 0.70));
+        }
+        if (s.BoronMgKg is < 0.5)
+        {
+            nutrientDeficiencies.Add($"Boron deficient ({s.BoronMgKg:F2} mg/kg < 0.5 critical)");
+            microMin = Math.Min(microMin, Math.Max(35.0, 100.0 * (s.BoronMgKg.Value / 0.5) * 0.72));
+        }
+
         double gMean =
             Math.Pow(Math.Max(1.0, phScore), 0.24)
             * Math.Pow(Math.Max(1.0, salScore), 0.26)
             * Math.Pow(Math.Max(1.0, sodScore), 0.16)
             * Math.Pow(Math.Max(1.0, ocScore), 0.14)
             * Math.Pow(Math.Max(1.0, nutScore), 0.20);
-        var pairs = new (string Name, double Val)[]
+        var pairs = new List<(string Name, double Val)>
         {
             ("Soil Reaction (pH)", phScore),
             ("Salinity (EC)", salScore),
@@ -109,6 +137,13 @@ public static class EcoCropSqiEngine
             ("Organic Carbon", ocScore),
             ("NPK Sufficiency", nutScore)
         };
+        if (s.Potassium < 30.0) pairs.Add(("Potassium (K) Deficiency", kS));
+        if (s.Phosphorus < 20.0) pairs.Add(("Phosphorus (P) Deficiency", pS));
+        if (microMin < 100.0)
+        {
+            string microLbl = s.ZincMgKg is < 0.6 ? "Zinc (DTPA-Zn) Deficiency" : (s.IronMgKg is < 4.5 ? "Iron (DTPA-Fe) Deficiency" : "Boron (B) Deficiency");
+            pairs.Add((microLbl, microMin));
+        }
         var limiting = pairs.OrderBy(p => p.Val).First();
         double overall = Math.Round(Math.Clamp(0.55 * gMean + 0.45 * limiting.Val, 1.0, 99.5), 1);
 
@@ -118,6 +153,8 @@ public static class EcoCropSqiEngine
             overall_sqi = overall,
             limiting_factor = limiting.Name,
             limiting_factor_score = Math.Round(limiting.Val, 1),
+            has_nutrient_deficiency = nutrientDeficiencies.Count > 0,
+            nutrient_deficiencies = nutrientDeficiencies,
             components = new
             {
                 ph_score = Math.Round(phScore, 1),
@@ -126,12 +163,13 @@ public static class EcoCropSqiEngine
                 sodicity_basis = sodBasis,
                 organic_carbon_score = Math.Round(ocScore, 1),
                 nutrient_score = Math.Round(nutScore, 1),
+                micronutrient_score = Math.Round(microMin, 1),
                 n_adequacy = Math.Round(nS, 1),
                 p_adequacy = Math.Round(pS, 1),
                 k_adequacy = Math.Round(kS, 1)
             }
         };
-        return (overall, breakdown);
+        return (overall, nutrientDeficiencies.Count > 0, breakdown);
     }
 
     public static List<AiCropCandidate> EvaluateEcoCropTop3(AnalyzeSoilRequest s, bool isProvisional)
@@ -155,8 +193,13 @@ public static class EcoCropSqiEngine
             double g = -0.0126 + 0.01475 * s.Sar.Value;
             effEsp = g > -0.95 ? Math.Clamp(100.0 * g / (1.0 + g), 0.0, 100.0) : 0.0;
         }
+        else if (!effEsp.HasValue && s.Ph >= 8.5)
+        {
+            effEsp = Math.Min(22.0, (s.Ph - 8.0) * 16.0);
+        }
 
-        var scored = new List<(string Crop, double Score)>(eligible.Length);
+        var texLow = (s.SoilTexture ?? "loamy").Trim().ToLowerInvariant();
+        var scored = new List<(string Crop, double Score, double Mech, bool Viable)>(eligible.Length);
         foreach (var p in eligible)
         {
             double sSal = s.Ec <= p.EcT
@@ -176,28 +219,44 @@ public static class EcoCropSqiEngine
             double sNpk = 0.50 * nFit + 0.28 * pFit + 0.22 * kFit;
 
             double sSod = (effEsp.HasValue && effEsp.Value > p.EspMax)
-                ? Math.Max(0.05, Math.Exp(-0.08 * (effEsp.Value - p.EspMax)))
+                ? Math.Max(0.01, Math.Exp(-0.14 * (effEsp.Value - p.EspMax)))
                 : 1.0;
 
-            double sMech =
-                Math.Pow(sSal, 0.34)
-                * Math.Pow(sPh, 0.20)
-                * Math.Pow(sTemp, 0.16)
-                * Math.Pow(sRain, 0.15)
-                * Math.Pow(sNpk, 0.10)
-                * Math.Pow(sSod, 0.05);
+            double sTex = 1.0;
+            if (p.Crop == "rice")
+            {
+                sTex = (texLow.Contains("clay") || texLow.Contains("alluvial")) ? 1.06
+                    : texLow.Contains("sand") ? 0.56 : 0.94;
+            }
+            else if (p.Crop is "cotton" or "chickpea" or "lentil" or "mungbean" or "blackgram" or "pigeonpeas" or "maize")
+            {
+                if (texLow.Contains("clay") && s.Rainfall >= 200.0) sTex = 0.78;
+            }
 
-            scored.Add((p.Crop, sMech * salBuffer));
+            double sMech = Math.Min(1.0,
+                Math.Pow(sSal, 0.30)
+                * Math.Pow(sPh, 0.18)
+                * Math.Pow(sSod, 0.20)
+                * Math.Pow(sTemp, 0.12)
+                * Math.Pow(sRain, 0.12)
+                * Math.Pow(sNpk, 0.08) * sTex);
+
+            bool viable = sSal >= 0.20 && sSod >= 0.25 && sMech >= 0.22;
+            scored.Add((p.Crop, sMech * salBuffer, sMech, viable));
         }
 
-        var top3 = scored.OrderByDescending(x => x.Score).Take(3).ToList();
-        double total = top3.Sum(x => x.Score);
-        if (total <= 1e-9) total = 1.0;
+        var ordered = scored.OrderByDescending(x => x.Score).ToList();
+        var viableList = ordered.Where(x => x.Viable).ToList();
+        var selected = viableList.Count > 0 ? viableList.Take(3).ToList() : ordered.Take(1).ToList();
 
-        return top3.Select((item, idx) => new AiCropCandidate
+        double total = selected.Sum(x => x.Score);
+        if (total <= 1e-9) total = 1.0;
+        bool severeStress = s.Ec >= 12.0 || selected[0].Mech < 0.65;
+
+        return selected.Select((item, idx) => new AiCropCandidate
         {
             Crop = item.Crop,
-            Confidence = Math.Round(item.Score / total, 4),
+            Confidence = Math.Round(severeStress ? Math.Min(item.Score / total, Math.Min(0.66, item.Mech)) : item.Score / total, 4),
             Rank = idx + 1,
             IsProvisional = isProvisional
         }).ToList();

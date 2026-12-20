@@ -51,6 +51,7 @@ class AdvisoryRequest(BaseModel):
     question: str | None = Field(default=None, max_length=800)
     language: Literal["en", "ur"] = "en"
     currency: Literal["PKR", "USD"] = "PKR"
+    target_crop: str | None = Field(default=None, max_length=40)
     environmental_telemetry: dict[str, Any] | None = None
     @field_validator("question")
     @classmethod
@@ -58,6 +59,13 @@ class AdvisoryRequest(BaseModel):
         if v is not None and XSS_PATTERN.search(v):
             raise ValueError("Potentially unsafe markup detected in question field.")
         return v.strip() if v else v
+    @field_validator("target_crop")
+    @classmethod
+    def clean_target_crop(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = re.sub(r"[^a-zA-Z\s_-]", "", v).strip().lower()
+        return cleaned or None
 class GeoClimateRequest(BaseModel):
     latitude: float = Field(..., ge=-85.0, le=85.0)
     longitude: float = Field(..., ge=-180.0, le=180.0)

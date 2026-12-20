@@ -523,11 +523,11 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
     }
   };
 
-  const handleRegenerateAdvisory = async (customQ = null, nextLang = language, nextCurrency = currency) => {
+  const handleRegenerateAdvisory = async (customQ = null, nextLang = language, nextCurrency = currency, nextTargetCrop = null) => {
     if (!result?.id) return;
     setAskingAi(true);
     try {
-      const adv = await api.generateAdvisory(result.id, customQ, nextLang, nextCurrency);
+      const adv = await api.generateAdvisory(result.id, customQ, nextLang, nextCurrency, nextTargetCrop);
       setResult((prev) => ({ ...prev, latestAdvisory: adv }));
       if (customQ) setQuestion('');
     } catch (err) {
@@ -1087,12 +1087,14 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                       <input type="number" step="0.05" min="2.5" max="11.5" className="input-dark font-mono" value={form.ph} onChange={(e) => setForm({ ...form, ph: e.target.value })} required />
                     </div>
                     <div>
-                      <label className="field-label">Salt Level (EC dS/m)</label>
+                      <label className="field-label" title="USDA saturation-paste extract ECe (dS/m) used for Maas-Hoffman salinity yield thresholds. If your lab reports 1:5 soil:water EC, multiply by ~5–7 before entry.">
+                        Salinity — Saturation Extract ECe (dS/m)
+                      </label>
                       <input type="number" step="0.05" min="0" max="25" className="input-dark font-mono" value={form.ec} onChange={(e) => setForm({ ...form, ec: e.target.value })} required />
                     </div>
                     <div>
                       <label className="field-label">Organic Carbon (%)</label>
-                      <input type="number" step="0.01" min="0" max="10" className="input-dark font-mono" value={form.organicCarbon} onChange={(e) => setForm({ ...form, organicCarbon: e.target.value })} required />
+                      <input type="number" step="0.01" min="0" max="45" className="input-dark font-mono" value={form.organicCarbon} onChange={(e) => setForm({ ...form, organicCarbon: e.target.value })} required />
                     </div>
                   </div>
 
@@ -1200,7 +1202,8 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                             <label className="field-label">P Extraction</label>
                             <select className="select-dark" value={extendedLab.phosphorusMethod} onChange={(e) => setExtendedLab({ ...extendedLab, phosphorusMethod: e.target.value })}>
                               <option value="">Unspecified</option>
-                              <option value="Olsen">Olsen (Alkaline)</option>
+                              <option value="Olsen">Olsen (NaHCO₃ — Alkaline)</option>
+                              <option value="AB-DTPA">AB-DTPA (Calcareous)</option>
                               <option value="Bray-1">Bray-1 (Acidic)</option>
                               <option value="Mehlich-3">Mehlich-3</option>
                             </select>
@@ -1445,9 +1448,38 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                       <div className="analytics-two-col">
                         <div className="glass-panel" style={{ padding: 22 }}>
                           <span className="micro-eyebrow" style={{ marginBottom: 4 }}>MCP STOICHIOMETRIC DOSAGE</span>
-                          <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-strong)', marginBottom: 14 }}>
-                            Commercial Fertilizer Prescription (kg/ha)
-                          </h3>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-strong)', margin: 0 }}>
+                              Commercial Fertilizer Prescription — {(result.latestAdvisory.fertilizerPrescription.target_crop || result.topRecommendedCrop || 'Crop').toUpperCase()} (kg/ha)
+                            </h3>
+                            <span className="pill pill-chrome font-mono" style={{ fontSize: '0.66rem' }}>
+                              Target: {(result.latestAdvisory.fertilizerPrescription.target_crop || result.topRecommendedCrop || 'crop')}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 14 }}>
+                            <span className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--muted)' }}>
+                              RECOMPUTE FOR CROP:
+                            </span>
+                            {Array.from(new Set([
+                              ...(Array.isArray(result.topCrops) ? result.topCrops.map((c) => c.crop) : []),
+                              'wheat', 'cotton', 'rice', 'maize', 'barley', 'sugarcane', 'mustard', 'chickpea'
+                            ])).slice(0, 7).map((cropOpt) => {
+                              const activeCrop = (result.latestAdvisory.fertilizerPrescription.target_crop || result.topRecommendedCrop || '').toLowerCase();
+                              const isSelected = activeCrop === cropOpt.toLowerCase();
+                              return (
+                                <button
+                                  key={cropOpt}
+                                  type="button"
+                                  disabled={askingAi}
+                                  onClick={() => handleRegenerateAdvisory(null, language, currency, cropOpt)}
+                                  className={`btn ${isSelected ? 'btn-crimson' : 'btn-chrome'}`}
+                                  style={{ padding: '4px 10px', fontSize: '0.68rem', borderRadius: 9999, textTransform: 'capitalize' }}
+                                >
+                                  {cropOpt}
+                                </button>
+                              );
+                            })}
+                          </div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 14 }}>
                             {[
                               { label: 'Urea (46-0-0)', val: result.latestAdvisory.fertilizerPrescription.commercial_fertilizers_kg_ha.urea_46_0_0, color: '#34d399' },

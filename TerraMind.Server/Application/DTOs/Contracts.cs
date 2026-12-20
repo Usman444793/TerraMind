@@ -196,6 +196,8 @@ public sealed class GenerateAdvisoryRequest
     public string Language { get; set; } = "en";
     [RegularExpression("^(PKR|USD)$")]
     public string Currency { get; set; } = "PKR";
+    [StringLength(40)]
+    public string? TargetCrop { get; set; }
     public EnvironmentalTelemetryDto? EnvironmentalTelemetry { get; set; }
 }
 public sealed class AiCropCandidate

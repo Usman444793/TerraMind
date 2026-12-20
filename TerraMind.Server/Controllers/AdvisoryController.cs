@@ -43,10 +43,21 @@ public sealed class AdvisoryController(
             SoilTexture = sample.SoilTexture,
             Season = sample.Season,
             Region = sample.Region,
+            Sar = sample.Sar,
+            EspPct = sample.EspPct,
+            CecCmolKg = sample.CecCmolKg,
+            CaCo3Pct = sample.CaCo3Pct,
+            ZincMgKg = sample.ZincMgKg,
+            IronMgKg = sample.IronMgKg,
+            BoronMgKg = sample.BoronMgKg,
+            BulkDensityGCm3 = sample.BulkDensityGCm3,
+            SoilDepthCm = sample.SoilDepthCm,
+            PhMethod = sample.PhMethod,
+            PhosphorusMethod = sample.PhosphorusMethod,
             EnvironmentalTelemetry = req.EnvironmentalTelemetry ?? (string.IsNullOrWhiteSpace(sample.EnvironmentalTelemetryJson)
             ? null : JsonSerializer.Deserialize<EnvironmentalTelemetryDto>(sample.EnvironmentalTelemetryJson))
         };
-        var envelope = await aiClient.GenerateAdvisoryAsync(soilReq, cleanQuestion, req.Language, req.Currency, ct);
+        var envelope = await aiClient.GenerateAdvisoryAsync(soilReq, cleanQuestion, req.Language, req.Currency, ct, req.TargetCrop);
         var adv = envelope.Advisory;
         var report = new AdvisoryReport
         {

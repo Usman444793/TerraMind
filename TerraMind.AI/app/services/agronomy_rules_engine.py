@@ -357,7 +357,8 @@ def classify_soil_constraints(
             "rule_id": "FAO-PH-02",
             "diagnosis": f"Strongly acidic soil (pH {ph:.2f}): P fixation and Ca/Mg/Mo deficiency likely; agricultural liming required.",
         })
-        human_review_reasons.append(f"Strongly acidic pH ({ph:.2f}) requires agronomic liming plan.")
+        if ph < 5.0:
+            human_review_reasons.append(f"Severe soil acidity (pH {ph:.2f} < 5.0) carries Al/Mn toxicity risk and requires agronomist liming verification.")
     elif ph < 6.0:
         reaction_class = "Moderately Acidic"
         reaction_severity = "Moderate"
@@ -388,7 +389,8 @@ def classify_soil_constraints(
             "rule_id": "FAO-PH-08",
             "diagnosis": f"Strongly alkaline soil (pH {ph:.2f} > 8.5): severe micronutrient lockup and potential sodium carbonate dominance.",
         })
-        human_review_reasons.append(f"Strongly alkaline soil (pH {ph:.2f} > 8.5) requires expert verification.")
+        if ph > 8.8:
+            human_review_reasons.append(f"Strongly alkaline soil (pH {ph:.2f} > 8.8) requires expert verification.")
 
     # ---- Axis 2: Salinity (USDA Handbook 60 ECe) ----
     if ec < 2.0:
@@ -412,7 +414,6 @@ def classify_soil_constraints(
             "rule_id": "USDA-EC-03",
             "diagnosis": f"Moderately saline (EC {ec:.2f} dS/m): restricted to salt-tolerant crops (cotton, barley, wheat) with leaching irrigation.",
         })
-        human_review_reasons.append(f"Moderate-to-high salinity (EC {ec:.2f} dS/m) requires leaching fraction & irrigation water EC test.")
     elif ec < 16.0:
         salinity_class = "Strongly Saline"
         salinity_severity = "Critical"
@@ -484,7 +485,6 @@ def classify_soil_constraints(
             "rule_id": "USDA-BORDERLINE-RETEST",
             "diagnosis": f"Measurement sits near USDA salinity/sodicity cutoffs (EC={ec:.2f} vs 4.0, SAR={sar} vs 13, ESP={esp_pct} vs 15%): advise composite re-sampling and RSC irrigation water test.",
         })
-        human_review_reasons.append("Borderline salinity/sodicity reading near USDA cutoffs — re-verify composite sample before major reclamation spending.")
 
     if sodicity_measured:
         sodic_hit = (esp_pct is not None and esp_pct >= 15.0) or (sar is not None and sar >= 13.0)
@@ -676,7 +676,15 @@ def classify_soil_constraints(
             })
             extended_findings.append(f"Phosphorus deficient ({phosphorus:.1f} kg/ha): prioritize basal DAP band placement near seed furrow.")
     if potassium is not None:
-        nutrient_status["potassium"] = "Deficient" if potassium < 25 else ("Moderate" if potassium < 50 else "Sufficient")
+        nutrient_status["potassium"] = "Deficient" if potassium < 30 else ("Moderate" if potassium < 55 else "Sufficient")
+        if potassium < 30:
+            constraints.append({
+                "axis": "Potassium",
+                "severity": "Moderate",
+                "rule_id": "NFDC-K-DEF",
+                "diagnosis": f"Available Potassium deficient ({potassium:.1f} kg/ha < 30 kg/ha): apply Muriate of Potash (MOP 0-0-60) at basal.",
+            })
+            extended_findings.append(f"Potassium deficient ({potassium:.1f} kg/ha): basal MOP application recommended.")
 
     # Overall Risk Level (reflects ANY severe axis — plausibility, histosol, acidity, salinity, OR sodicity!)
     severities = [reaction_severity, salinity_severity, sodicity_severity] + [c["severity"] for c in constraints]
@@ -689,12 +697,19 @@ def classify_soil_constraints(
     else:
         overall_risk = "Low"
 
-    # Scientific fertility tier grounded strictly in multi-axis agronomy
+    # Scientific fertility tier grounded strictly in multi-axis agronomy (capped at Moderate if any macro/micro nutrient is deficient)
+    any_nutrient_def = (
+        (phosphorus is not None and phosphorus < 20)
+        or (potassium is not None and potassium < 30)
+        or (zinc_mg_kg is not None and zinc_mg_kg < 0.6)
+        or (iron_mg_kg is not None and iron_mg_kg < 4.5)
+        or (boron_mg_kg is not None and boron_mg_kg < 0.5)
+    )
     if overall_risk == "Critical" or ph < 4.8 or ec >= 4.0 or is_confirmed_sodic:
         scientific_fertility_class = primary_constraint_class
     elif (nitrogen is not None and nitrogen < 35) or (phosphorus is not None and phosphorus < 18) or organic_carbon < 0.40:
         scientific_fertility_class = "Deficient"
-    elif overall_risk in ("High", "Moderate") or (nitrogen is not None and nitrogen < 70):
+    elif overall_risk in ("High", "Moderate") or (nitrogen is not None and nitrogen < 70) or any_nutrient_def:
         scientific_fertility_class = "Moderate"
     else:
         scientific_fertility_class = "Optimal"
@@ -900,13 +915,22 @@ def calculate_scientific_prescription(
         })
 
     if zinc_mg_kg is not None and zinc_mg_kg < 0.6:
-        zinc_kg_ha = 12.5
+        # Soil-test-calibrated Zinc Sulfate (33% Zn) dosing (NFDC/PARC severity tiers)
+        if zinc_mg_kg < 0.30:
+            zinc_kg_ha = 18.0
+            zn_tier = "Severe deficiency (< 0.30 mg/kg)"
+        elif zinc_mg_kg < 0.45:
+            zinc_kg_ha = 15.0
+            zn_tier = "Moderate deficiency (0.30–0.45 mg/kg)"
+        else:
+            zinc_kg_ha = 10.0
+            zn_tier = "Mild deficiency (0.45–0.60 mg/kg)"
         amendments.append({
             "material": "Zinc Sulfate Heptahydrate (ZnSO4 33% Zn)",
-            "dosage": "12.5 kg/ha basal soil application",
+            "dosage": f"{zinc_kg_ha} kg/ha basal soil application ({zn_tier})",
             "quantity_kg_ha": zinc_kg_ha,
             "rule_id": "AMEND-ZN-NFDC",
-            "rationale": f"Measured DTPA-Zn ({zinc_mg_kg:.2f} mg/kg) is below NFDC critical threshold (0.6 mg/kg).",
+            "rationale": f"Measured DTPA-Zn ({zinc_mg_kg:.2f} mg/kg) is below NFDC critical threshold (0.6 mg/kg); rate calibrated to deficiency severity.",
         })
 
     # Fertilizer + Amendment Cost (USD/ha)

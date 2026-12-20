@@ -6,6 +6,7 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Any
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -55,6 +56,45 @@ app = FastAPI(
     description="7-Model ML Ensemble + RFXG-LGBM, live SHAP TreeExplainer, OOD Guard, PSI Drift, Free NASA/Open-Meteo Geo, Multimodal Vision Fusion, Bilingual EN/UR Gemini + MCP.",
     lifespan=lifespan,
 )
+
+FIELD_LABELS: dict[str, tuple[str, str]] = {
+    "nitrogen": ("Nitrogen (N)", "kg/ha (valid range: 0–400)"),
+    "phosphorus": ("Phosphorus (P)", "kg/ha (valid range: 0–300; verify mg/kg vs kg/ha units)"),
+    "potassium": ("Potassium (K)", "kg/ha (valid range: 0–400)"),
+    "ph": ("Soil pH", "pH units (valid range: 2.5–11.5)"),
+    "ec": ("Salinity ECe", "dS/m saturation extract (valid range: 0–25; convert µS/cm ÷ 1000)"),
+    "organic_carbon": ("Organic Carbon (OC)", "% (valid range: 0–45%)"),
+    "sar": ("SAR", "unitless (valid range: 0–150)"),
+    "esp_pct": ("ESP", "% (valid range: 0–100%)"),
+    "cec_cmol_kg": ("CEC", "cmol+/kg (valid range: 0–120)"),
+}
+
+
+@app.exception_handler(RequestValidationError)
+async def readable_validation_exception_handler(_: Request, exc: RequestValidationError):
+    """Return plain-English agronomic validation guidance instead of raw Pydantic ValidationError blobs."""
+    readable_msgs: list[str] = []
+    for err in exc.errors():
+        loc = err.get("loc", ())
+        field = str(loc[-1]) if loc else "input"
+        val = err.get("input")
+        if field in FIELD_LABELS:
+            label, hint = FIELD_LABELS[field]
+            readable_msgs.append(f"{label} value {val!r} looks implausible ({hint}); please verify the laboratory unit and value.")
+        else:
+            readable_msgs.append(f"Invalid value for '{field}': {err.get('msg', 'out of allowed range')}.")
+    safe_detail = [
+        {"loc": list(e.get("loc", ())), "msg": str(e.get("msg", "")), "type": str(e.get("type", ""))}
+        for e in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": "AgronomicInputValidationError",
+            "message": " ".join(readable_msgs),
+            "detail": safe_detail,
+        },
+    )
 allowed_origins = [
     origin.strip()
     for origin in os.getenv(
@@ -154,6 +194,7 @@ def advisory_endpoint(req: AdvisoryRequest) -> dict[str, Any]:
         language=req.language,
         currency=req.currency,
         environmental_telemetry=req.environmental_telemetry,
+        target_crop=req.target_crop,
     )
     METRICS["predictions_total"] += 1
     METRICS["advisories_total"] += 1
