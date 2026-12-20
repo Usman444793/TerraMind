@@ -1,0 +1,31 @@
+ID,Scenario,Status,Critical,Detail
+F01,"Stoichiometry: wheat (N=20,P=10,K=60)",PASS,No,"target=wheat, DAP=105.4 (exp 105.4), N_from_DAP=19.0, Urea=191.3, MOP=0.0 (exp 0.0)"
+F02,"Stoichiometry: barley (N=20,P=15,K=30)",PASS,No,"target=barley, DAP=60.3 (exp 60.3), N_from_DAP=10.9, Urea=143.7, MOP=13.3 (exp 13.3)"
+F03,"Stoichiometry: cotton (N=30,P=12,K=20)",PASS,No,"target=cotton, DAP=89.6 (exp 89.6), N_from_DAP=16.1, Urea=172.6, MOP=53.3 (exp 53.3)"
+F04,"Stoichiometry: rice (N=40,P=20,K=25)",PASS,No,"target=rice, DAP=80.4 (exp 80.4), N_from_DAP=14.5, Urea=172.8, MOP=62.5 (exp 62.5)"
+F05,"Stoichiometry: maize (N=50,P=25,K=35)",PASS,No,"target=maize, DAP=78.8 (exp 78.8), N_from_DAP=14.2, Urea=192.0, MOP=39.2 (exp 39.2)"
+F06,"Stoichiometry: sugarcane (N=35,P=18,K=25)",PASS,No,"target=sugarcane, DAP=139.8 (exp 139.8), N_from_DAP=25.2, Urea=276.2, MOP=120.8 (exp 120.8)"
+F07,"Stoichiometry: mustard (N=25,P=10,K=40)",PASS,No,"target=mustard, DAP=72.8 (exp 72.8), N_from_DAP=13.1, Urea=121.0, MOP=0.0 (exp 0.0)"
+F08,"Stoichiometry: chickpea (N=20,P=10,K=20)",PASS,No,"target=chickpea, DAP=94.6 (exp 94.6), N_from_DAP=17.0, Urea=0.0, MOP=28.3 (exp 28.3)"
+F09,High soil P (100) -> Zero DAP,PASS,No,DAP=0.0 kg/ha
+F10,High soil K (200) -> Zero MOP,PASS,No,MOP=0.0 kg/ha
+F11,"Schoonover Gypsum (ESP=20.0,CEC=15.0,D=15.0,BD=1.4)",PASS,No,"got pure=2.71 (exp 2.71), 75%=3.61 (exp 3.61)"
+F12,"Schoonover Gypsum (ESP=29.0,CEC=14.0,D=15.0,BD=1.4)",PASS,No,"got pure=4.8 (exp 4.8), 75%=6.4 (exp 6.4)"
+F13,"Schoonover Gypsum (ESP=22.0,CEC=10.0,D=30.0,BD=1.3)",PASS,No,"got pure=4.02 (exp 4.02), 75%=5.36 (exp 5.36)"
+F14,"Schoonover Gypsum (ESP=16.0,CEC=11.0,D=15.0,BD=1.4)",PASS,No,"got pure=1.19 (exp 1.19), 75%=1.59 (exp 1.59)"
+F15,"Saline non-sodic (EC=7.5, SAR=5) -> No gypsum",PASS,No,amendments=['AMEND-OM-01']
+F16,"Acidic soil (pH=4.8) -> Lime only, no gypsum",PASS,No,amendments=['AMEND-LIME-ACID']
+F17,"Calcareous (pH=8.3, CaCO3=15%) -> No lime",PASS,No,amendments=['AMEND-OM-01']
+F18,Calibrated ZnSO4 (DTPA-Zn=0.22 mg/kg),PASS,No,got=18.0 kg/ha (exp 18.0)
+F19,Calibrated ZnSO4 (DTPA-Zn=0.38 mg/kg),PASS,No,got=15.0 kg/ha (exp 15.0)
+F20,Calibrated ZnSO4 (DTPA-Zn=0.52 mg/kg),PASS,No,got=10.0 kg/ha (exp 10.0)
+F21,Adequate Zn (1.2 mg/kg) -> No ZnSO4,PASS,No,has_zn=False
+F22,OC-calibrated N mineralization (OC 0.35% vs 2.20% differ in Urea),PASS,No,Urea(OC=0.35%)=192.6 kg/ha vs Urea(OC=2.20%)=148.5 kg/ha
+F23,AB-DTPA vs Olsen P credit difference,PASS,No,DAP(Olsen)=80.4 vs DAP(AB-DTPA)=60.9
+F24,Texture-specific split schedules (Sandy 4-split vs Clay 3-split),PASS,No,sand_0=Sandy / Low-CEC Split Schedule (FAO Bull. 16) | clay_0=Clay Soil Schedule (FAO-56): Basal 100% DAP (
+F25,Rainfed (15 mm) N-reduction caveat in schedule,PASS,No,schedule_len=4
+F26,Target crop override (chickpea vs wheat) changes Urea cleanly,PASS,No,Urea(chickpea)=0.0 vs Urea(wheat)=196.3
+F27,Unverified pH 8.7 (blank SAR/ESP) -> Gypsum WITHHELD,PASS,No,"amendments=['AMEND-GYPSUM-HOLD', 'AMEND-OM-01']"
+F28,SAR 22 / ESP 5 contradiction -> Gypsum WITHHELD,PASS,No,"amendments=['AMEND-GYPSUM-HOLD', 'AMEND-OM-01']"
+F29,Histosol Peat (OC=20%) -> Mineral doses WITHHELD,PASS,No,"NPK={'urea_46_0_0': 0.0, 'dap_18_46_0': 0.0, 'mop_0_0_60': 0.0}"
+F30,Full Cost-Accounted Farm ROI identities & worst<exp<best,PASS,No,"rev=301614.0, cost=155375.0 (sum=155375.0), net=146239.0, BE=1.96"

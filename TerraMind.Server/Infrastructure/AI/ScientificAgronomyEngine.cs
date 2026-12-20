@@ -102,6 +102,19 @@ public static class ScientificAgronomyEngine
             constraints.Add(new { axis = "Data Plausibility", severity = "High", rule_id = "DATA-P-OUTLIER", diagnosis = $"Implausibly high Phosphorus reading ({s.Phosphorus:F1}): likely unit/entry error. Verify lab report before acting on P advice." });
             reviewReasons.Add($"Extreme Phosphorus outlier ({s.Phosphorus:F1}) requires lab verification.");
         }
+        var texParts = new[] { s.SandPct, s.SiltPct, s.ClayPct }.Where(v => v.HasValue).Select(v => v!.Value).ToArray();
+        if (texParts.Length == 3 && Math.Abs(texParts.Sum() - 100.0) > 5.0)
+        {
+            plausibilityBlocked = true;
+            constraints.Add(new { axis = "Data Plausibility", severity = "High", rule_id = "DATA-TEXTURE-SUM-IMPOSSIBLE", diagnosis = $"Impossible particle-size texture percentages: Sand+Silt+Clay = {texParts.Sum():F1}% (must total ~100% ± 5%)." });
+            reviewReasons.Add($"Sand + Silt + Clay sum ({texParts.Sum():F1}%) violates physical mass conservation (100%).");
+        }
+        else if (texParts.Length == 2 && texParts.Sum() > 102.0)
+        {
+            plausibilityBlocked = true;
+            constraints.Add(new { axis = "Data Plausibility", severity = "High", rule_id = "DATA-TEXTURE-SUM-IMPOSSIBLE", diagnosis = $"Partial soil texture fractions already sum to {texParts.Sum():F1}% (> 100%)." });
+            reviewReasons.Add($"Partial particle-size fractions exceed 100% ({texParts.Sum():F1}%).");
+        }
 
         var pMeth = (s.PhosphorusMethod ?? "").Trim().ToLowerInvariant();
         if (pMeth.Contains("mehlich") && (s.Ph >= 7.5 || s.CaCo3Pct is >= 5.0))
@@ -399,8 +412,9 @@ public static class ScientificAgronomyEngine
 
         double dapKg = Math.Round(p2o5Gap / 0.46, 1);
         double nFromDap = Math.Round(dapKg * 0.18, 1);
+        double nFromOc = Math.Round(Math.Min(25.0, Math.Max(0.0, (s.OrganicCarbon - 1.0) * 14.0)), 1);
         double grossNGap = Math.Max(0, bench.NReq - s.Nitrogen * 0.65);
-        double netNGap = Math.Max(0, grossNGap - nFromDap);
+        double netNGap = Math.Max(0, grossNGap - nFromDap - nFromOc);
         double ureaKg = Math.Round(netNGap / 0.46, 1);
         double mopKg = Math.Round(k2oGap / 0.60, 1);
 
@@ -500,6 +514,7 @@ public static class ScientificAgronomyEngine
                 crop_target_p2o5 = bench.P2O5Req,
                 crop_target_k2o = bench.K2OReq,
                 n_credited_from_dap_18pct = nFromDap,
+                n_mineralized_from_oc = nFromOc,
                 net_n_gap_for_urea = Math.Round(netNGap, 1),
                 p2o5_gap = Math.Round(p2o5Gap, 1),
                 k2o_gap = Math.Round(k2oGap, 1)

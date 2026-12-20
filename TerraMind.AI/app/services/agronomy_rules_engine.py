@@ -248,6 +248,9 @@ def classify_soil_constraints(
     boron_mg_kg: float | None = None,
     bulk_density_g_cm3: float | None = None,
     soil_depth_cm: float | None = None,
+    sand_pct: float | None = None,
+    silt_pct: float | None = None,
+    clay_pct: float | None = None,
     soil_texture: str | None = None,
     temperature: float | None = None,
     rainfall: float | None = None,
@@ -317,6 +320,27 @@ def classify_soil_constraints(
             "diagnosis": f"Implausibly high Phosphorus reading ({phosphorus:.1f}): likely unit/entry error (e.g., mg/kg vs ppm or typo). Verify lab report before acting on P advice.",
         })
         human_review_reasons.append(f"Extreme Phosphorus outlier ({phosphorus:.1f}) requires lab verification.")
+
+    # Particle-size texture fraction plausibility check (Sand% + Silt% + Clay% must sum to ~100%)
+    tex_parts = [v for v in (sand_pct, silt_pct, clay_pct) if v is not None]
+    if len(tex_parts) == 3 and abs(sum(tex_parts) - 100.0) > 5.0:
+        plausibility_blocked = True
+        constraints.append({
+            "axis": "Data Plausibility",
+            "severity": "High",
+            "rule_id": "DATA-TEXTURE-SUM-IMPOSSIBLE",
+            "diagnosis": f"Impossible particle-size texture percentages: Sand ({sand_pct:.1f}%) + Silt ({silt_pct:.1f}%) + Clay ({clay_pct:.1f}%) = {sum(tex_parts):.1f}% (must total ~100% ± 5%). Verify mechanical texture report.",
+        })
+        human_review_reasons.append(f"Sand + Silt + Clay sum ({sum(tex_parts):.1f}%) violates physical mass conservation (100%).")
+    elif len(tex_parts) == 2 and sum(tex_parts) > 102.0:
+        plausibility_blocked = True
+        constraints.append({
+            "axis": "Data Plausibility",
+            "severity": "High",
+            "rule_id": "DATA-TEXTURE-SUM-IMPOSSIBLE",
+            "diagnosis": f"Partial soil texture fractions already sum to {sum(tex_parts):.1f}% (> 100%). Verify lab particle-size sheet.",
+        })
+        human_review_reasons.append(f"Partial particle-size fractions exceed 100% ({sum(tex_parts):.1f}%).")
 
     # P extraction method awareness (Source: FAO/USDA/Soltanpour-Schwab — never invents unvalidated thresholds)
     p_method_clean = (p_method or "").strip().lower()
@@ -764,6 +788,9 @@ def calculate_scientific_prescription(
     caco3_pct: float | None = None,
     bulk_density_g_cm3: float | None = None,
     soil_depth_cm: float | None = None,
+    sand_pct: float | None = None,
+    silt_pct: float | None = None,
+    clay_pct: float | None = None,
     soil_texture: str | None = None,
     temperature: float | None = None,
     rainfall: float | None = None,
@@ -831,9 +858,11 @@ def calculate_scientific_prescription(
     dap_kg_ha = round(p2o5_gap / 0.46, 1)
     n_supplied_by_dap = round(dap_kg_ha * 0.18, 1)
 
-    # 2. Calculate remaining N gap AFTER crediting DAP's 18% Nitrogen
+    # 2. Calculate remaining N gap AFTER crediting DAP's 18% Nitrogen AND excess OC mineralization
+    #    (FAO / Stanford-Smith: OC above 1.0% adequate baseline mineralizes ~14 kg N/ha per +1% OC, capped at 25 kg N/ha)
+    n_mineralized_from_oc = round(min(25.0, max(0.0, (organic_carbon - 1.0) * 14.0)), 1)
     gross_n_gap = max(0.0, bench["n_req"] - current_n * 0.65)
-    net_n_gap_after_dap = max(0.0, gross_n_gap - n_supplied_by_dap)
+    net_n_gap_after_dap = max(0.0, gross_n_gap - n_supplied_by_dap - n_mineralized_from_oc)
     urea_kg_ha = round(net_n_gap_after_dap / 0.46, 1)
 
     # 3. Calculate MOP (60% K2O)
@@ -977,6 +1006,7 @@ def calculate_scientific_prescription(
             "crop_target_p2o5": bench["p2o5_req"],
             "crop_target_k2o": bench["k2o_req"],
             "n_credited_from_dap_18pct": n_supplied_by_dap,
+            "n_mineralized_from_oc": n_mineralized_from_oc,
             "net_n_gap_for_urea": round(net_n_gap_after_dap, 1),
             "p2o5_gap": round(p2o5_gap, 1),
             "k2o_gap": round(k2o_gap, 1),

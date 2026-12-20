@@ -471,12 +471,44 @@ def test_dimension2_and_holdout_backlog_scientific_rules(loaded_engine: TerraMin
     assert d_mild_acid["human_review_required"] is False
     assert d_mod_sal["human_review_required"] is False
 
-    # Rule 6 (Backlog 6): Readable plain-English validation error on implausible P=450
+    # Rule 6 (Backlog 6): Readable plain-English validation error on implausible P=450 & missing pH
     client = TestClient(app)
     resp = client.post("/api/v1/predict", json={**BASE_SAMPLE, "phosphorus": 450.0})
     assert resp.status_code == 422
     body = resp.json()
     assert "Phosphorus" in body.get("message", "") and "450" in body.get("message", "") and "unit" in body.get("message", "").lower()
+
+    resp_miss = client.post("/api/v1/predict", json={k: v for k, v in BASE_SAMPLE.items() if k != "ph"})
+    assert resp_miss.status_code == 422
+    assert "Missing required laboratory parameter: Soil pH" in resp_miss.json().get("message", "")
+
+    # Rule 7 (Dim 3 F22): Soil Organic Carbon N-mineralization credit differentiates Urea across OC levels
+    rx_oc_low = calculate_scientific_prescription(current_n=60, current_p=40, current_k=60, current_ph=7.5, current_ec=0.8, organic_carbon=0.35, target_crop="maize")
+    rx_oc_high = calculate_scientific_prescription(current_n=60, current_p=40, current_k=60, current_ph=7.5, current_ec=0.8, organic_carbon=2.20, target_crop="maize")
+    assert rx_oc_low["commercial_fertilizers_kg_ha"]["urea_46_0_0"] > rx_oc_high["commercial_fertilizers_kg_ha"]["urea_46_0_0"]
+    assert rx_oc_high["nutrient_balance_kg_ha"]["n_mineralized_from_oc"] > 0.0
+
+    # Rule 8 (Dim 4 T16): Impossible Sand+Silt+Clay particle-size sum (240%) blocked
+    r_tex_bad = loaded_engine.predict({**BASE_SAMPLE, "ph": 7.2, "sand_pct": 80.0, "silt_pct": 80.0, "clay_pct": 80.0})
+    assert r_tex_bad["soil_constraints"]["plausibility_blocked"] is True
+    assert any(c["rule_id"] == "DATA-TEXTURE-SUM-IMPOSSIBLE" for c in r_tex_bad["soil_constraints"]["constraints"])
+
+    # Rule 9 (Zero-Hallucination Live Gemini Guard): Rejects injected/invented kg/ha or t/ha doses
+    from app.services.gemini_mcp_service import _verify_live_gemini_numeric_grounding
+    mcp_stub = {"fertilizer_prescription": rx_oc_low, "economic_roi": {"crops": []}}
+    ok_clean, bad_clean = _verify_live_gemini_numeric_grounding(
+        f"Apply {rx_oc_low['commercial_fertilizers_kg_ha']['urea_46_0_0']} kg/ha Urea and {rx_oc_low['commercial_fertilizers_kg_ha']['dap_18_46_0']} kg/ha DAP.",
+        BASE_SAMPLE,
+        mcp_stub,
+    )
+    ok_halluc, bad_halluc = _verify_live_gemini_numeric_grounding(
+        "Apply 500 kg/ha Urea and 20 t/ha gypsum immediately!",
+        BASE_SAMPLE,
+        mcp_stub,
+    )
+    assert ok_clean is True and bad_clean == []
+    assert ok_halluc is False and any("500" in b for b in bad_halluc)
+
 
 
 

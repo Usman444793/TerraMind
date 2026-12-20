@@ -267,5 +267,22 @@ public sealed class PgVectorAndEncryptionIntegrationTests
             OrganicCarbon = 2.0, SoilTexture = "Loamy", Season = "Kharif", Sar = 1, EspPct = 1
         });
         Assert.That(mildAcidDiag.HumanReviewRequired, Is.False);
+
+        // 4. Particle-size texture sum plausibility check (Sand+Silt+Clay = 240% blocked)
+        var badTexDiag = ScientificAgronomyEngine.ClassifySoilConstraints(new AnalyzeSoilRequest
+        {
+            Nitrogen = 60, Phosphorus = 40, Potassium = 60,
+            Temperature = 22, Humidity = 65, Ph = 7.2, Rainfall = 100, Ec = 1.0,
+            OrganicCarbon = 0.8, SandPct = 80, SiltPct = 80, ClayPct = 80
+        });
+        Assert.That(badTexDiag.HumanReviewRequired, Is.True);
+        Assert.That(badTexDiag.Payload["plausibility_blocked"], Is.EqualTo(true));
+
+        // 5. OC mineralization N credit differentiates Urea between low-OC and high-OC soils
+        var reqLowOc = new AnalyzeSoilRequest { Nitrogen = 60, Phosphorus = 40, Potassium = 60, Temperature = 25, Humidity = 60, Ph = 7.5, Rainfall = 100, Ec = 0.8, OrganicCarbon = 0.35 };
+        var reqHighOc = new AnalyzeSoilRequest { Nitrogen = 60, Phosphorus = 40, Potassium = 60, Temperature = 25, Humidity = 60, Ph = 7.5, Rainfall = 100, Ec = 0.8, OrganicCarbon = 2.20 };
+        var rxLow = ScientificAgronomyEngine.CalculatePrescription(reqLowOc, "maize", ScientificAgronomyEngine.ClassifySoilConstraints(reqLowOc));
+        var rxHigh = ScientificAgronomyEngine.CalculatePrescription(reqHighOc, "maize", ScientificAgronomyEngine.ClassifySoilConstraints(reqHighOc));
+        Assert.That(rxLow.UreaKgHa, Is.GreaterThan(rxHigh.UreaKgHa));
     }
 }

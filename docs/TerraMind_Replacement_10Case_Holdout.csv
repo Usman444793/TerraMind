@@ -1,0 +1,11 @@
+ID,Scenario,Status,Fertility,SQI,TopCrops,Amendments,HR
+R1,"Sahiwal cotton belt, slight salinity + low Zn",PASS,Deficient,53.9,cotton(36%) | pigeonpeas(33%) | blackgram(30%),AMEND-OM-01:5.0 t/ha incorporated 14 days pre-sowing; AMEND-ZN-NFDC:18.0 kg/ha basal soil application (Severe deficiency (< 0.30 mg/kg)),False
+R2,"Dera Ghazi Khan arid sandy, low CEC + low K",PASS,Moderate,62.6,cotton(39%) | mungbean(31%) | pigeonpeas(30%),AMEND-OM-01:8.0 t/ha incorporated 14 days pre-sowing,False
+R3,"Larkana paddy rice clay, high monsoon + Zn marginal",PASS,Moderate,72.7,rice(40%) | sugarcane(34%) | cotton(26%),AMEND-ZN-NFDC:10.0 kg/ha basal soil application (Mild deficiency (0.45–0.60 mg/kg)),False
+R4,"Peshawar valley calcareous loam, Fe+P deficient, AB-DTPA",PASS,Moderate,65.7,mustard(35%) | barley(34%) | wheat(31%),None,False
+R5,"Thatta severe saline-sodic clay (EC 11, ESP 28, BD 1.5, D 20)",PASS,Saline-Sodic (USDA Confirmed),22.6,barley(45%) | wheat(35%) | mustard(20%),AMEND-GYPSUM-SODIC:7.43 t/ha pure (9.91 t/ha @ 75% purity) + 15–20 cm leaching irrigation,True
+R6,Gilgit-Baltistan cold frost highland (2 C) neutral loam,PASS,Optimal,95.5,barley(34%) | lentil(34%) | mustard(32%),None,False
+R7,"Acid sulfate coastal rice soil (pH 4.3, EC 5.5, CaCO3 0)",PASS,Acid-Saline Hazard,46.5,rice(51%) | sugarcane(28%) | pigeonpeas(22%),AMEND-LIME-ACID:4.18 t/ha (provisional — confirm via lab SMP buffer test),True
+R8,Boron-toxic irrigated plot (B=3.8 mg/kg) + compacted BD=1.72,PASS,Moderate,83.3,chickpea(34%) | barley(33%) | mustard(33%),None,False
+R9,Healthy fertile Gujrat loam (all nutrients adequate),PASS,Optimal,97.0,lentil(36%) | mustard(32%) | barley(31%),None,False
+R10,"Sodic Kharif reclamation (pH 9.2, ESP 26, SAR blank -> Gapon est)",PASS,Sodic (Non-Saline — USDA Confirmed),38.3,rice(41%) | cotton(40%) | sugarcane(18%),AMEND-GYPSUM-SODIC:4.33 t/ha pure (5.77 t/ha @ 75% purity) + 15–20 cm leaching irrigation,True

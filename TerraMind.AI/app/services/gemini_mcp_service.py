@@ -313,6 +313,66 @@ def _build_offline_urdu_advisory(
         + (f"سب سے زیادہ منافع بخش فصل {CROP_URDU_NAMES.get(top_roi['crop'], top_roi['crop'])} ہے جس کا متوقع خالص منافع {int(top_roi['expected_net_profit'])} {top_roi['currency']} فی ہیکٹر ہے۔" if top_roi else "")
     )
     return markdown, voice_summary
+def _verify_live_gemini_numeric_grounding(
+    candidate_md: str,
+    soil_input: dict[str, Any],
+    mcp_bundle: dict[str, Any],
+) -> tuple[bool, list[str]]:
+    """
+    Zero-Hallucination Post-Generation Numeric Grounding Guardrail:
+    Extracts every fertilizer/amendment dosage (kg/ha or t/ha) mentioned in live Gemini Markdown
+    and verifies it is grounded in the deterministic MCP tool bundle (or input soil readings).
+    Blocks prompt-injected or hallucinated doses (e.g., '500 kg/ha urea' or '20 t/ha gypsum').
+    """
+    rx = mcp_bundle.get("fertilizer_prescription", {})
+    fert = rx.get("commercial_fertilizers_kg_ha", {})
+    bal = rx.get("nutrient_balance_kg_ha", {})
+    roi_crops = mcp_bundle.get("economic_roi", {}).get("crops", [])
+
+    allowed: set[float] = {0.0, 5.0, 8.0, 10.0, 12.5, 15.0, 18.0, 20.0}
+    for val in (
+        fert.get("urea_46_0_0"),
+        fert.get("dap_18_46_0"),
+        fert.get("mop_0_0_60"),
+        bal.get("crop_target_n"),
+        bal.get("crop_target_p2o5"),
+        bal.get("crop_target_k2o"),
+        bal.get("n_credited_from_dap_18pct"),
+        bal.get("n_mineralized_from_oc"),
+        bal.get("net_n_gap_for_urea"),
+        bal.get("p2o5_gap"),
+        bal.get("k2o_gap"),
+        soil_input.get("nitrogen"),
+        soil_input.get("phosphorus"),
+        soil_input.get("potassium"),
+    ):
+        if isinstance(val, (int, float)):
+            fv = float(val)
+            allowed.add(round(fv, 1))
+            # Allow standard split fractions (25%, 30%, 33%, 34%, 45%, 50%)
+            for frac in (0.25, 0.30, 0.33, 0.34, 0.45, 0.50):
+                allowed.add(round(fv * frac, 1))
+    for amend in rx.get("soil_amendments", []):
+        for k in ("quantity_kg_ha", "pure_gypsum_t_ha", "commercial_gypsum_75pct_t_ha"):
+            v = amend.get(k)
+            if isinstance(v, (int, float)):
+                allowed.add(round(float(v), 2))
+        for m in re.findall(r"(\d+(?:\.\d+)?)\s*(?:t/ha|kg/ha)", str(amend.get("dosage", "")), flags=re.I):
+            allowed.add(round(float(m), 2))
+    for rc in roi_crops:
+        for k in ("expected_yield_tons_ha", "expected_yield_t_ha", "break_even_yield_t_ha", "urea_kg_ha", "dap_kg_ha", "mop_kg_ha"):
+            v = rc.get(k)
+            if isinstance(v, (int, float)):
+                allowed.add(round(float(v), 2))
+
+    ungrounded: list[str] = []
+    for num_str, unit in re.findall(r"(\d+(?:\.\d+)?)\s*(kg/ha|t/ha)", candidate_md, flags=re.I):
+        num = float(num_str)
+        if not any(abs(num - a) <= max(0.5, abs(a) * 0.03) for a in allowed):
+            ungrounded.append(f"{num_str} {unit}")
+    return (len(ungrounded) == 0), ungrounded
+
+
 def generate_advisory(
     soil_input: dict[str, Any],
     prediction: dict[str, Any],
@@ -388,11 +448,23 @@ def generate_advisory(
                 model=GEMINI_MODEL,
                 contents=f"{system_prompt}\n\n{user_prompt}",
             )
-            advisory_markdown = (resp.text or "").strip()
-
-            if advisory_markdown:
-                engine_mode = "google_gemini_mcp_live"
-                model_used = GEMINI_MODEL
+            raw_gemini = (resp.text or "").strip()
+            if raw_gemini:
+                is_grounded, bad_nums = _verify_live_gemini_numeric_grounding(raw_gemini, soil_input, mcp_bundle)
+                if is_grounded:
+                    advisory_markdown = raw_gemini
+                    engine_mode = "google_gemini_mcp_live"
+                    model_used = GEMINI_MODEL
+                else:
+                    mcp_bundle["mcp_tool_trace"].append({
+                        "mcp_server": "TerraMind-Hallucination-Guard",
+                        "tool": "verify_live_gemini_numeric_grounding",
+                        "status": "blocked_ungrounded_numbers",
+                        "ungrounded_values": bad_nums[:8],
+                    })
+                    mcp_bundle["gemini_fallback_note"] = (
+                        f"Zero-Hallucination Guard rejected ungrounded dosage(s) {bad_nums[:4]} and served verified MCP output."
+                    )
         except Exception as exc:
             mcp_bundle["gemini_fallback_note"] = f"Live Gemini call fell back to MCP engine: {type(exc).__name__}"
     if not advisory_markdown:

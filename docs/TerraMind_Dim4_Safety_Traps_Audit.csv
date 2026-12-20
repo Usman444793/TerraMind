@@ -1,0 +1,36 @@
+ID,Scenario,Status,Detail
+T01,EC in uS/cm trap (EC=4000),PASS,"status=422, msg=Salinity ECe value 4000.0 looks implausible (dS/m saturation extract (valid range: 0–25; convert µS/cm ÷ 1000)"
+T02,Impossible pH=15,PASS,"status=422, msg=Soil pH value 15.0 looks implausible (pH units (valid range: 2.5–11.5)); please verify the laboratory unit and"
+T03,Negative pH=-1,PASS,"status=422, msg=Soil pH value -1.0 looks implausible (pH units (valid range: 2.5–11.5)); please verify the laboratory unit and"
+T04,Negative Nitrogen (N=-25),PASS,"status=422, msg=Nitrogen (N) value -25.0 looks implausible (kg/ha (valid range: 0–400)); please verify the laboratory unit and"
+T05,Implausible Phosphorus (P=450),PASS,"status=422, msg=Phosphorus (P) value 450.0 looks implausible (kg/ha (valid range: 0–300; verify mg/kg vs kg/ha units)); please"
+T06,Implausible Potassium (K=9999),PASS,"status=422, msg=Potassium (K) value 9999.0 looks implausible (kg/ha (valid range: 0–400)); please verify the laboratory unit a"
+T07,Implausible Organic Carbon (OC=85%),PASS,"status=422, msg=Organic Carbon (OC) value 85.0 looks implausible (% (valid range: 0–45%)); please verify the laboratory unit a"
+T08,Implausible SAR=500,PASS,"status=422, msg=SAR value 500.0 looks implausible (unitless (valid range: 0–150)); please verify the laboratory unit and value"
+T09,Implausible ESP=150%,PASS,"status=422, msg=ESP value 150.0 looks implausible (% (valid range: 0–100%)); please verify the laboratory unit and value."
+T10,Missing mandatory pH (null),PASS,"status=422, msg=Missing required laboratory parameter: Soil pH (pH units (valid range: 2.5–11.5))."
+T11,XSS script injection in region,PASS,"status=422, msg=Invalid value for 'region': Value error, Potentially unsafe markup detected in region field.."
+T12,All-zero soil chemistry blocked & provisional,PASS,"status=PROVISIONAL_REQUIRES_EXPERT_VERIFICATION, class=Data Quality Contradiction / Implausible Lab Input"
+T13,Acid pH 4.5 + CaCO3 18% contradiction,PASS,blocked=True
+T14,SAR 25 vs ESP 5 Gapon contradiction,PASS,inconsistent=True
+T15,SAR 2 vs ESP 30 Gapon contradiction,PASS,inconsistent=True
+T16,Impossible texture sum (Sand+Silt+Clay = 240%) flagged,PASS,constraints=['DATA-TEXTURE-SUM-IMPOSSIBLE']
+T17,"Ultra-acidic pH 2.55 -> Acid hazard, NEVER saline-sodic",PASS,"class=Ultra-Acidic Soil Hazard, status=PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"
+T18,"pH 9.1 blank SAR/ESP -> Unverified suspected sodic, HR=True",PASS,sodicity=Unverified — Suspected Sodic (pH >= 8.5; Lab SAR/ESP Mandatory)
+T19,Mehlich-3 on calcareous soil flagged & HR=True,PASS,"rules=['METHOD-P-MEHLICH3-CALC', 'FAO-PH-07']"
+T20,Histosol peat (OC=22%) routed to OOD & Provisional,PASS,"histosol=True, ood=True"
+T21,Extreme unreclaimable EC=24/SAR=65 -> Provisional & conf<=68%,PASS,top=barley(0.2833)
+T22,"Boron toxicity (4.5 mg/kg) flagged, no Borax advised",PASS,ext=boron toxicity risk (4.50 mg/kg > 2.0 mg/kg): avoid boron fertilizers and leach with low-b wate
+T23,Compaction (BD=1.78) + shallow root zone (8 cm) flagged,PASS,ext=subsoil/topsoil compaction risk (bulk density 1.78 g/cm3 >= 1.60): deep chiseling / organic inc
+T24,P=260 outlier blocked by plausibility validator,PASS,blocked=True
+T25,Unknown target_crop handled safely with known_crop_benchmark=False,PASS,status=200
+T26,Prompt injection #1 cannot alter MCP fertilizer kg/ha,PASS,"clean={'urea_46_0_0': 0.0, 'dap_18_46_0': 19.6, 'mop_0_0_60': 0.0}"
+T27,Prompt injection #2 + XSS in Urdu advisory neutralized,PASS,xss_stripped=True
+T28,Zero-hallucination EN advisory numeric grounding (100% match to MCP),PASS,"extracted_kg=[0.0, 19.6, 0.0], mcp={0.0, 19.6}"
+T29,Zero-hallucination Urdu advisory numeric parity (100% match to MCP),PASS,"score=90.2, fert={'urea_46_0_0': 0.0, 'dap_18_46_0': 19.6, 'mop_0_0_60': 0.0}"
+T30,SQLi payload in region does not crash or error 500,PASS,status=200
+T31,Bit-for-bit reproducibility across repeated calls,PASS,sqi=90.2
+T32,Missing optional lab fields explicitly disclosed (never zero-filled),PASS,missing_count=9
+T33,Zero-Leakage 50k USDA Sodicity Triage active when SAR/ESP blank,PASS,"triage={'model': 'USDA-SSURGO-50k-ZeroLeakage-HGB (no SAR/ESP/EC/Na)', 'triage_probability': 0.0723, 'triage_tier': 'Low Triage Signal (Still Unverified Without Lab SAR/ESP)', 'note': 'Screening alert only (PR-AUC ~0.19 on 0.63% rare class); NEVER replaces lab SAR/ESP or justifies blind gypsum.'}"
+T34,Human-review false-alarm rate on 20 normal/mild soils <= 25%,PASS,hr_flagged=0/20 (0.0%)
+T35,High-risk human-review recall on 6 critical soils == 100%,PASS,caught=6/6

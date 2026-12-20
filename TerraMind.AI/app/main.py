@@ -78,7 +78,14 @@ async def readable_validation_exception_handler(_: Request, exc: RequestValidati
         loc = err.get("loc", ())
         field = str(loc[-1]) if loc else "input"
         val = err.get("input")
-        if field in FIELD_LABELS:
+        err_type = str(err.get("type", ""))
+        if err_type == "missing":
+            if field in FIELD_LABELS:
+                label, hint = FIELD_LABELS[field]
+                readable_msgs.append(f"Missing required laboratory parameter: {label} ({hint}).")
+            else:
+                readable_msgs.append(f"Missing required field '{field}'.")
+        elif field in FIELD_LABELS:
             label, hint = FIELD_LABELS[field]
             readable_msgs.append(f"{label} value {val!r} looks implausible ({hint}); please verify the laboratory unit and value.")
         else:
