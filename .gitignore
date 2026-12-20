@@ -22,3 +22,4 @@ TerraMind_Data/
 .env
 /TerraMind.Server/appsettings.json
 /.env.example
+/TerraMind.Server/appsettings.Development.json
