@@ -132,7 +132,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
               </h1>
               <p style={{ color: 'var(--chrome)', fontSize: '1.05rem', maxWidth: 560, marginBottom: 34, lineHeight: 1.75 }}>
                 Enterprise-grade soil fertility classification, Top-3 crop recommendation, real-time SHAP attribution,
-                128-dimensional PostgreSQL <code className="font-mono" style={{ color: '#ff6b6a' }}>pgvector</code> similarity search,
+                128-dimensional PostgreSQL <code className="font-mono" style={{ color: 'var(--accent-crimson-text)' }}>pgvector</code> similarity search,
                 and Google Gemini grounded via Agronomy MCP tools — built in plain English &amp; اردو.
               </p>
 
@@ -157,17 +157,9 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
               </div>
 
               {/* Live Hero Telemetry Bar */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))',
-                  gap: 18,
-                  paddingTop: 26,
-                  borderTop: '1px solid rgba(205,203,202,0.14)'
-                }}
-              >
+              <div className="hero-telemetry-bar">
                 <div>
-                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff' }}>
+                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-strong)' }}>
                     {topCropBench ? `${(topCropBench.test_top3_accuracy * 100).toFixed(1)}%` : '269,656'}
                   </div>
                   <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
@@ -175,7 +167,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                   </div>
                 </div>
                 <div>
-                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: '#ff514f' }}>
+                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--accent-crimson-text)' }}>
                     {topFertBench ? `${(topFertBench.test_f1_macro * 100).toFixed(1)}%` : '156'}
                   </div>
                   <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
@@ -183,7 +175,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                   </div>
                 </div>
                 <div>
-                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff' }}>
+                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-strong)' }}>
                     128D
                   </div>
                   <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
@@ -191,7 +183,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                   </div>
                 </div>
                 <div>
-                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff' }}>
+                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-strong)' }}>
                     AES-256
                   </div>
                   <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>

@@ -122,15 +122,45 @@
 [data-theme="light"] h4 {
   color: var(--text-strong);
 }
-[data-theme="light"] .hero-section h1,
-[data-theme="light"] .hero-section .font-display,
-[data-theme="light"] .hero-section p {
-  color: #FAFAFA;
+[data-theme="light"] .hero-section {
+  background:
+    radial-gradient(circle at 80% 42%, rgba(200, 30, 30, 0.12), transparent 52%),
+    radial-gradient(circle at 18% 82%, rgba(15, 23, 42, 0.04), transparent 46%),
+    linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+}
+[data-theme="light"] .hero-bg-image {
+  opacity: 0.32;
+  filter: saturate(1.2) contrast(1.06);
+  background-position: right center;
+}
+[data-theme="light"] .hero-bg-vignette {
+  background:
+    linear-gradient(90deg, #F8FAFC 0%, rgba(248, 250, 252, 0.97) 42%, rgba(248, 250, 252, 0.68) 68%, rgba(248, 250, 252, 0.24) 100%),
+    linear-gradient(180deg, rgba(248, 250, 252, 0.72) 0%, rgba(248, 250, 252, 0.05) 26%, #E9EEF5 100%);
+}
+[data-theme="light"] .hero-headline {
+  color: #0F172A;
+}
+[data-theme="light"] .hero-headline .accent {
+  color: var(--crimson);
+  text-shadow: 0 8px 28px rgba(200, 30, 30, 0.20);
 }
 [data-theme="light"] .hero-section .btn-chrome {
-  background: rgba(17, 17, 20, 0.86);
-  color: #FAFAFA;
-  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.92);
+  color: #0F172A;
+  border-color: #CBD5E1;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+}
+[data-theme="light"] .hero-section .btn-chrome:hover:not(:disabled) {
+  background: #FFFFFF;
+  border-color: var(--crimson);
+  color: var(--crimson);
+}
+[data-theme="light"] .hero-telemetry-bar {
+  border-top-color: rgba(15, 23, 42, 0.12);
+}
+[data-theme="light"] .btn-ghost:hover:not(:disabled) {
+  color: var(--text-strong);
 }
 
 *, *::before, *::after {
@@ -411,6 +441,14 @@ button {
 .hero-headline .accent {
   color: var(--crimson);
   text-shadow: 0 0 42px rgba(212, 21, 20, 0.45);
+}
+
+.hero-telemetry-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 18px;
+  padding-top: 26px;
+  border-top: 1px solid rgba(205, 203, 202, 0.14);
 }
 
 /* Farmer Portal Shell (TRUE Fixed Full-Height Left Sidebar + Independently Scrollable Main Viewport) */
