@@ -20,3 +20,5 @@ TerraMind_Data/
 *.tif
 *.part
 .env
+/TerraMind.Server/appsettings.json
+/.env.example
