@@ -140,6 +140,15 @@ public static class EcoCropSqiEngine
         var eligible = Registry.Where(c => c.Seasons.Any(ss => ss.Equals(reqSeason, StringComparison.OrdinalIgnoreCase))).ToArray();
         if (eligible.Length == 0) eligible = Registry;
 
+        // Agro-Ecological Zone Regional Filter: exclude non-native humid-tropical crops (jute, coffee, coconut) outside humid-tropical zones
+        var regLow = (s.Region ?? "").Trim().ToLowerInvariant();
+        string[] humidTokens = ["bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical"];
+        if (!humidTokens.Any(tok => regLow.Contains(tok, StringComparison.Ordinal)))
+        {
+            var filtered = eligible.Where(c => c.Crop is not ("jute" or "coffee" or "coconut")).ToArray();
+            if (filtered.Length >= 3) eligible = filtered;
+        }
+
         double? effEsp = s.EspPct;
         if (!effEsp.HasValue && s.Sar.HasValue)
         {

@@ -75,6 +75,45 @@ public static class ScientificAgronomyEngine
         var reviewReasons = new List<string>();
         var extended = new List<string>();
 
+        // 0. Data-Plausibility & Organic Histosol Validators
+        bool plausibilityBlocked = false;
+        bool isHistosol = false;
+        if (s.Ec == 0.0 && s.OrganicCarbon == 0.0 && (s.CecCmolKg is null or 0.0 || s.Sar is null or 0.0))
+        {
+            plausibilityBlocked = true;
+            constraints.Add(new { axis = "Data Plausibility", severity = "Critical", rule_id = "DATA-ZERO-IMPLAUSIBLE", diagnosis = "Implausible all-zero soil chemistry (EC=0, OC=0, CEC/SAR=0). Verify lab sheet before acting." });
+            reviewReasons.Add("Implausible all-zero chemistry detected — verify lab measurements before generating recommendations.");
+        }
+        if (s.Ph < 6.5 && s.CaCo3Pct is >= 2.0)
+        {
+            plausibilityBlocked = true;
+            constraints.Add(new { axis = "Data Plausibility", severity = "High", rule_id = "USDA-PH-CACO3-IMPOSSIBLE", diagnosis = $"Chemical contradiction: free CaCO3 ({s.CaCo3Pct:F1}%) cannot persist in acidic soil (pH {s.Ph:F2} < 6.5). Recheck lab pH & carbonate test." });
+            reviewReasons.Add($"Impossible lab pair: acidic pH ({s.Ph:F2}) with free CaCO3 ({s.CaCo3Pct:F1}%) — resolve before liming.");
+        }
+        if (s.OrganicCarbon >= 12.0)
+        {
+            isHistosol = true;
+            constraints.Add(new { axis = "Organic Soil (Histosol)", severity = "Critical", rule_id = "USDA-HISTOSOL-OOD", diagnosis = $"Organic / Peat soil detected (OC {s.OrganicCarbon:F1}% >= 12% USDA Histosol threshold): outside mineral-soil calibration domain." });
+            reviewReasons.Add($"Organic Histosol/Peat soil (OC {s.OrganicCarbon:F1}%) requires specialist organic-soil calibration.");
+        }
+        if (s.Phosphorus > 200.0)
+        {
+            plausibilityBlocked = true;
+            constraints.Add(new { axis = "Data Plausibility", severity = "High", rule_id = "DATA-P-OUTLIER", diagnosis = $"Implausibly high Phosphorus reading ({s.Phosphorus:F1}): likely unit/entry error. Verify lab report before acting on P advice." });
+            reviewReasons.Add($"Extreme Phosphorus outlier ({s.Phosphorus:F1}) requires lab verification.");
+        }
+
+        var pMeth = (s.PhosphorusMethod ?? "").Trim().ToLowerInvariant();
+        if (pMeth.Contains("mehlich") && (s.Ph >= 7.5 || s.CaCo3Pct is >= 5.0))
+        {
+            constraints.Add(new { axis = "Analytical Method", severity = "High", rule_id = "METHOD-P-MEHLICH3-CALC", diagnosis = $"Mehlich-3 P extraction is NOT validated for calcareous/alkaline soils (pH {s.Ph:F2}, CaCO3 {s.CaCo3Pct}%). Re-test using Olsen (NaHCO3) or AB-DTPA." });
+            reviewReasons.Add("Mehlich-3 P method unsuitable for calcareous soil; re-test with Olsen or AB-DTPA.");
+        }
+        else if (pMeth.Contains("ab-dtpa"))
+        {
+            constraints.Add(new { axis = "Analytical Method", severity = "Low", rule_id = "METHOD-P-ABDTPA-NOTE", diagnosis = "AB-DTPA P extraction yields ~0.5x numeric mg/kg of Olsen P (Soltanpour & Schwab, 1977). Confirm regional AB-DTPA table." });
+        }
+
         // 1. Soil Reaction (pH)
         string reactionClass, reactionSev;
         if (s.Ph < 4.5)
@@ -145,11 +184,13 @@ public static class ScientificAgronomyEngine
         bool confirmedSodic = false;
         bool suspectedSodic = false;
         bool sarEspInconsistent = false;
+        double? estimatedEspPct = null;
+        double? estimatedSar = null;
         if (s.Sar.HasValue && s.EspPct.HasValue)
         {
             double gapon = -0.0126 + 0.01475 * s.Sar.Value;
             double expectedEsp = gapon > -0.95 ? Math.Clamp(100.0 * gapon / (1.0 + gapon), 0.0, 100.0) : 0.0;
-            if (Math.Abs(s.EspPct.Value - expectedEsp) >= 10.0)
+            if (Math.Abs(s.EspPct.Value - expectedEsp) >= 7.5)
             {
                 sarEspInconsistent = true;
                 constraints.Add(new
@@ -159,8 +200,27 @@ public static class ScientificAgronomyEngine
                     rule_id = "USDA-SAR-ESP-MISMATCH",
                     diagnosis = $"Chemical inconsistency between SAR ({s.Sar.Value:F1}) and ESP ({s.EspPct.Value:F1}%): USDA Gapon equilibrium predicts ESP ≈ {expectedEsp:F1}%. Verify lab units before applying gypsum."
                 });
-                reviewReasons.Add($"SAR ({s.Sar.Value:F1}) vs ESP ({s.EspPct.Value:F1}%) mismatch (expected ESP ≈ {expectedEsp:F1}%): re-verify lab sheet.");
+                reviewReasons.Add($"SAR ({s.Sar.Value:F1}) vs ESP ({s.EspPct.Value:F1}%) mismatch (expected ESP ≈ {expectedEsp:F1}%): re-verify lab sheet before gypsum.");
             }
+        }
+        else if (s.Sar.HasValue && !s.EspPct.HasValue)
+        {
+            double gapon = -0.0126 + 0.01475 * s.Sar.Value;
+            estimatedEspPct = Math.Round(gapon > -0.95 ? Math.Clamp(100.0 * gapon / (1.0 + gapon), 0.0, 100.0) : 0.0, 1);
+            extended.Add($"ESP was blank — estimated at ~{estimatedEspPct:F1}% from SAR={s.Sar.Value:F1} via USDA Gapon equation (ESTIMATE; confirm via lab ESP test).");
+        }
+        else if (s.EspPct.HasValue && !s.Sar.HasValue)
+        {
+            double ecClamped = Math.Clamp(s.EspPct.Value, 0.5, 95.0);
+            double esr = ecClamped / (100.0 - ecClamped);
+            estimatedSar = Math.Round(Math.Max(0.0, (esr + 0.0126) / 0.01475), 1);
+            extended.Add($"SAR was blank — estimated at ~{estimatedSar:F1} from ESP={s.EspPct.Value:F1}% via inverse USDA Gapon equation (ESTIMATE; confirm via lab SAR test).");
+        }
+
+        if ((s.Ec is >= 3.5 and <= 4.5) || (s.Sar is >= 11.5 and <= 14.5) || (s.EspPct is >= 13.5 and <= 16.5))
+        {
+            constraints.Add(new { axis = "Borderline Threshold", severity = "Low", rule_id = "USDA-BORDERLINE-RETEST", diagnosis = $"Borderline salinity/sodicity near USDA cutoffs (EC={s.Ec:F2}, SAR={s.Sar}, ESP={s.EspPct}): advise composite re-test & RSC check." });
+            reviewReasons.Add("Borderline salinity/sodicity reading near USDA cutoffs — re-verify before major reclamation.");
         }
         string sodicityClass, sodicitySev;
         if (sodicityMeasured)
@@ -203,16 +263,20 @@ public static class ScientificAgronomyEngine
             }
         }
 
-        // 4. Unified Scientific Constraint Class (Fixes pH 2.55 -> Saline-Sodic defect permanently!)
+        // 4. Unified Scientific Constraint Class
         string primaryClass;
-        if (s.Ph < 5.5 && s.Ec >= 4.0) primaryClass = "Acid-Saline Hazard";
+        if (plausibilityBlocked) primaryClass = "Data Quality Contradiction / Implausible Lab Input";
+        else if (isHistosol) primaryClass = "Organic / Peat Soil (Histosol — OOD)";
+        else if (s.Ph < 5.5 && s.Ec >= 4.0) primaryClass = "Acid-Saline Hazard";
         else if (s.Ph < 4.5) primaryClass = "Ultra-Acidic Soil Hazard";
         else if (s.Ph < 5.5) primaryClass = "Acidic Soil Constraint";
+        else if (s.Ec >= 16.0 && confirmedSodic) primaryClass = "Extreme Saline-Sodic (Unreclaimable by Routine Means)";
         else if (s.Ec >= 4.0 && confirmedSodic) primaryClass = "Saline-Sodic (USDA Confirmed)";
         else if (s.Ec >= 4.0 && suspectedSodic) primaryClass = "Saline (Sodicity Unverified — Test SAR/ESP)";
         else if (s.Ec >= 4.0) primaryClass = sodicityMeasured ? "Saline (Non-Sodic)" : "Saline (SAR/ESP Not Measured)";
         else if (confirmedSodic) primaryClass = "Sodic (Non-Saline — USDA Confirmed)";
-        else if (suspectedSodic) primaryClass = "Strongly Alkaline (Suspected Sodic — Test SAR/ESP)";
+        else if (suspectedSodic) primaryClass = "Strongly Alkaline (Sodicity Unverified — Test SAR/ESP)";
+        else if (s.Ph >= 8.5 && sodicityMeasured) primaryClass = sodicitySev == "Moderate" ? "Alkaline / Sodicity Watch (Non-Sodic — Test RSC)" : "Strongly Alkaline (Non-Sodic — Lab Verified)";
         else if (s.OrganicCarbon < 0.40) primaryClass = "Severe Organic Carbon Depletion";
         else primaryClass = "Normal / No Major Salt-Acid Hazard";
 
@@ -224,7 +288,28 @@ public static class ScientificAgronomyEngine
         else if (s.CaCo3Pct >= 10.0) extended.Add($"Strongly calcareous soil (CaCO3 {s.CaCo3Pct:F1}%): band-place P and monitor DTPA-Zn/Fe.");
 
         if (!s.ZincMgKg.HasValue) missing.Add("Zinc (DTPA mg/kg)");
-        else if (s.ZincMgKg < 0.6) extended.Add($"Zinc deficient ({s.ZincMgKg:F2} mg/kg < 0.6 NFDC critical): apply ZnSO4 (33%) @ 12.5 kg/ha.");
+        else if (s.ZincMgKg < 0.6)
+        {
+            extended.Add($"Zinc deficient ({s.ZincMgKg:F2} mg/kg < 0.6 NFDC critical): apply ZnSO4 (33%) @ 12.5 kg/ha.");
+            if (s.Phosphorus >= 80.0)
+                extended.Add("P-Zn Antagonism Alert: high soil Phosphorus suppresses Zinc uptake; apply ZERO DAP and prioritize ZnSO4.");
+        }
+
+        // Climate & Hydrology Caveats (FAO-56, FAO EcoCrop)
+        var texLow = (s.SoilTexture ?? "").Trim().ToLowerInvariant();
+        if (s.Rainfall >= 200.0 && texLow.Contains("clay"))
+        {
+            constraints.Add(new { axis = "Drainage & Hydrology", severity = "High", rule_id = "FAO-DRAIN-WATERLOG", diagnosis = $"High monsoon rainfall ({s.Rainfall:F0} mm) on Clay soil creates waterlogging/anoxia risk: provide surface drainage and favor flood-tolerant crops (rice)." });
+            extended.Add($"Waterlogging & drainage risk: Clay soil under {s.Rainfall:F0} mm rainfall requires surface drainage.");
+        }
+        else if (s.Rainfall <= 25.0)
+        {
+            constraints.Add(new { axis = "Moisture Regime", severity = "Moderate", rule_id = "FAO-MOIST-LIMITED", diagnosis = $"Moisture-limited / rainfed regime ({s.Rainfall:F0} mm rainfall): scale fertilizer conservatively unless irrigation is confirmed." });
+        }
+        if (s.Temperature >= 40.0)
+            constraints.Add(new { axis = "Thermal Stress", severity = "High", rule_id = "FAO-HEAT-STRESS", diagnosis = $"Extreme heat stress ({s.Temperature:F1}°C >= 40°C): prioritize heat-tolerant crops and early-morning irrigation." });
+        else if (s.Temperature <= 5.0)
+            constraints.Add(new { axis = "Thermal Stress", severity = "Moderate", rule_id = "FAO-COLD-FROST", diagnosis = $"Cold / frost highland stress ({s.Temperature:F1}°C <= 5°C): restrict sowing to frost-hardy Rabi crops." });
 
         if (!s.IronMgKg.HasValue) missing.Add("Iron (DTPA mg/kg)");
         else if (s.IronMgKg < 4.5) extended.Add($"Iron deficient ({s.IronMgKg:F2} mg/kg < 4.5): foliar FeSO4 (0.5%) + organic chelates advised.");
@@ -246,8 +331,8 @@ public static class ScientificAgronomyEngine
         else if (s.SoilDepthCm < 10.0) extended.Add($"Very shallow sampling/root depth ({s.SoilDepthCm:F0} cm): verify effective root zone before planting deep crops.");
 
         string overallRisk =
-            (reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical") ? "Critical" :
-            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High") ? "High" :
+            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical") ? "Critical" :
+            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent) ? "High" :
             (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40) ? "Moderate" : "Low";
 
         var payload = new Dictionary<string, object>
@@ -256,9 +341,11 @@ public static class ScientificAgronomyEngine
             ["authority_standard"] = "USDA Handbook 60 / FAO Soils Bulletin / NFDC-PARC",
             ["primary_constraint_class"] = primaryClass,
             ["overall_risk_level"] = overallRisk,
+            ["plausibility_blocked"] = plausibilityBlocked,
+            ["is_histosol"] = isHistosol,
             ["soil_reaction"] = new { @class = reactionClass, severity = reactionSev, ph = Math.Round(s.Ph, 2), method = s.PhMethod ?? "Assumed H2O" },
             ["salinity"] = new { @class = salinityClass, severity = salinitySev, ec_dsm = Math.Round(s.Ec, 2) },
-            ["sodicity"] = new { @class = sodicityClass, severity = sodicitySev, measured = sodicityMeasured, confirmed_sodic = confirmedSodic, suspected_sodic = suspectedSodic, sar = s.Sar, esp_pct = s.EspPct, sar_esp_inconsistent = sarEspInconsistent },
+            ["sodicity"] = new { @class = sodicityClass, severity = sodicitySev, measured = sodicityMeasured, confirmed_sodic = confirmedSodic, suspected_sodic = suspectedSodic, sar = s.Sar, esp_pct = s.EspPct, estimated_esp_pct = estimatedEspPct, estimated_sar = estimatedSar, sar_esp_inconsistent = sarEspInconsistent },
             ["constraints"] = constraints,
             ["extended_findings"] = extended,
             ["missing_parameters"] = missing,
@@ -279,7 +366,30 @@ public static class ScientificAgronomyEngine
     public static PrescriptionResult CalculatePrescription(AnalyzeSoilRequest s, string targetCrop, ConstraintSummary diag)
     {
         var bench = Benchmarks.GetValueOrDefault(targetCrop, Benchmarks["maize"]);
-        double p2o5Gap = Math.Max(0, bench.P2O5Req - s.Phosphorus * 1.15);
+        bool blocked = (diag.Payload.TryGetValue("plausibility_blocked", out var pb) && pb is true)
+            || (diag.Payload.TryGetValue("is_histosol", out var ih) && ih is true);
+        if (blocked)
+        {
+            var holdAmends = new List<object>
+            {
+                new { material = "Prescription WITHHELD — Data Plausibility or Histosol Specialist Review Required", dosage = "0 kg/ha until lab discrepancy is resolved", rule_id = "AMEND-HOLD-PLAUSIBILITY" }
+            };
+            var holdObj = new
+            {
+                rule_engine_version = RuleEngineVersion,
+                table_version = PriceTableVersion,
+                target_crop = targetCrop.ToLowerInvariant(),
+                commercial_fertilizers_kg_ha = new { urea_46_0_0 = 0.0, dap_18_46_0 = 0.0, mop_0_0_60 = 0.0 },
+                soil_amendments = holdAmends,
+                estimated_fertilizer_and_amendment_cost_usd_ha = 0.0,
+                application_schedule = new[] { "HOLD: Resolve flagged laboratory plausibility contradiction or Histosol review before applying fertilizers." },
+                soil_constraints = diag.Payload
+            };
+            return new PrescriptionResult(0, 0, 0, 0, 0, holdAmends, holdObj);
+        }
+
+        double pMult = (s.PhosphorusMethod ?? "").Contains("ab-dtpa", StringComparison.OrdinalIgnoreCase) ? 1.60 : 1.15;
+        double p2o5Gap = Math.Max(0, bench.P2O5Req - s.Phosphorus * pMult);
         double k2oGap = Math.Max(0, bench.K2OReq - s.Potassium * 0.90);
 
         double dapKg = Math.Round(p2o5Gap / 0.46, 1);
@@ -292,10 +402,15 @@ public static class ScientificAgronomyEngine
         var amendments = new List<object>();
         double limeT = 0, gypsumT = 0, compostT = 0, zincKg = 0;
 
+        bool sarEspMismatch = diag.HumanReviewReasons.Any(r => r.Contains("mismatch", StringComparison.OrdinalIgnoreCase));
         if (s.Ph < 5.5)
         {
             limeT = Math.Round(Math.Max(1.5, Math.Min(3.5, 6.2 - s.Ph) * 2.2), 2);
             amendments.Add(new { material = "Agricultural Lime (CaCO3, >=85% CCE)", dosage = $"{limeT} t/ha (provisional — confirm via lab SMP buffer test)", rule_id = "AMEND-LIME-ACID" });
+        }
+        else if (diag.ConfirmedSodic && sarEspMismatch)
+        {
+            amendments.Add(new { material = "Gypsum WITHHELD — Resolve SAR/ESP Laboratory Contradiction First", dosage = "0 t/ha until mismatched SAR & ESP readings are rechecked", rule_id = "AMEND-GYPSUM-HOLD" });
         }
         else if (diag.ConfirmedSodic)
         {
@@ -347,6 +462,25 @@ public static class ScientificAgronomyEngine
             (limeT * 1000.0) * 0.055 + (gypsumT * 1000.0) * 0.032 +
             (compostT * 1000.0) * 0.025 + zincKg * 2.40;
 
+        var texNorm = (s.SoilTexture ?? "loamy").Trim().ToLowerInvariant();
+        string[] schedule = (texNorm.Contains("sand") || s.CecCmolKg is < 10.0)
+            ? [
+                $"Sandy / Low-CEC Split Schedule (FAO Bull. 16): Basal 100% DAP ({dapKg} kg/ha) + 50% MOP ({Math.Round(mopKg * 0.5, 1)} kg/ha) + 25% Urea ({Math.Round(ureaKg * 0.25, 1)} kg/ha).",
+                $"3 Frequent Top-Dresses (20, 40, 60 DAS): Apply 25% Urea ({Math.Round(ureaKg * 0.25, 1)} kg/ha) each split to prevent leaching.",
+                "Irrigation (Sandy Soil): Use frequent, light irrigations to retain mobile nutrients in the root zone."
+            ]
+            : texNorm.Contains("clay")
+                ? [
+                    $"Clay Soil Schedule (FAO-56): Basal 100% DAP ({dapKg} kg/ha) + 100% MOP ({mopKg} kg/ha) + 45% Urea ({Math.Round(ureaKg * 0.45, 1)} kg/ha).",
+                    $"1st Top-Dress (25–30 DAS): 30% Urea ({Math.Round(ureaKg * 0.30, 1)} kg/ha) after excess surface water drains.",
+                    $"2nd Top-Dress (50–55 DAS): 25% Urea ({Math.Round(ureaKg * 0.25, 1)} kg/ha); maintain surface/subsurface drainage."
+                ]
+                : [
+                    $"Basal (at sowing): 100% DAP ({dapKg} kg/ha) + 100% MOP ({mopKg} kg/ha) + 33% Urea ({Math.Round(ureaKg / 3.0, 1)} kg/ha).",
+                    $"1st Top-Dress (25–30 DAS): 33% Urea ({Math.Round(ureaKg / 3.0, 1)} kg/ha) after irrigation.",
+                    $"2nd Top-Dress (50–55 DAS): 34% Urea ({Math.Round(ureaKg * 0.34, 1)} kg/ha)."
+                ];
+
         var obj = new
         {
             rule_engine_version = RuleEngineVersion,
@@ -365,12 +499,7 @@ public static class ScientificAgronomyEngine
             commercial_fertilizers_kg_ha = new { urea_46_0_0 = ureaKg, dap_18_46_0 = dapKg, mop_0_0_60 = mopKg },
             soil_amendments = amendments,
             estimated_fertilizer_and_amendment_cost_usd_ha = Math.Round(fertCostUsd, 2),
-            application_schedule = new[]
-            {
-                $"Basal (at sowing): 100% DAP ({dapKg} kg/ha) + 100% MOP ({mopKg} kg/ha) + 33% Urea ({Math.Round(ureaKg / 3.0, 1)} kg/ha).",
-                $"1st Top-Dress (25–30 DAS): 33% Urea ({Math.Round(ureaKg / 3.0, 1)} kg/ha) after irrigation.",
-                $"2nd Top-Dress (50–55 DAS): 34% Urea ({Math.Round(ureaKg * 0.34, 1)} kg/ha)."
-            },
+            application_schedule = schedule,
             soil_constraints = diag.Payload
         };
 

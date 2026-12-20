@@ -799,9 +799,15 @@ public sealed class PythonAiClient : IPythonAiClient
         string fertility;
         double score;
 
-        // SCIENTIFIC FIX: Strictly separate Acidity, Salinity, Sodicity & Nutrient Deficiency!
-        // pH 2.55 with EC 1.0 MUST be "Ultra-Acidic Soil Hazard" — NEVER "Marginal / Saline-Sodic Risk"!
-        if (s.Ph < 5.5 && s.Ec >= 4.0)
+        // SCIENTIFIC FIX: Strictly separate Plausibility/Histosol, Acidity, Salinity, Sodicity, Alkalinity & Nutrient Deficiency!
+        bool blocked = (diag.Payload.TryGetValue("plausibility_blocked", out var pb) && pb is true)
+            || (diag.Payload.TryGetValue("is_histosol", out var ih) && ih is true);
+        if (blocked)
+        {
+            fertility = diag.PrimaryConstraintClass;
+            score = 15.0;
+        }
+        else if (s.Ph < 5.5 && s.Ec >= 4.0)
         {
             fertility = "Acid-Saline Hazard";
             score = 18.5;
@@ -816,10 +822,10 @@ public sealed class PythonAiClient : IPythonAiClient
             fertility = "Acidic Soil Constraint";
             score = 44.5;
         }
-        else if (s.Ec >= 4.0 || diag.ConfirmedSodic || diag.SuspectedSodic)
+        else if (s.Ec >= 4.0 || diag.ConfirmedSodic || diag.SuspectedSodic || s.Ph >= 8.5)
         {
             fertility = diag.PrimaryConstraintClass;
-            score = diag.OverallRiskLevel == "Critical" ? 24.0 : 36.5;
+            score = diag.OverallRiskLevel == "Critical" ? 24.0 : 48.0;
         }
         else if (s.Nitrogen >= 65 && s.Phosphorus >= 35 && s.Potassium >= 35 && s.Ph is >= 5.8 and <= 7.5 && s.Ec < 2.2 && s.OrganicCarbon >= 0.65)
         {
@@ -842,7 +848,7 @@ public sealed class PythonAiClient : IPythonAiClient
         score = sqiScore;
         diag.Payload["sqi_breakdown"] = sqiBreakdown;
 
-        var isOod = s.Ec > 10.0 || s.Ph > 9.8 || s.Ph < 3.8;
+        var isOod = s.Ec > 10.0 || s.Ph > 9.8 || s.Ph < 3.8 || s.OrganicCarbon >= 12.0 || (s.Ec == 0.0 && s.OrganicCarbon == 0.0);
         var isProvisional = isOod || diag.OverallRiskLevel == "Critical";
         var recStatus = isProvisional
             ? "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"

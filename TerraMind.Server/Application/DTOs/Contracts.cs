@@ -93,7 +93,7 @@ public sealed class AnalyzeSoilRequest
     public double Rainfall { get; set; }
     [Range(0, 25)]
     public double Ec { get; set; } = 1.2;
-    [Range(0, 10)]
+    [Range(0, 45)]
     public double OrganicCarbon { get; set; } = 0.75;
     [Required, RegularExpression("^(Loamy|Clay|Sandy|Silty|Alluvial)$")]
     public string SoilTexture { get; set; } = "Loamy";

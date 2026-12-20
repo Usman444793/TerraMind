@@ -248,6 +248,9 @@ def classify_soil_constraints(
     boron_mg_kg: float | None = None,
     bulk_density_g_cm3: float | None = None,
     soil_depth_cm: float | None = None,
+    soil_texture: str | None = None,
+    temperature: float | None = None,
+    rainfall: float | None = None,
     ph_method: str | None = None,
     p_method: str | None = None,
 ) -> dict[str, Any]:
@@ -271,6 +274,68 @@ def classify_soil_constraints(
         assumptions.append("Soil pH method unspecified; assumed 1:1 or saturated paste H2O medium (pH in CaCl2 reads ~0.5 lower).")
     if p_method:
         assumptions.append(f"Available P evaluated under {p_method} extraction.")
+
+    # ---- Axis 0: Data-Plausibility & Organic-Soil (Histosol) Validators ----
+    plausibility_blocked = False
+    is_histosol = False
+    if ec == 0.0 and organic_carbon == 0.0 and (cec_cmol_kg in (None, 0.0) or sar in (None, 0.0)):
+        plausibility_blocked = True
+        constraints.append({
+            "axis": "Data Plausibility",
+            "severity": "Critical",
+            "rule_id": "DATA-ZERO-IMPLAUSIBLE",
+            "diagnosis": "Implausible all-zero soil chemistry (EC=0, OC=0, CEC/SAR=0): no natural agricultural soil has zero conductivity, zero organic carbon, and zero exchange capacity. Verify laboratory sheet before acting.",
+        })
+        human_review_reasons.append("Implausible all-zero chemistry detected — verify lab measurements before generating recommendations.")
+
+    if ph < 6.5 and caco3_pct is not None and caco3_pct >= 2.0:
+        plausibility_blocked = True
+        constraints.append({
+            "axis": "Data Plausibility",
+            "severity": "High",
+            "rule_id": "USDA-PH-CACO3-IMPOSSIBLE",
+            "diagnosis": f"Chemical contradiction: free calcium carbonate (CaCO3 {caco3_pct:.1f}%) cannot persist in acidic soil (pH {ph:.2f} < 6.5). Recheck laboratory pH and carbonate test.",
+        })
+        human_review_reasons.append(f"Impossible lab pair: acidic pH ({ph:.2f}) with free CaCO3 ({caco3_pct:.1f}%) — resolve lab error before liming/fertilizing.")
+
+    if organic_carbon >= 12.0:
+        is_histosol = True
+        constraints.append({
+            "axis": "Organic Soil (Histosol)",
+            "severity": "Critical",
+            "rule_id": "USDA-HISTOSOL-OOD",
+            "diagnosis": f"Organic / Peat soil detected (OC {organic_carbon:.1f}% >= 12% USDA Histosol threshold): outside mineral-soil calibration domain. Standard mineral-soil fertilizer/lime prescriptions do not apply.",
+        })
+        human_review_reasons.append(f"Organic Histosol/Peat soil (OC {organic_carbon:.1f}%) requires specialist organic-soil calibration.")
+
+    if phosphorus is not None and phosphorus > 200.0:
+        plausibility_blocked = True
+        constraints.append({
+            "axis": "Data Plausibility",
+            "severity": "High",
+            "rule_id": "DATA-P-OUTLIER",
+            "diagnosis": f"Implausibly high Phosphorus reading ({phosphorus:.1f}): likely unit/entry error (e.g., mg/kg vs ppm or typo). Verify lab report before acting on P advice.",
+        })
+        human_review_reasons.append(f"Extreme Phosphorus outlier ({phosphorus:.1f}) requires lab verification.")
+
+    # P extraction method awareness (Source: FAO/USDA/Soltanpour-Schwab — never invents unvalidated thresholds)
+    p_method_clean = (p_method or "").strip().lower()
+    if "mehlich" in p_method_clean and (ph >= 7.5 or (caco3_pct is not None and caco3_pct >= 5.0)):
+        constraints.append({
+            "axis": "Analytical Method",
+            "severity": "High",
+            "rule_id": "METHOD-P-MEHLICH3-CALC",
+            "diagnosis": f"Mehlich-3 P extraction is NOT validated for calcareous/alkaline soils (pH {ph:.2f}, CaCO3 {caco3_pct}%): acid extractant dissolves Ca-bound P and overestimates plant-available P. Re-test using Olsen (NaHCO3) or AB-DTPA.",
+        })
+        human_review_reasons.append("Mehlich-3 P method unsuitable for calcareous soil; re-test with Olsen or AB-DTPA.")
+    elif "ab-dtpa" in p_method_clean:
+        assumptions.append("AB-DTPA P extraction detected (Soltanpour & Schwab, 1977): AB-DTPA extracts ~0.5x of Olsen P; confirm local NFDC/PARC AB-DTPA critical thresholds with collaborating agronomist.")
+        constraints.append({
+            "axis": "Analytical Method",
+            "severity": "Low",
+            "rule_id": "METHOD-P-ABDTPA-NOTE",
+            "diagnosis": "AB-DTPA extraction yields roughly half the numeric mg/kg of Olsen P (e.g., 12 mg/kg AB-DTPA ≈ high/adequate P vs medium under Olsen). Verify against regional AB-DTPA table.",
+        })
 
     # ---- Axis 1: Soil Reaction (pH) ----
     if ph < 4.5:
@@ -374,12 +439,14 @@ def classify_soil_constraints(
     is_confirmed_sodic = False
     is_suspected_sodic = False
     sar_esp_inconsistent = False
+    estimated_esp_pct: float | None = None
+    estimated_sar: float | None = None
 
     if sar is not None and esp_pct is not None:
         # USDA Handbook 60 Gapon relationship: ESP ≈ 100 * (-0.0126 + 0.01475 * SAR) / (1 + (-0.0126 + 0.01475 * SAR))
         gapon = -0.0126 + 0.01475 * float(sar)
         expected_esp = max(0.0, min(100.0, (100.0 * gapon) / (1.0 + gapon))) if gapon > -0.95 else 0.0
-        if abs(float(esp_pct) - expected_esp) >= 10.0:
+        if abs(float(esp_pct) - expected_esp) >= 7.5:
             sar_esp_inconsistent = True
             constraints.append({
                 "axis": "Data Consistency",
@@ -392,8 +459,32 @@ def classify_soil_constraints(
                 ),
             })
             human_review_reasons.append(
-                f"SAR ({sar:.1f}) vs ESP ({esp_pct:.1f}%) mismatch (expected ESP ≈ {expected_esp:.1f}%): re-verify lab sheet."
+                f"SAR ({sar:.1f}) vs ESP ({esp_pct:.1f}%) mismatch (expected ESP ≈ {expected_esp:.1f}%): re-verify lab sheet before gypsum."
             )
+    elif sar is not None and esp_pct is None:
+        gapon = -0.0126 + 0.01475 * float(sar)
+        estimated_esp_pct = round(max(0.0, min(100.0, (100.0 * gapon) / (1.0 + gapon))), 1) if gapon > -0.95 else 0.0
+        assumptions.append(f"ESP was blank; estimated at ~{estimated_esp_pct}% from SAR={sar} via USDA Gapon equation (ESTIMATE — confirm with lab ESP test).")
+    elif esp_pct is not None and sar is None:
+        e_clamped = max(0.5, min(95.0, float(esp_pct)))
+        esr = e_clamped / (100.0 - e_clamped)
+        estimated_sar = round(max(0.0, (esr + 0.0126) / 0.01475), 1)
+        assumptions.append(f"SAR was blank; estimated at ~{estimated_sar} from ESP={esp_pct}% via inverse USDA Gapon equation (ESTIMATE — confirm with lab SAR test).")
+
+    # Borderline threshold re-test advisory (EC near 4.0, SAR near 13, ESP near 15)
+    is_borderline = (
+        (3.5 <= ec <= 4.5)
+        or (sar is not None and 11.5 <= sar <= 14.5)
+        or (esp_pct is not None and 13.5 <= esp_pct <= 16.5)
+    )
+    if is_borderline:
+        constraints.append({
+            "axis": "Borderline Threshold",
+            "severity": "Low",
+            "rule_id": "USDA-BORDERLINE-RETEST",
+            "diagnosis": f"Measurement sits near USDA salinity/sodicity cutoffs (EC={ec:.2f} vs 4.0, SAR={sar} vs 13, ESP={esp_pct} vs 15%): advise composite re-sampling and RSC irrigation water test.",
+        })
+        human_review_reasons.append("Borderline salinity/sodicity reading near USDA cutoffs — re-verify composite sample before major reclamation spending.")
 
     if sodicity_measured:
         sodic_hit = (esp_pct is not None and esp_pct >= 15.0) or (sar is not None and sar >= 13.0)
@@ -438,13 +529,19 @@ def classify_soil_constraints(
             sodicity_class = "Unverified (SAR/ESP Not Measured)"
             sodicity_severity = "Unknown"
 
-    # ---- Axis 4: Unified Scientific Constraint Matrix (Fixes pH 2.55 -> Saline-Sodic bug!) ----
-    if ph < 5.5 and ec >= 4.0:
+    # ---- Axis 4: Unified Scientific Constraint Matrix (Fixes pH 2.55 -> Saline-Sodic & Case 10/18 bugs!) ----
+    if plausibility_blocked:
+        primary_constraint_class = "Data Quality Contradiction / Implausible Lab Input"
+    elif is_histosol:
+        primary_constraint_class = "Organic / Peat Soil (Histosol — OOD)"
+    elif ph < 5.5 and ec >= 4.0:
         primary_constraint_class = "Acid-Saline Hazard"
     elif ph < 4.5:
         primary_constraint_class = "Ultra-Acidic Soil Hazard"
     elif ph < 5.5:
         primary_constraint_class = "Acidic Soil Constraint"
+    elif ec >= 16.0 and is_confirmed_sodic:
+        primary_constraint_class = "Extreme Saline-Sodic (Unreclaimable by Routine Means)"
     elif ec >= 4.0 and is_confirmed_sodic:
         primary_constraint_class = "Saline-Sodic (USDA Confirmed)"
     elif ec >= 4.0 and is_suspected_sodic:
@@ -454,7 +551,13 @@ def classify_soil_constraints(
     elif is_confirmed_sodic:
         primary_constraint_class = "Sodic (Non-Saline — USDA Confirmed)"
     elif is_suspected_sodic:
-        primary_constraint_class = "Strongly Alkaline (Suspected Sodic — Test SAR/ESP)"
+        primary_constraint_class = "Strongly Alkaline (Sodicity Unverified — Test SAR/ESP)"
+    elif ph >= 8.5 and sodicity_measured:
+        primary_constraint_class = (
+            "Alkaline / Sodicity Watch (Non-Sodic — Test RSC)"
+            if sodicity_severity == "Moderate"
+            else "Strongly Alkaline (Non-Sodic — Lab Verified)"
+        )
     elif organic_carbon < 0.40:
         primary_constraint_class = "Severe Organic Carbon Depletion"
     else:
@@ -492,6 +595,42 @@ def classify_soil_constraints(
         missing_params.append("Zinc (DTPA mg/kg)")
     elif zinc_mg_kg < 0.6:
         extended_findings.append(f"Zinc deficient ({zinc_mg_kg:.2f} mg/kg < 0.6 NFDC critical threshold): apply ZnSO4 (33%) @ 12-15 kg/ha.")
+        if phosphorus is not None and phosphorus >= 80.0:
+            extended_findings.append("P-Zn Antagonism Alert: very high soil Phosphorus suppresses Zinc uptake; apply ZERO DAP and prioritize foliar/basal Zinc Sulfate.")
+
+    # Climate, Hydrology & Texture-Drainage Caveats (Sources: FAO-56, FAO EcoCrop)
+    tex_norm = (soil_texture or "").strip().lower()
+    if rainfall is not None and rainfall >= 200.0 and "clay" in tex_norm:
+        constraints.append({
+            "axis": "Drainage & Hydrology",
+            "severity": "High",
+            "rule_id": "FAO-DRAIN-WATERLOG",
+            "diagnosis": f"High monsoon rainfall ({rainfall:.0f} mm) on Clay soil creates waterlogging/anoxia risk (FAO-56): install surface drainage channels and favor flood-tolerant crops (rice).",
+        })
+        extended_findings.append(f"Waterlogging & drainage risk: Clay soil under {rainfall:.0f} mm rainfall requires surface drainage and split N after water recedes.")
+    elif rainfall is not None and rainfall <= 25.0:
+        constraints.append({
+            "axis": "Moisture Regime",
+            "severity": "Moderate",
+            "rule_id": "FAO-MOIST-LIMITED",
+            "diagnosis": f"Moisture-limited / rainfed regime ({rainfall:.0f} mm rainfall, FAO-56): scale fertilizer rates conservatively unless canal/tubewell irrigation is confirmed.",
+        })
+        extended_findings.append(f"Moisture-limited / rainfed caveat ({rainfall:.0f} mm): avoid heavy unirrigated basal N rates.")
+
+    if temperature is not None and temperature >= 40.0:
+        constraints.append({
+            "axis": "Thermal Stress",
+            "severity": "High",
+            "rule_id": "FAO-HEAT-STRESS",
+            "diagnosis": f"Extreme heat stress ({temperature:.1f}°C >= 40°C, FAO EcoCrop): high evaporative demand requires heat-tolerant crops and early-morning irrigation.",
+        })
+    elif temperature is not None and temperature <= 5.0:
+        constraints.append({
+            "axis": "Thermal Stress",
+            "severity": "Moderate",
+            "rule_id": "FAO-COLD-FROST",
+            "diagnosis": f"Cold / frost highland stress ({temperature:.1f}°C <= 5°C, FAO EcoCrop): restrict cropping to frost-hardy Rabi crops.",
+        })
 
     if iron_mg_kg is None:
         missing_params.append("Iron (DTPA mg/kg)")
@@ -539,9 +678,9 @@ def classify_soil_constraints(
     if potassium is not None:
         nutrient_status["potassium"] = "Deficient" if potassium < 25 else ("Moderate" if potassium < 50 else "Sufficient")
 
-    # Overall Risk Level (reflects ANY severe axis — acidity, salinity, OR sodicity!)
-    severities = [reaction_severity, salinity_severity, sodicity_severity]
-    if "Critical" in severities:
+    # Overall Risk Level (reflects ANY severe axis — plausibility, histosol, acidity, salinity, OR sodicity!)
+    severities = [reaction_severity, salinity_severity, sodicity_severity] + [c["severity"] for c in constraints]
+    if "Critical" in severities or plausibility_blocked or is_histosol:
         overall_risk = "Critical"
     elif "High" in severities:
         overall_risk = "High"
@@ -576,8 +715,12 @@ def classify_soil_constraints(
             "suspected_sodic": is_suspected_sodic,
             "sar": sar,
             "esp_pct": esp_pct,
+            "estimated_esp_pct": estimated_esp_pct,
+            "estimated_sar": estimated_sar,
             "sar_esp_inconsistent": sar_esp_inconsistent,
         },
+        "plausibility_blocked": plausibility_blocked,
+        "is_histosol": is_histosol,
         "organic_carbon_status": oc_status,
         "nutrient_status": nutrient_status,
         "constraints": constraints,
@@ -602,9 +745,13 @@ def calculate_scientific_prescription(
     esp_pct: float | None = None,
     cec_cmol_kg: float | None = None,
     zinc_mg_kg: float | None = None,
+    iron_mg_kg: float | None = None,
     caco3_pct: float | None = None,
     bulk_density_g_cm3: float | None = None,
     soil_depth_cm: float | None = None,
+    soil_texture: str | None = None,
+    temperature: float | None = None,
+    rainfall: float | None = None,
     ph_method: str | None = None,
     p_method: str | None = None,
 ) -> dict[str, Any]:
@@ -628,13 +775,41 @@ def calculate_scientific_prescription(
         ph=current_ph, ec=current_ec, organic_carbon=organic_carbon,
         nitrogen=current_n, phosphorus=current_p, potassium=current_k,
         sar=sar, esp_pct=esp_pct, cec_cmol_kg=cec_cmol_kg,
-        caco3_pct=caco3_pct, zinc_mg_kg=zinc_mg_kg,
+        caco3_pct=caco3_pct, zinc_mg_kg=zinc_mg_kg, iron_mg_kg=iron_mg_kg,
+        bulk_density_g_cm3=bulk_density_g_cm3, soil_depth_cm=soil_depth_cm,
+        soil_texture=soil_texture, temperature=temperature, rainfall=rainfall,
         ph_method=ph_method, p_method=p_method,
     )
 
-    # Soil nutrient credit (conservative availability factor to avoid under/over-dosing)
-    # Available P (elemental) -> P2O5 factor = 2.291; Available K -> K2O factor = 1.205
-    p2o5_gap = max(0.0, bench["p2o5_req"] - current_p * 1.15)
+    # Data-plausibility or Histosol safety block: withhold routine mineral-soil amendments until resolved
+    if diag.get("plausibility_blocked") or diag.get("is_histosol"):
+        return {
+            "rule_engine_version": RULE_ENGINE_VERSION,
+            "table_version": PRICE_TABLE_VERSION,
+            "target_crop": crop_key,
+            "known_crop_benchmark": known_crop,
+            "nutrient_balance_kg_ha": {
+                "crop_target_n": bench["n_req"], "crop_target_p2o5": bench["p2o5_req"], "crop_target_k2o": bench["k2o_req"],
+                "n_credited_from_dap_18pct": 0.0, "net_n_gap_for_urea": 0.0, "p2o5_gap": 0.0, "k2o_gap": 0.0,
+            },
+            "commercial_fertilizers_kg_ha": {"urea_46_0_0": 0.0, "dap_18_46_0": 0.0, "mop_0_0_60": 0.0},
+            "soil_amendments": [{
+                "material": "Prescription WITHHELD — Data Plausibility or Organic-Soil Specialist Review Required",
+                "dosage": "0 kg/ha until lab discrepancy or Histosol organic-soil calibration is resolved",
+                "quantity_kg_ha": 0.0,
+                "rule_id": "AMEND-HOLD-PLAUSIBILITY",
+                "rationale": "; ".join(diag["human_review_reasons"]),
+            }],
+            "estimated_fertilizer_and_amendment_cost_usd_ha": 0.0,
+            "application_schedule": [
+                "HOLD: Resolve flagged laboratory plausibility contradiction or Histosol specialist review before applying fertilizers or amendments."
+            ],
+            "soil_constraints": diag,
+        }
+
+    # Soil nutrient credit (conservative availability factor; AB-DTPA extracts ~0.5x Olsen P)
+    p_credit_mult = 1.60 if "ab-dtpa" in (p_method or "").lower() else 1.15
+    p2o5_gap = max(0.0, bench["p2o5_req"] - current_p * p_credit_mult)
     k2o_gap = max(0.0, bench["k2o_req"] - current_k * 0.90)
 
     # 1. Calculate DAP (18% N, 46% P2O5) first
@@ -666,6 +841,14 @@ def calculate_scientific_prescription(
             "quantity_kg_ha": round(lime_t_ha * 1000.0, 0),
             "rule_id": "AMEND-LIME-ACID",
             "rationale": f"Neutralize soil acidity (pH {current_ph:.2f}) and eliminate Al3+/Mn2+ toxicity.",
+        })
+    elif diag["sodicity"]["confirmed_sodic"] and diag["sodicity"].get("sar_esp_inconsistent"):
+        amendments.append({
+            "material": "Gypsum WITHHELD — Resolve SAR/ESP Laboratory Contradiction First",
+            "dosage": "0 t/ha until mismatched SAR and ESP lab readings are rechecked",
+            "quantity_kg_ha": 0.0,
+            "rule_id": "AMEND-GYPSUM-HOLD",
+            "rationale": "SAR and ESP disagree beyond USDA Gapon tolerance; re-verify sodium analysis before procuring gypsum.",
         })
     elif diag["sodicity"]["confirmed_sodic"]:
         # Standard USDA/Schoonover Gypsum Requirement formula:
@@ -737,6 +920,29 @@ def calculate_scientific_prescription(
         + (compost_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["organic_compost"]
     )
 
+    # Texture & CEC-driven N split & irrigation schedule (Source: FAO Fertilizer Bulletin 16 & FAO-56)
+    tex_norm = (soil_texture or "loamy").strip().lower()
+    if "sand" in tex_norm or (cec_cmol_kg is not None and cec_cmol_kg < 10.0):
+        schedule = [
+            f"Sandy / Low-CEC Split Schedule (FAO Bull. 16): Basal 100% DAP ({dap_kg_ha} kg/ha) + 50% MOP ({round(mop_kg_ha * 0.5, 1)} kg/ha) + 25% Urea ({round(urea_kg_ha * 0.25, 1)} kg/ha).",
+            f"3 Frequent Top-Dresses (20, 40, 60 DAS): Apply 25% Urea ({round(urea_kg_ha * 0.25, 1)} kg/ha) each split + remaining MOP at 25 DAS to prevent nitrate/K leaching.",
+            "Irrigation (Sandy Soil): Use frequent, light irrigations rather than heavy flood applications to retain nutrients in the root zone.",
+        ]
+    elif "clay" in tex_norm:
+        schedule = [
+            f"Clay Soil Schedule (FAO-56): Basal 100% DAP ({dap_kg_ha} kg/ha) + 100% MOP ({mop_kg_ha} kg/ha) + 45% Urea ({round(urea_kg_ha * 0.45, 1)} kg/ha) band-placed.",
+            f"1st Top-Dress (25–30 DAS): Apply 30% Urea ({round(urea_kg_ha * 0.30, 1)} kg/ha) onto moist soil after excess surface water drains.",
+            f"2nd Top-Dress (50–55 DAS): Apply final 25% Urea ({round(urea_kg_ha * 0.25, 1)} kg/ha); maintain surface/subsurface drainage to prevent waterlogging and denitrification.",
+        ]
+    else:
+        schedule = [
+            f"Basal (at sowing): Apply 100% DAP ({dap_kg_ha} kg/ha) + 100% MOP ({mop_kg_ha} kg/ha) + 33% Urea ({round(urea_kg_ha / 3, 1)} kg/ha) band-placed 5 cm below seed.",
+            f"1st Top-Dress (25–30 DAS / tillering): Apply 33% Urea ({round(urea_kg_ha / 3, 1)} kg/ha) after irrigation.",
+            f"2nd Top-Dress (50–55 DAS / panicle or flowering): Apply final 34% Urea ({round(urea_kg_ha * 0.34, 1)} kg/ha).",
+        ]
+    if rainfall is not None and rainfall <= 25.0:
+        schedule.append(f"Moisture-Limited Caveat ({rainfall:.0f} mm): Under rainfed conditions without confirmed canal/tubewell irrigation, cut basal N by 30–40% and match doses to stored soil moisture.")
+
     return {
         "rule_engine_version": RULE_ENGINE_VERSION,
         "table_version": PRICE_TABLE_VERSION,
@@ -758,11 +964,7 @@ def calculate_scientific_prescription(
         },
         "soil_amendments": amendments,
         "estimated_fertilizer_and_amendment_cost_usd_ha": round(fert_cost_usd, 2),
-        "application_schedule": [
-            f"Basal (at sowing): Apply 100% DAP ({dap_kg_ha} kg/ha) + 100% MOP ({mop_kg_ha} kg/ha) + 33% Urea ({round(urea_kg_ha / 3, 1)} kg/ha) band-placed 5 cm below seed.",
-            f"1st Top-Dress (25–30 DAS / tillering): Apply 33% Urea ({round(urea_kg_ha / 3, 1)} kg/ha) after irrigation.",
-            f"2nd Top-Dress (50–55 DAS / panicle or flowering): Apply final 34% Urea ({round(urea_kg_ha * 0.34, 1)} kg/ha).",
-        ],
+        "application_schedule": schedule,
         "soil_constraints": diag,
     }
 

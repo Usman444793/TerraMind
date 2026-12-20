@@ -130,7 +130,7 @@ def test_known_answer_case_4_saline_sodic_gypsum_plus_leaching(loaded_engine: Te
 
 
 def test_known_answer_case_5_acidic_lime_not_saline_sodic(loaded_engine: TerraMindInferenceEngine):
-    pred, rx = _run_case(loaded_engine, {"ph": 4.8, "ec": 0.5, "sar": 2.0, "esp_pct": 3.0, "organic_carbon": 1.0, "season": "Rabi"})
+    pred, rx = _run_case(loaded_engine, {"ph": 4.8, "ec": 0.5, "sar": 2.0, "esp_pct": 3.0, "organic_carbon": 1.0, "caco3_pct": 0.0, "season": "Rabi"})
     sc = pred["soil_constraints"]
     rule_ids = {a["rule_id"] for a in rx["soil_amendments"]}
     assert "Acidic" in sc["soil_reaction"]["class"]
@@ -374,4 +374,53 @@ def test_unseen_real_global_wosis_soils_generalization_monotonicity_and_stabilit
     assert (top1_in_top3_hits / total_runs) >= 0.90, (
         f"Top-1 crop fell out of Top-3 too often on unseen WoSIS soils: {top1_in_top3_hits}/{total_runs}"
     )
+
+
+def test_systemic_blind_audit_regression_rules(loaded_engine: TerraMindInferenceEngine):
+    """Permanent regression guard for all 7 universal soil-science rules identified by the 40-case baseline audit."""
+    # 1. Lab-verified non-sodic high-pH calcareous soil NEVER mislabelled Saline-Sodic (Case 10 / 18 family)
+    r18 = loaded_engine.predict({**BASE_SAMPLE, "ph": 8.5, "ec": 1.0, "sar": 2.0, "esp_pct": 2.0, "caco3_pct": 35.0, "organic_carbon": 0.5, "zinc_mg_kg": 0.3, "iron_mg_kg": 2.0, "phosphorus": 10.0, "season": "Rabi"})
+    assert "saline-sodic" not in r18["fertility_class"].lower()
+    assert not r18["soil_constraints"]["sodicity"]["confirmed_sodic"]
+
+    # 2. Organic Histosol / Peat soil (OC=18%) accepted cleanly and routed to OOD / PROVISIONAL gate (Case 17)
+    peat_valid = SoilSampleInput(**{**BASE_SAMPLE, "ph": 4.3, "ec": 0.4, "sar": 1.0, "esp_pct": 1.0, "organic_carbon": 18.0, "cec_cmol_kg": 90.0, "season": "Kharif"})
+    r17 = loaded_engine.predict(peat_valid.model_dump())
+    assert r17["ood_assessment"]["is_out_of_distribution"] is True
+    assert r17["recommendation_status"] == "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"
+
+    # 3. Implausible all-zero chemistry & acid+CaCO3 contradiction flagged & prescription held (Cases 30 & 31)
+    r30 = loaded_engine.predict({**BASE_SAMPLE, "ph": 7.0, "ec": 0.0, "sar": 0.0, "esp_pct": 0.0, "organic_carbon": 0.0, "cec_cmol_kg": 0.0, "caco3_pct": 0.0})
+    assert r30["soil_constraints"]["plausibility_blocked"] is True
+    assert r30["recommendation_status"] == "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"
+
+    r31 = loaded_engine.predict({**BASE_SAMPLE, "ph": 5.0, "ec": 1.0, "sar": 2.0, "esp_pct": 2.0, "organic_carbon": 0.8, "caco3_pct": 15.0})
+    assert any(c["rule_id"] == "USDA-PH-CACO3-IMPOSSIBLE" for c in r31["soil_constraints"]["constraints"])
+    assert r31["soil_constraints"]["plausibility_blocked"] is True
+
+    # 4. P extraction method awareness: Mehlich-3 warned on calcareous soil (Case 24)
+    rx_m3 = calculate_scientific_prescription(
+        current_n=60, current_p=40, current_k=60, current_ph=8.0, current_ec=1.0, organic_carbon=0.6,
+        target_crop="wheat", caco3_pct=12.0, p_method="Mehlich-3",
+    )
+    assert any(c["rule_id"] == "METHOD-P-MEHLICH3-CALC" for c in rx_m3["soil_constraints"]["constraints"])
+
+    # 5. Texture-driven split N & irrigation schedule differs for Sand vs Clay (Case 25) + monsoon clay drainage (Case 35)
+    rx_sand = calculate_scientific_prescription(current_n=60, current_p=40, current_k=60, current_ph=7.8, current_ec=1.0, organic_carbon=0.7, target_crop="cotton", soil_texture="Sandy")
+    rx_clay = calculate_scientific_prescription(current_n=60, current_p=40, current_k=60, current_ph=7.8, current_ec=1.0, organic_carbon=0.7, target_crop="cotton", soil_texture="Clay", rainfall=280.0)
+    assert rx_sand["application_schedule"] != rx_clay["application_schedule"]
+    assert any(c["rule_id"] == "FAO-DRAIN-WATERLOG" for c in rx_clay["soil_constraints"]["constraints"])
+
+    # 6. Gapon estimated SAR/ESP explicitly disclosed when partner blank (Cases 27 & 28)
+    d27 = classify_soil_constraints(ph=8.8, ec=2.0, organic_carbon=0.5, sar=15.0, esp_pct=None)
+    d28 = classify_soil_constraints(ph=8.9, ec=2.0, organic_carbon=0.5, sar=None, esp_pct=20.0)
+    assert d27["sodicity"]["estimated_esp_pct"] is not None and 15.5 <= d27["sodicity"]["estimated_esp_pct"] <= 19.0
+    assert d28["sodicity"]["estimated_sar"] is not None and 16.0 <= d28["sodicity"]["estimated_sar"] <= 20.0
+
+    # 7. Agro-Ecological Zone Regional Filter: no jute/coffee in Punjab/Pakistan field crops
+    r_punjab = loaded_engine.predict({**BASE_SAMPLE, "region": "Gujranwala, Punjab, Pakistan", "ph": 7.8, "ec": 1.4, "sar": 4.0, "esp_pct": 5.0, "organic_carbon": 0.8, "soil_texture": "Clay", "season": "Kharif", "temperature": 32.0, "rainfall": 200.0})
+    punjab_crops = [c["crop"] for c in r_punjab["top_crops"]]
+    assert "jute" not in punjab_crops and "coffee" not in punjab_crops
+    assert "rice" in punjab_crops
+
 

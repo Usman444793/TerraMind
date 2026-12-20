@@ -12,7 +12,7 @@ class SoilSampleInput(BaseModel):
     ph: float = Field(..., ge=2.5, le=11.5, description="Soil pH")
     rainfall: float = Field(..., ge=0.0, le=5000.0, description="Annual Rainfall (mm)")
     ec: float = Field(1.2, ge=0.0, le=25.0, description="Electrical Conductivity (dS/m)")
-    organic_carbon: float = Field(0.75, ge=0.0, le=10.0, description="Organic Carbon (%)")
+    organic_carbon: float = Field(0.75, ge=0.0, le=45.0, description="Organic Carbon (%) — mineral soils <12%, organic/peat Histosols >=12%")
     soil_texture: Literal["Loamy", "Clay", "Sandy", "Silty", "Alluvial"] = "Loamy"
     season: Literal["Kharif", "Rabi", "Zaid", "Perennial"] = "Kharif"
     region: str | None = Field(default=None, max_length=120)

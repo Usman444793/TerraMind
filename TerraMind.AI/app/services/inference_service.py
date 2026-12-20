@@ -91,7 +91,15 @@ class TerraMindInferenceEngine:
             raw_pred = int(self.ood_detector.predict(scaled_vec.reshape(1, -1))[0])
             if_score = float(self.ood_detector.decision_function(scaled_vec.reshape(1, -1))[0])
             if_flag = raw_pred == -1
-        is_ood = bool(if_flag or max_z > 4.2 or float(payload.get("ec", 1.2)) > 10.0 or float(payload.get("ph", 6.8)) > 9.8 or float(payload.get("ph", 6.8)) < 3.8)
+        is_ood = bool(
+            if_flag
+            or max_z > 4.2
+            or float(payload.get("ec", 1.2)) > 10.0
+            or float(payload.get("ph", 6.8)) > 9.8
+            or float(payload.get("ph", 6.8)) < 3.8
+            or float(payload.get("organic_carbon", 0.75)) >= 12.0
+            or (float(payload.get("ec", 1.2)) == 0.0 and float(payload.get("organic_carbon", 0.75)) == 0.0)
+        )
         domain_confidence = round(max(12.0, min(99.5, (1.0 - 0.5 * crop_entropy - 0.35 * fert_entropy) * 100.0 - (24.0 if is_ood else 0.0))), 1)
         return {
             "is_out_of_distribution": is_ood,
@@ -147,6 +155,7 @@ class TerraMindInferenceEngine:
             temperature=float(payload["temperature"]),
             esp_pct=payload.get("esp_pct"),
             sar=payload.get("sar"),
+            region=payload.get("region"),
         )
         top_crop_name = top_crops[0]["crop"]
         if top_crop_name in set(self.crop_le.classes_):
@@ -216,6 +225,9 @@ class TerraMindInferenceEngine:
             boron_mg_kg=payload.get("boron_mg_kg"),
             bulk_density_g_cm3=payload.get("bulk_density_g_cm3"),
             soil_depth_cm=payload.get("soil_depth_cm"),
+            soil_texture=payload.get("soil_texture"),
+            temperature=float(payload["temperature"]),
+            rainfall=float(payload["rainfall"]),
             ph_method=payload.get("ph_method"),
             p_method=payload.get("p_method"),
         )
@@ -259,16 +271,22 @@ class TerraMindInferenceEngine:
         # Attach full dynamic SQI component breakdown into soil_constraints for UI & report transparency
         soil_constraints["sqi_breakdown"] = sqi_result
 
-        # Multi-Axis Scientific Fertility Classification (separates Acidity, Salinity, Sodicity, Deficiency cleanly)
+        # Multi-Axis Scientific Fertility Classification:
+        # Lab-verified SAR/ESP/EC/plausibility ALWAYS override raw ML labels; ML only assists when no lab hazard exists.
         ph_val = float(payload["ph"])
         ec_val = float(payload.get("ec", 1.2))
-        if ph_val < 5.5 and ec_val < 4.0:
+        if soil_constraints.get("plausibility_blocked") or soil_constraints.get("is_histosol"):
+            fert_class = soil_constraints["primary_constraint_class"]
+        elif ph_val < 5.5 and ec_val < 4.0:
             fert_class = soil_constraints["primary_constraint_class"]
         elif ph_val < 5.5 and ec_val >= 4.0:
             fert_class = "Acid-Saline Hazard"
         elif ec_val >= 4.0 and not soil_constraints["sodicity"]["confirmed_sodic"] and ph_val < 8.5:
             fert_class = soil_constraints["primary_constraint_class"]
         elif soil_constraints["sodicity"]["confirmed_sodic"]:
+            fert_class = soil_constraints["primary_constraint_class"]
+        elif ph_val >= 8.5 and ec_val < 4.0:
+            # Never allow ML to emit "Marginal / Saline-Sodic Risk" when EC < 4.0 and sodicity is verified non-sodic!
             fert_class = soil_constraints["primary_constraint_class"]
         elif ec_val < 4.0 and ph_val < 8.5:
             # Smooth hybrid SQI + calibrated ML expected score prevents brittle tree-boundary chatter under lab noise

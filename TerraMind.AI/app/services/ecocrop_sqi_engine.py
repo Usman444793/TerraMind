@@ -352,16 +352,26 @@ def evaluate_ecocrop_suitability(
     temperature: float,
     esp_pct: float | None = None,
     sar: float | None = None,
+    region: str | None = None,
 ) -> list[dict[str, Any]]:
     """
     Mechanistic FAO EcoCrop + Maas-Hoffman (1977) crop ranking fused dynamically with
-    regularized ML probabilities. Every crop uses the exact same biophysical equations
-    (zero crop-specific hardcoded if/else rules!) and returns full per-factor interpretability.
+    regularized ML probabilities and an Agro-Ecological Zone (AEZ) regional crop filter.
     """
     req_season = (season or "Kharif").strip().title()
     eligible = [c for c, p in ECOCROP_REGISTRY.items() if req_season in p["seasons"]]
     if not eligible:
         eligible = list(ECOCROP_REGISTRY.keys())
+
+    # Agro-Ecological Zone Regional Filter: exclude non-native humid-tropical crops (jute, coffee, coconut)
+    # outside explicit humid-tropical zones (so Pakistan/Indus-Basin farms never get jute or coffee).
+    reg_low = (region or "").strip().lower()
+    humid_tropical_tokens = ("bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical")
+    is_humid_tropical = any(tok in reg_low for tok in humid_tropical_tokens)
+    if not is_humid_tropical:
+        filtered = [c for c in eligible if c not in {"jute", "coffee", "coconut"}]
+        if len(filtered) >= 3:
+            eligible = filtered
 
     # Effective sodicity estimate (only when measured; otherwise neutral 1.0)
     eff_esp = esp_pct
