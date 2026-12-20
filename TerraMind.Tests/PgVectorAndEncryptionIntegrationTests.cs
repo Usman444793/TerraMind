@@ -285,4 +285,62 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         var rxHigh = ScientificAgronomyEngine.CalculatePrescription(reqHighOc, "maize", ScientificAgronomyEngine.ClassifySoilConstraints(reqHighOc));
         Assert.That(rxLow.UreaKgHa, Is.GreaterThan(rxHigh.UreaKgHa));
     }
+
+    [Test]
+    public void V2Phase1_ScientificIntelligence_MirroredIdenticallyInDotNetEngine()
+    {
+        // 1. 3-Stage Crop Engine + Explicit Exclusion Reasons (Salinity + Shallow Depth + AEZ)
+        var salPred = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Region = "Punjab, Pakistan", Nitrogen = 60, Phosphorus = 40, Potassium = 60,
+            Temperature = 16, Humidity = 55, Ph = 8.1, Rainfall = 30, Ec = 12.0,
+            OrganicCarbon = 0.7, SoilTexture = "Loamy", Season = "Rabi", Sar = 6, EspPct = 7
+        });
+        var salJson = System.Text.Json.JsonSerializer.Serialize(salPred.SoilConstraints);
+        Assert.That(salJson, Does.Contain("TM-CROP-KB-2.1.0"));
+        Assert.That(salJson, Does.Contain("excluded_crops"));
+        Assert.That(salJson, Does.Contain("chickpea"));
+        Assert.That(salPred.TopCrops[0].PrimaryLimitingFactor, Is.Not.Null.And.Not.Empty);
+
+        var shallowPred = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Region = "Punjab, Pakistan", Nitrogen = 60, Phosphorus = 40, Potassium = 60,
+            Temperature = 30, Humidity = 65, Ph = 7.4, Rainfall = 90, Ec = 0.9,
+            OrganicCarbon = 0.8, SoilTexture = "Loamy", Season = "Kharif", SoilDepthCm = 8.0, Sar = 2, EspPct = 2
+        });
+        var shallowJson = System.Text.Json.JsonSerializer.Serialize(shallowPred.SoilConstraints);
+        Assert.That(shallowJson, Does.Contain("Rooting Depth"));
+        Assert.That(shallowJson, Does.Contain("Agro-Ecological Zone"));
+
+        // 2. Formal 6-state diagnostic_state & uncertainty_profile
+        var normDiag = ScientificAgronomyEngine.ClassifySoilConstraints(new AnalyzeSoilRequest
+        {
+            Region = "Punjab, Pakistan", Nitrogen = 85, Phosphorus = 45, Potassium = 75,
+            Temperature = 22, Humidity = 60, Ph = 7.0, Rainfall = 100, Ec = 0.8,
+            OrganicCarbon = 1.1, Sar = 2, EspPct = 2
+        });
+        Assert.That(normDiag.Payload["diagnostic_state"], Is.EqualTo("NORMAL"));
+        Assert.That(System.Text.Json.JsonSerializer.Serialize(normDiag.Payload["uncertainty_profile"]), Does.Contain("64.9%"));
+
+        var peatDiag = ScientificAgronomyEngine.ClassifySoilConstraints(new AnalyzeSoilRequest
+        {
+            Nitrogen = 60, Phosphorus = 40, Potassium = 60, Temperature = 16, Humidity = 70,
+            Ph = 4.4, Rainfall = 150, Ec = 0.4, OrganicCarbon = 18.0, Sar = 1, EspPct = 1
+        });
+        Assert.That(peatDiag.Payload["diagnostic_state"], Is.EqualTo("OUT_OF_DOMAIN"));
+
+        // 3. Measured Fe/B amendments + Formula Transparency
+        var microReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 40, Phosphorus = 15, Potassium = 30, Temperature = 18, Humidity = 55,
+            Ph = 8.2, Rainfall = 35, Ec = 1.1, OrganicCarbon = 0.6, CaCo3Pct = 14.0,
+            IronMgKg = 2.6, BoronMgKg = 0.30, SoilTexture = "Loamy", Season = "Rabi"
+        };
+        var microRx = ScientificAgronomyEngine.CalculatePrescription(microReq, "wheat", ScientificAgronomyEngine.ClassifySoilConstraints(microReq));
+        var microJson = System.Text.Json.JsonSerializer.Serialize(microRx.FullPrescriptionObject);
+        Assert.That(microJson, Does.Contain("AMEND-FE-NFDC"));
+        Assert.That(microJson, Does.Contain("AMEND-B-NFDC"));
+        Assert.That(microJson, Does.Contain("formula_transparency"));
+        Assert.That(microJson, Does.Contain("Ca-phosphate fixation"));
+    }
 }

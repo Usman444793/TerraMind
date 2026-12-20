@@ -206,6 +206,11 @@ public sealed class AiCropCandidate
     [JsonPropertyName("confidence")] public double Confidence { get; set; }
     [JsonPropertyName("rank")] public int Rank { get; set; }
     [JsonPropertyName("is_provisional")] public bool IsProvisional { get; set; }
+    [JsonPropertyName("scientific_name")] public string? ScientificName { get; set; }
+    [JsonPropertyName("primary_limiting_factor")] public string? PrimaryLimitingFactor { get; set; }
+    [JsonPropertyName("evidence_level")] public string? EvidenceLevel { get; set; }
+    [JsonPropertyName("threshold_source")] public string? ThresholdSource { get; set; }
+    [JsonPropertyName("suitability_factors")] public Dictionary<string, double>? SuitabilityFactors { get; set; }
 }
 public sealed class AiShapAttribution
 {

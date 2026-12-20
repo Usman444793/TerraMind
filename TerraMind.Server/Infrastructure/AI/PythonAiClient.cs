@@ -863,7 +863,8 @@ public sealed class PythonAiClient : IPythonAiClient
             ? "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"
             : (diag.HumanReviewRequired ? "HUMAN_REVIEW_RECOMMENDED" : "STANDARD_BENCHMARK");
 
-        var topCrops = EcoCropSqiEngine.EvaluateEcoCropTop3(s, isProvisional);
+        var (topCrops, cropEvalSummary) = EcoCropSqiEngine.EvaluateEcoCropDetailed(s, isProvisional);
+        diag.Payload["crop_evaluation_summary"] = cropEvalSummary;
 
         var shapList = new List<AiShapAttribution>
         {
@@ -910,6 +911,7 @@ public sealed class PythonAiClient : IPythonAiClient
                 ["crop_model"] = "TerraMind-AgronomyEngine-Fallback",
                 ["fertility_model"] = "TerraMind-AgronomyEngine-Fallback",
                 ["rule_engine_version"] = ScientificAgronomyEngine.RuleEngineVersion,
+                ["crop_kb_version"] = EcoCropSqiEngine.CropKbVersion,
                 ["inference_ms"] = 1.2,
                 ["ood_status"] = isOod ? "Out-of-Distribution Warning" : "In-Domain Verified"
             }

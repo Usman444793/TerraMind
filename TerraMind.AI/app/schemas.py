@@ -76,8 +76,12 @@ class CropCandidate(BaseModel):
     confidence: float
     rank: int
     is_provisional: bool = False
+    scientific_name: str | None = None
     mechanistic_suitability: float | None = None
     ml_signal: float | None = None
+    primary_limiting_factor: str | None = None
+    evidence_level: str | None = None
+    threshold_source: str | None = None
     suitability_factors: dict[str, float] | None = None
 class ShapAttribution(BaseModel):
     feature: str

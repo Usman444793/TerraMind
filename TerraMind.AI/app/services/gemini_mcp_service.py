@@ -81,6 +81,7 @@ def _run_mcp_grounding_bundle(
         cec_cmol_kg=soil_input.get("cec_cmol_kg"),
         zinc_mg_kg=soil_input.get("zinc_mg_kg"),
         iron_mg_kg=soil_input.get("iron_mg_kg"),
+        boron_mg_kg=soil_input.get("boron_mg_kg"),
         caco3_pct=soil_input.get("caco3_pct"),
         bulk_density_g_cm3=soil_input.get("bulk_density_g_cm3"),
         soil_depth_cm=soil_input.get("soil_depth_cm"),
@@ -89,6 +90,7 @@ def _run_mcp_grounding_bundle(
         rainfall=float(soil_input["rainfall"]) if soil_input.get("rainfall") is not None else None,
         ph_method=soil_input.get("ph_method"),
         p_method=soil_input.get("p_method"),
+        region=soil_input.get("region"),
     )
     tool_trace.append({
         "mcp_server": "TerraMind-Agronomy-MCP",

@@ -510,5 +510,64 @@ def test_dimension2_and_holdout_backlog_scientific_rules(loaded_engine: TerraMin
     assert ok_halluc is False and any("500" in b for b in bad_halluc)
 
 
+def test_v2_phase1_scientific_intelligence_rules(loaded_engine: TerraMindInferenceEngine):
+    """Permanent regression suite for TerraMind V2 Phase 1 (Workstreams B, C, D, G)."""
+    from app.services.ecocrop_sqi_engine import CROP_KB_VERSION
+
+    # 1. Workstream C: 3-stage crop engine + explicit exclusion reasons (Salinity, AEZ, Shallow Depth)
+    r_sal = loaded_engine.predict({**BASE_SAMPLE, "ph": 8.1, "ec": 12.0, "season": "Rabi", "temperature": 16.0, "rainfall": 30.0, "region": "Punjab, Pakistan"})
+    summary = r_sal["soil_constraints"]["crop_evaluation_summary"]
+    assert summary["crop_kb_version"] == CROP_KB_VERSION
+    assert r_sal["model_metadata"]["crop_kb_version"] == CROP_KB_VERSION
+    excl_map = {e["crop"]: e for e in summary["excluded_crops"]}
+    assert "chickpea" in excl_map and "Salinity" in excl_map["chickpea"]["limiting_axis"]
+    assert all(c.get("primary_limiting_factor") and c.get("evidence_level") and c.get("scientific_name") for c in r_sal["top_crops"])
+
+    r_shallow = loaded_engine.predict({**BASE_SAMPLE, "ph": 7.4, "ec": 0.9, "season": "Kharif", "temperature": 30.0, "rainfall": 90.0, "soil_depth_cm": 8.0, "region": "Punjab, Pakistan"})
+    excl_shallow = {e["crop"]: e for e in r_shallow["soil_constraints"]["crop_evaluation_summary"]["excluded_crops"]}
+    assert "cotton" in excl_shallow and excl_shallow["cotton"]["limiting_axis"] == "Rooting Depth"
+    assert "jute" in excl_shallow and excl_shallow["jute"]["limiting_axis"] == "Agro-Ecological Zone"
+
+    # 2. Workstream B: All 6 formal diagnostic states reachable via clean scientific rules
+    d_norm = classify_soil_constraints(ph=7.0, ec=0.8, organic_carbon=1.1, nitrogen=85, phosphorus=45, potassium=75, sar=2.0, esp_pct=2.0, region="Punjab, Pakistan")
+    d_watch = classify_soil_constraints(ph=7.9, ec=2.6, organic_carbon=0.8, nitrogen=70, phosphorus=40, potassium=60, sar=3.0, esp_pct=3.5)
+    d_const = classify_soil_constraints(ph=8.0, ec=5.2, organic_carbon=0.7, nitrogen=60, phosphorus=40, potassium=60, sar=4.0, esp_pct=5.0)
+    d_sev = classify_soil_constraints(ph=9.1, ec=1.8, organic_carbon=0.6, nitrogen=60, phosphorus=40, potassium=60, sar=20.0, esp_pct=22.0)
+    d_rev = classify_soil_constraints(ph=8.7, ec=1.2, organic_carbon=0.6, sar=None, esp_pct=None)
+    d_ood = classify_soil_constraints(ph=4.4, ec=0.4, organic_carbon=18.0, sar=1.0, esp_pct=1.0)
+    assert d_norm["diagnostic_state"] == "NORMAL"
+    assert d_watch["diagnostic_state"] == "WATCH"
+    assert d_const["diagnostic_state"] == "CONSTRAINED"
+    assert d_sev["diagnostic_state"] == "SEVERE"
+    assert d_rev["diagnostic_state"] == "EXPERT_REVIEW"
+    assert d_ood["diagnostic_state"] == "OUT_OF_DOMAIN"
+
+    # 3. Workstream G: Decomposed uncertainty & regional calibration disclosure
+    up = d_norm["uncertainty_profile"]
+    assert 0 < up["diagnosis_confidence_pct"] <= 100
+    assert 0 < up["crop_suitability_confidence_pct"] <= 100
+    assert 0 < up["fertilizer_confidence_pct"] <= 100
+    assert "64.9%" in up["geographic_domain_note"]
+    assert d_rev["uncertainty_profile"]["diagnosis_confidence_pct"] < up["diagnosis_confidence_pct"]
+
+    # 4. Workstream D: Formula transparency + measured Fe & B amendments (and zero Borax on B toxicity!)
+    rx_micro = calculate_scientific_prescription(
+        current_n=40, current_p=15, current_k=30, current_ph=8.2, current_ec=1.1, organic_carbon=0.6,
+        target_crop="wheat", caco3_pct=14.0, iron_mg_kg=2.6, boron_mg_kg=0.30,
+    )
+    a_ids = {a["rule_id"] for a in rx_micro["soil_amendments"]}
+    assert "AMEND-FE-NFDC" in a_ids and "AMEND-B-NFDC" in a_ids
+    ft = rx_micro["formula_transparency"]
+    assert "DAP (18-46-0)" in ft["dap_formula"] and "Urea (46-0-0)" in ft["urea_formula"]
+    assert "Ca-phosphate fixation" in ft["calcareous_p_fixation_note"]
+
+    rx_b_tox = calculate_scientific_prescription(
+        current_n=60, current_p=40, current_k=60, current_ph=8.0, current_ec=1.5, organic_carbon=0.8,
+        target_crop="wheat", boron_mg_kg=3.8,
+    )
+    assert not any(a["rule_id"] == "AMEND-B-NFDC" for a in rx_b_tox["soil_amendments"])
+
+
+
 
 

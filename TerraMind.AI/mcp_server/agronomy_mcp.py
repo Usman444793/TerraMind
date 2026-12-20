@@ -282,6 +282,7 @@ def calculate_fertilizer_prescription(
     cec_cmol_kg: float | None = None,
     zinc_mg_kg: float | None = None,
     iron_mg_kg: float | None = None,
+    boron_mg_kg: float | None = None,
     caco3_pct: float | None = None,
     bulk_density_g_cm3: float | None = None,
     soil_depth_cm: float | None = None,
@@ -290,6 +291,7 @@ def calculate_fertilizer_prescription(
     rainfall: float | None = None,
     ph_method: str | None = None,
     p_method: str | None = None,
+    region: str | None = None,
 ) -> dict[str, Any]:
     """
     Calculate traceable, NFDC/PARC-aligned fertilizer & soil amendment prescription (kg/ha).
@@ -310,6 +312,7 @@ def calculate_fertilizer_prescription(
         cec_cmol_kg=cec_cmol_kg,
         zinc_mg_kg=zinc_mg_kg,
         iron_mg_kg=iron_mg_kg,
+        boron_mg_kg=boron_mg_kg,
         caco3_pct=caco3_pct,
         bulk_density_g_cm3=bulk_density_g_cm3,
         soil_depth_cm=soil_depth_cm,
@@ -318,6 +321,7 @@ def calculate_fertilizer_prescription(
         rainfall=rainfall,
         ph_method=ph_method,
         p_method=p_method,
+        region=region,
     )
     # Preserve backward-compatible elemental_targets_kg_ha key alongside full scientific audit block
     bal = rx["nutrient_balance_kg_ha"]

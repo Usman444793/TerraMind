@@ -226,6 +226,8 @@ FERTILIZER_UNIT_PRICES_USD_KG = {
     "gypsum_ca_so4": 0.032,    # ~PKR 450 per 50 kg bag
     "agricultural_lime": 0.055,
     "zinc_sulfate_33": 2.40,
+    "iron_sulfate_foliar": 1.60,
+    "borax_11": 2.10,
     "organic_compost": 0.025,
 }
 USD_TO_PKR = 278.5
@@ -256,6 +258,7 @@ def classify_soil_constraints(
     rainfall: float | None = None,
     ph_method: str | None = None,
     p_method: str | None = None,
+    region: str | None = None,
 ) -> dict[str, Any]:
     """
     Scientifically validated multi-axis soil constraint classification engine.
@@ -667,16 +670,34 @@ def classify_soil_constraints(
         extended_findings.append(f"Boron deficient ({boron_mg_kg:.2f} mg/kg < 0.5 mg/kg): apply Borax (11% B) @ 5-8 kg/ha cautiously.")
     elif boron_mg_kg > 2.0:
         extended_findings.append(f"Boron toxicity risk ({boron_mg_kg:.2f} mg/kg > 2.0 mg/kg): avoid boron fertilizers and leach with low-B water.")
+        constraints.append({
+            "axis": "Micronutrient Toxicity",
+            "severity": "High",
+            "rule_id": "FAO-B-TOXIC",
+            "diagnosis": f"Boron toxicity risk ({boron_mg_kg:.2f} mg/kg > 2.0 mg/kg): avoid all boron fertilizers and leach with low-boron water.",
+        })
 
     if bulk_density_g_cm3 is None:
         missing_params.append("Bulk Density (g/cm3)")
     elif bulk_density_g_cm3 >= 1.60:
         extended_findings.append(f"Subsoil/topsoil compaction risk (Bulk Density {bulk_density_g_cm3:.2f} g/cm3 >= 1.60): deep chiseling / organic incorporation advised.")
+        constraints.append({
+            "axis": "Physical Compaction",
+            "severity": "Moderate",
+            "rule_id": "FAO-BD-COMPACT",
+            "diagnosis": f"Root-zone compaction risk (Bulk Density {bulk_density_g_cm3:.2f} g/cm3 >= 1.60): subsoiling/chiseling and organic matter advised.",
+        })
 
     if soil_depth_cm is None:
         missing_params.append("Soil Depth (cm)")
     elif soil_depth_cm < 10.0:
         extended_findings.append(f"Very shallow sampling/root depth ({soil_depth_cm:.0f} cm): verify effective root zone before planting deep crops.")
+        constraints.append({
+            "axis": "Rooting Depth",
+            "severity": "Moderate",
+            "rule_id": "FAO-DEPTH-SHALLOW",
+            "diagnosis": f"Very shallow effective soil depth ({soil_depth_cm:.0f} cm < 10 cm): deep-rooted crops restricted.",
+        })
 
     # Nutrient sufficiency flags (when NPK provided)
     nutrient_status = {}
@@ -738,9 +759,136 @@ def classify_soil_constraints(
     else:
         scientific_fertility_class = "Optimal"
 
+    # Formal 6-State V2 Diagnostic State Machine (NORMAL / WATCH / CONSTRAINED / SEVERE / EXPERT_REVIEW / OUT_OF_DOMAIN)
+    mehlich_calc_warn = "mehlich" in p_method_clean and (ph >= 7.5 or (caco3_pct is not None and caco3_pct >= 5.0))
+    if is_histosol or ec > 10.0 or ph > 9.8 or ph < 3.8:
+        diagnostic_state = "OUT_OF_DOMAIN"
+    elif plausibility_blocked or sar_esp_inconsistent or mehlich_calc_warn or (is_suspected_sodic and not sodicity_measured):
+        diagnostic_state = "EXPERT_REVIEW"
+    elif overall_risk == "Critical" or ec >= 8.0 or is_confirmed_sodic or ph < 5.0 or ph > 8.8:
+        diagnostic_state = "SEVERE"
+    elif (
+        overall_risk == "High"
+        or ec >= 4.0
+        or ph < 5.5
+        or any_nutrient_def
+        or (nitrogen is not None and nitrogen < 40)
+        or organic_carbon < 0.40
+    ):
+        diagnostic_state = "CONSTRAINED"
+    elif (
+        overall_risk == "Moderate"
+        or is_borderline
+        or sodicity_severity == "Moderate"
+        or salinity_severity == "Low"
+        or reaction_severity in ("Low", "Moderate")
+        or organic_carbon < 0.75
+    ):
+        diagnostic_state = "WATCH"
+    else:
+        diagnostic_state = "NORMAL"
+
+    # Workstream G: Decomposed Uncertainty Profile & Regional Calibration Disclosure
+    unique_missing = sorted(set(missing_params))
+    missing_count = len(unique_missing)
+    uncertainty_sources: list[str] = []
+    if not sodicity_measured:
+        uncertainty_sources.append("SAR and ESP not measured — sodicity status is unverified (never assumed zero).")
+    if cec_cmol_kg is None:
+        uncertainty_sources.append("CEC not measured — gypsum/lime buffering and nutrient retention capacity estimated.")
+    if ph_method is None:
+        uncertainty_sources.append("Soil pH extraction medium unspecified (assumed H2O; CaCl2 reads ~0.5 units lower).")
+    if p_method is None:
+        uncertainty_sources.append("Phosphorus extraction method unspecified (assumed Olsen NaHCO3).")
+    if sar_esp_inconsistent:
+        uncertainty_sources.append("Measured SAR and ESP diverge beyond USDA Gapon equilibrium (>7.5% difference).")
+    if is_borderline:
+        uncertainty_sources.append("Key readings sit within ±10% of USDA classification cutoffs — lab error may shift class.")
+    if plausibility_blocked:
+        uncertainty_sources.append("Data plausibility contradiction detected — chemical values require lab verification.")
+    if is_histosol:
+        uncertainty_sources.append("Organic Histosol/Peat soil (OC >= 12%) lies outside mineral-soil ML training domain.")
+
+    reg_low = (region or "").strip().lower()
+    sa_tokens = ("pakistan", "punjab", "sindh", "kpk", "balochistan", "multan", "faisalabad", "lahore", "mardan", "badin", "chakwal", "gujranwala", "bahawalpur", "swat", "india", "bangladesh", "nepal", "south asia")
+    us_eu_tokens = ("usa", "united states", "iowa", "california", "texas", "kansas", "europe", "germany", "france", "uk", "netherlands", "spain")
+    if any(tok in reg_low for tok in sa_tokens):
+        geo_domain_note = (
+            "South Asia regional calibration note: Tier 2 global lab transfer shows ~64.9% accuracy on South Asian WoSIS holdouts "
+            "vs ~80.3% on USDA states; deterministic USDA/FAO/NFDC rules anchor safety & diagnoses until Tier 1 local lab retraining."
+        )
+    elif any(tok in reg_low for tok in us_eu_tokens):
+        geo_domain_note = (
+            "Temperate US/EU domain note: Higher Tier 2 laboratory coverage (USDA SSURGO / EU LUCAS ~80.3% benchmark); "
+            "verify local soil-test extraction method (Olsen vs Mehlich-3 vs Bray)."
+        )
+    else:
+        geo_domain_note = (
+            "Global generalization note: Cross-regional lab transfer varies by soil order & extraction method "
+            "(South Asia WoSIS 64.9% vs USDA 80.3%); deterministic rules govern critical soil hazards."
+        )
+
+    diag_conf = 95.0
+    if plausibility_blocked:
+        diag_conf -= 35.0
+    if is_histosol:
+        diag_conf -= 30.0
+    elif diagnostic_state == "OUT_OF_DOMAIN":
+        diag_conf -= 25.0
+    if sar_esp_inconsistent:
+        diag_conf -= 22.0
+    if not sodicity_measured:
+        diag_conf -= 12.0 + (10.0 if ph >= 8.5 else 0.0)
+    if is_borderline:
+        diag_conf -= 8.0
+    diag_conf -= 1.5 * min(6, missing_count)
+    diag_conf = round(max(15.0, min(96.0, diag_conf)), 1)
+
+    crop_conf = 90.0
+    if plausibility_blocked or is_histosol:
+        crop_conf -= 35.0
+    elif diagnostic_state == "OUT_OF_DOMAIN":
+        crop_conf -= 25.0
+    if ec >= 12.0:
+        crop_conf -= 18.0
+    if not sodicity_measured and ph >= 8.5:
+        crop_conf -= 10.0
+    if soil_depth_cm is None:
+        crop_conf -= 6.0
+    if not region:
+        crop_conf -= 5.0
+    crop_conf -= 1.5 * min(6, missing_count)
+    crop_conf = round(max(18.0, min(94.0, crop_conf)), 1)
+
+    fert_conf = 92.0
+    if plausibility_blocked or is_histosol:
+        fert_conf -= 45.0
+    elif diagnostic_state == "OUT_OF_DOMAIN":
+        fert_conf -= 25.0
+    if mehlich_calc_warn:
+        fert_conf -= 20.0
+    if is_confirmed_sodic and cec_cmol_kg is None:
+        fert_conf -= 15.0
+    if ph < 5.5:
+        fert_conf -= 12.0
+    if p_method is None:
+        fert_conf -= 6.0
+    fert_conf -= 2.0 * min(5, missing_count)
+    fert_conf = round(max(12.0, min(94.0, fert_conf)), 1)
+
+    uncertainty_profile = {
+        "diagnosis_confidence_pct": diag_conf,
+        "crop_suitability_confidence_pct": crop_conf,
+        "fertilizer_confidence_pct": fert_conf,
+        "missing_information_count": missing_count,
+        "geographic_domain_note": geo_domain_note,
+        "uncertainty_sources": uncertainty_sources,
+    }
+
     return {
         "rule_engine_version": RULE_ENGINE_VERSION,
         "authority_standard": "USDA Handbook 60 / FAO Soils Bulletin / NFDC-PARC",
+        "diagnostic_state": diagnostic_state,
         "primary_constraint_class": primary_constraint_class,
         "scientific_fertility_class": scientific_fertility_class,
         "overall_risk_level": overall_risk,
@@ -764,8 +912,9 @@ def classify_soil_constraints(
         "nutrient_status": nutrient_status,
         "constraints": constraints,
         "extended_findings": extended_findings,
-        "missing_parameters": sorted(set(missing_params)),
+        "missing_parameters": unique_missing,
         "assumptions": assumptions,
+        "uncertainty_profile": uncertainty_profile,
         "human_review_required": len(human_review_reasons) > 0,
         "human_review_reasons": human_review_reasons,
     }
@@ -785,6 +934,7 @@ def calculate_scientific_prescription(
     cec_cmol_kg: float | None = None,
     zinc_mg_kg: float | None = None,
     iron_mg_kg: float | None = None,
+    boron_mg_kg: float | None = None,
     caco3_pct: float | None = None,
     bulk_density_g_cm3: float | None = None,
     soil_depth_cm: float | None = None,
@@ -796,6 +946,7 @@ def calculate_scientific_prescription(
     rainfall: float | None = None,
     ph_method: str | None = None,
     p_method: str | None = None,
+    region: str | None = None,
 ) -> dict[str, Any]:
     """
     Stoichiometric NFDC/PARC fertilizer & soil amendment prescription with full traceability:
@@ -817,10 +968,11 @@ def calculate_scientific_prescription(
         ph=current_ph, ec=current_ec, organic_carbon=organic_carbon,
         nitrogen=current_n, phosphorus=current_p, potassium=current_k,
         sar=sar, esp_pct=esp_pct, cec_cmol_kg=cec_cmol_kg,
-        caco3_pct=caco3_pct, zinc_mg_kg=zinc_mg_kg, iron_mg_kg=iron_mg_kg,
+        caco3_pct=caco3_pct, zinc_mg_kg=zinc_mg_kg, iron_mg_kg=iron_mg_kg, boron_mg_kg=boron_mg_kg,
         bulk_density_g_cm3=bulk_density_g_cm3, soil_depth_cm=soil_depth_cm,
+        sand_pct=sand_pct, silt_pct=silt_pct, clay_pct=clay_pct,
         soil_texture=soil_texture, temperature=temperature, rainfall=rainfall,
-        ph_method=ph_method, p_method=p_method,
+        ph_method=ph_method, p_method=p_method, region=region,
     )
 
     # Data-plausibility or Histosol safety block: withhold routine mineral-soil amendments until resolved
@@ -873,7 +1025,10 @@ def calculate_scientific_prescription(
     lime_t_ha = 0.0
     gypsum_t_ha = 0.0
     zinc_kg_ha = 0.0
+    iron_kg_ha = 0.0
+    borax_kg_ha = 0.0
     compost_t_ha = 0.0
+    gypsum_formula_note = "Not applicable (soil is non-sodic or gypsum withheld pending lab confirmation)."
 
     if current_ph < 5.5:
         # Target pH 6.2; conservative 2.0-3.5 t/ha per unit pH deficit pending SMP buffer test
@@ -911,10 +1066,12 @@ def calculate_scientific_prescription(
                 f"USDA Schoonover formula GR_pure = 0.00086 * ({eff_esp:.1f}-10) * {cec_cmol_kg} * {eff_depth:.0f}cm * {eff_bd:.2f} = "
                 f"{pure_gr_t_ha} t/ha pure ({gypsum_t_ha} t/ha @ 75% commercial purity)"
             )
+            gypsum_formula_note = basis
         else:
             pure_gr_t_ha = 3.0
             gypsum_t_ha = 4.0
             basis = "Provisional USDA/PARC sodic baseline (CEC missing; run lab GR test before application)"
+            gypsum_formula_note = basis
         amendments.append({
             "material": "Agricultural Gypsum (CaSO4·2H2O, 75% commercial purity)",
             "dosage": f"{pure_gr_t_ha} t/ha pure ({gypsum_t_ha} t/ha @ 75% purity) + 15–20 cm leaching irrigation",
@@ -962,6 +1119,31 @@ def calculate_scientific_prescription(
             "rationale": f"Measured DTPA-Zn ({zinc_mg_kg:.2f} mg/kg) is below NFDC critical threshold (0.6 mg/kg); rate calibrated to deficiency severity.",
         })
 
+    if iron_mg_kg is not None and iron_mg_kg < 4.5:
+        iron_kg_ha = 5.0
+        calcareous_fe = current_ph >= 7.8 or (caco3_pct is not None and caco3_pct >= 5.0)
+        amendments.append({
+            "material": "Ferrous Sulfate Foliar Spray (0.5% FeSO4) / Fe-EDDHA Chelate",
+            "dosage": "0.5% FeSO4 foliar spray (2.5 kg/ha in 500 L water x 2 sprays @ 14-day interval = 5.0 kg/ha)",
+            "quantity_kg_ha": iron_kg_ha,
+            "rule_id": "AMEND-FE-NFDC",
+            "rationale": (
+                f"Measured DTPA-Fe ({iron_mg_kg:.2f} mg/kg < 4.5 NFDC critical); foliar/chelate delivery avoids rapid Fe3+ precipitation in calcareous/alkaline soil."
+                if calcareous_fe
+                else f"Measured DTPA-Fe ({iron_mg_kg:.2f} mg/kg < 4.5 NFDC critical); foliar FeSO4 corrects interveinal chlorosis."
+            ),
+        })
+
+    if boron_mg_kg is not None and boron_mg_kg < 0.5:
+        borax_kg_ha = 5.0
+        amendments.append({
+            "material": "Agricultural Borax (Na2B4O7·10H2O, 11% B)",
+            "dosage": "5.0 kg/ha uniform basal incorporation (narrow toxicity window — never exceed rate)",
+            "quantity_kg_ha": borax_kg_ha,
+            "rule_id": "AMEND-B-NFDC",
+            "rationale": f"Measured hot-water Boron ({boron_mg_kg:.2f} mg/kg < 0.5 critical); conservative dose applied due to narrow crop toxicity threshold (>2.0 mg/kg).",
+        })
+
     # Fertilizer + Amendment Cost (USD/ha)
     fert_cost_usd = (
         urea_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["urea_46_0_0"]
@@ -970,6 +1152,8 @@ def calculate_scientific_prescription(
         + (gypsum_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["gypsum_ca_so4"]
         + (lime_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["agricultural_lime"]
         + zinc_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["zinc_sulfate_33"]
+        + iron_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["iron_sulfate_foliar"]
+        + borax_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["borax_11"]
         + (compost_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["organic_compost"]
     )
 
@@ -996,6 +1180,26 @@ def calculate_scientific_prescription(
     if rainfall is not None and rainfall <= 25.0:
         schedule.append(f"Moisture-Limited Caveat ({rainfall:.0f} mm): Under rainfed conditions without confirmed canal/tubewell irrigation, cut basal N by 30–40% and match doses to stored soil moisture.")
 
+    calcareous_p_note = (
+        f"Calcareous/alkaline soil (pH {current_ph:.2f}, CaCO3 {caco3_pct}%): broadcast P experiences rapid Ca-phosphate fixation "
+        "(recovery efficiency ~15–25%); band-place DAP 5 cm beside/below seed furrow."
+        if (current_ph >= 7.8 or (caco3_pct is not None and caco3_pct >= 5.0))
+        else "Standard soil-P availability regime; incorporate DAP basally at sowing."
+    )
+    formula_transparency = {
+        "p_method_basis": "AB-DTPA (1.60x soil-P credit)" if "ab-dtpa" in (p_method or "").lower() else "Olsen / Standard (1.15x soil-P credit)",
+        "dap_formula": f"DAP (18-46-0) = max(0, {bench['p2o5_req']} - {current_p} * {p_credit_mult}) / 0.46 = {dap_kg_ha} kg/ha (credits {n_supplied_by_dap} kg N/ha)",
+        "urea_formula": f"Urea (46-0-0) = max(0, ({bench['n_req']} - {current_n} * 0.65) - {n_supplied_by_dap} [DAP N] - {n_mineralized_from_oc} [OC>1% N]) / 0.46 = {urea_kg_ha} kg/ha",
+        "mop_formula": f"MOP (0-0-60) = max(0, {bench['k2o_req']} - {current_k} * 0.90) / 0.60 = {mop_kg_ha} kg/ha",
+        "gypsum_formula": gypsum_formula_note,
+        "calcareous_p_fixation_note": calcareous_p_note,
+        "lime_buffer_caveat": (
+            "Provisional lime rate pending laboratory SMP/Sikora buffer pH test (soil texture & CEC govern buffering capacity)."
+            if current_ph < 5.5
+            else None
+        ),
+    }
+
     return {
         "rule_engine_version": RULE_ENGINE_VERSION,
         "table_version": PRICE_TABLE_VERSION,
@@ -1017,6 +1221,7 @@ def calculate_scientific_prescription(
             "mop_0_0_60": mop_kg_ha,
         },
         "soil_amendments": amendments,
+        "formula_transparency": formula_transparency,
         "estimated_fertilizer_and_amendment_cost_usd_ha": round(fert_cost_usd, 2),
         "application_schedule": schedule,
         "soil_constraints": diag,
