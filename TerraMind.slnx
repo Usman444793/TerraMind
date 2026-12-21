@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/Solution Items/">
-    <File Path=".env.example" />
     <File Path=".github/workflows/ci.yml" />
     <File Path="Directory.Build.props" />
     <File Path="docker-compose.yml" />
