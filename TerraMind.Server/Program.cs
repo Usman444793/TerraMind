@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Authentication.Facebook;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OAuth;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -65,11 +66,13 @@ builder.Services.AddSingleton<ITotpTwoFactorService, TotpTwoFactorService>();
 builder.Services.AddSingleton<ISoilReportPdfService, SoilReportPdfService>();
 builder.Services.AddSingleton<TelemetryMetricsStore>();
 
-// Database: PostgreSQL + pgvector (primary production & dev) or InMemory (isolated test runs)
+// Database: PostgreSQL + pgvector (supports both Npgsql format AND Neon/Render postgresql:// URIs!)
 var useInMemory = builder.Configuration.GetValue<bool>("Database:UseInMemory");
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+var rawConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? Environment.GetEnvironmentVariable("TERRAMIND_DB_CONNECTION")
+    ?? Environment.GetEnvironmentVariable("DATABASE_URL")
     ?? "Host=localhost;Port=5432;Database=terramind;Username=postgres;Password=postgres";
+var connectionString = NormalizePostgresConnectionString(rawConnectionString);
 
 if (useInMemory)
 {
@@ -338,6 +341,15 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Trust reverse-proxy headers (Google Cloud Run, Render, Nginx, Cloudflare) so HTTPS, OAuth callbacks & client IPs resolve accurately
+var forwardedOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
+};
+forwardedOptions.KnownIPNetworks.Clear();
+forwardedOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedOptions);
+
 app.UseMiddleware<ObservabilityMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseResponseCompression();
@@ -387,5 +399,25 @@ app.MapControllers();
 app.MapFallbackToFile("/index.html");
 
 app.Run();
+
+static string NormalizePostgresConnectionString(string raw)
+{
+    if (!raw.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+        && !raw.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        return raw;
+
+    var uri = new Uri(raw);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var csb = new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = uri.AbsolutePath.TrimStart('/'),
+        Username = userInfo.Length > 0 ? Uri.UnescapeDataString(userInfo[0]) : string.Empty,
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
+        SslMode = SslMode.Require
+    };
+    return csb.ConnectionString;
+}
 
 public partial class Program;

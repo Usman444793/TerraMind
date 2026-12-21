@@ -16,9 +16,10 @@ RUN if [ ! -f artifacts/crop_model.joblib ]; then python -m ml.train_pipeline; f
 RUN useradd -m -u 10001 terramind && chown -R terramind:terramind /app
 USER terramind
 
+ENV PORT=8001
 EXPOSE 8001
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS http://localhost:8001/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+  CMD sh -c "curl -fsS http://localhost:${PORT:-8001}/health" || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8001} --workers 1"]
