@@ -297,7 +297,7 @@ public sealed class PgVectorAndEncryptionIntegrationTests
             OrganicCarbon = 0.7, SoilTexture = "Loamy", Season = "Rabi", Sar = 6, EspPct = 7
         });
         var salJson = System.Text.Json.JsonSerializer.Serialize(salPred.SoilConstraints);
-        Assert.That(salJson, Does.Contain("TM-CROP-KB-2.2.0"));
+        Assert.That(salJson, Does.Contain(EcoCropSqiEngine.CropKbVersion));
         Assert.That(salJson, Does.Contain("excluded_crops"));
         Assert.That(salJson, Does.Contain("chickpea"));
         Assert.That(salPred.TopCrops[0].PrimaryLimitingFactor, Is.Not.Null.And.Not.Empty);
@@ -361,6 +361,66 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         Assert.That(microJson, Does.Contain("AMEND-B-NFDC"));
         Assert.That(microJson, Does.Contain("formula_transparency"));
         Assert.That(microJson, Does.Contain("Ca-phosphate fixation"));
+    }
+
+    [Test]
+    public void IrrigationWaterQuality_FAO29_WAPDA_AndSalinityYieldCeiling_VerifiedInDotNet()
+    {
+        // 1. FAO-29 & WAPDA Hazardous Tubewell Water (ECw=3.2 dS/m, SARw=12.0, RSC=3.0 meq/L)
+        var tubewellReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 55, Phosphorus = 28, Potassium = 60, Temperature = 33, Humidity = 52,
+            Ph = 8.0, Rainfall = 45, Ec = 1.2, OrganicCarbon = 0.65, SoilTexture = "Loamy",
+            Season = "Kharif", Region = "Multan, Punjab, Pakistan", Sar = 4, EspPct = 4.5, CecCmolKg = 12,
+            IrrigationSource = "tubewell", WaterEcDsM = 3.2, WaterSar = 12.0, WaterRscMeqL = 3.0
+        };
+        var twDiag = ScientificAgronomyEngine.ClassifySoilConstraints(tubewellReq);
+        var twRx = ScientificAgronomyEngine.CalculatePrescription(tubewellReq, "cotton", twDiag);
+        var twJson = System.Text.Json.JsonSerializer.Serialize(twDiag.Constraints);
+        Assert.That(twJson, Does.Contain("FAO29-ECW-02"));
+        Assert.That(twJson, Does.Contain("FAO29-SARW-02"));
+        Assert.That(twJson, Does.Contain("WAPDA-RSC-02"));
+        Assert.That(twDiag.HumanReviewRequired, Is.True);
+        var twAmendJson = System.Text.Json.JsonSerializer.Serialize(twRx.Amendments);
+        Assert.That(twAmendJson, Does.Contain("AMEND-GYPSUM-WATER"));
+        Assert.That(twAmendJson, Does.Contain("0.75"));
+
+        // 2. Canal irrigation suppresses rainfed FAO-MOIST-LIMITED while Rainfed keeps it
+        var rainfedReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 55, Phosphorus = 30, Potassium = 55, Temperature = 35, Humidity = 42,
+            Ph = 8.0, Rainfall = 18, Ec = 1.1, OrganicCarbon = 0.45, SoilTexture = "Sandy",
+            Season = "Kharif", Region = "Bahawalpur, Punjab, Pakistan", Sar = 3, EspPct = 3,
+            IrrigationSource = "rainfed"
+        };
+        var canalReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 55, Phosphorus = 30, Potassium = 55, Temperature = 35, Humidity = 42,
+            Ph = 8.0, Rainfall = 18, Ec = 1.1, OrganicCarbon = 0.45, SoilTexture = "Sandy",
+            Season = "Kharif", Region = "Bahawalpur, Punjab, Pakistan", Sar = 3, EspPct = 3,
+            IrrigationSource = "canal"
+        };
+        Assert.That(System.Text.Json.JsonSerializer.Serialize(ScientificAgronomyEngine.ClassifySoilConstraints(rainfedReq).Constraints), Does.Contain("FAO-MOIST-LIMITED"));
+        Assert.That(System.Text.Json.JsonSerializer.Serialize(ScientificAgronomyEngine.ClassifySoilConstraints(canalReq).Constraints), Does.Not.Contain("FAO-MOIST-LIMITED"));
+
+        // 3. Liebig Salinity & Sodicity Yield Ceiling across high EC (9.0 & 12.0 dS/m)
+        foreach (double ec in new[] { 6.0, 9.0, 12.0 })
+        {
+            var salReq = new AnalyzeSoilRequest
+            {
+                Nitrogen = 60, Phosphorus = 40, Potassium = 60, Temperature = 32, Humidity = 55,
+                Ph = 8.1, Rainfall = 60, Ec = ec, OrganicCarbon = 0.65, SoilTexture = "Loamy",
+                Season = "Kharif", Region = "Punjab, Pakistan", Sar = 6, EspPct = 8
+            };
+            var pred = PythonAiClient.BuildFallbackPrediction(salReq);
+            foreach (var c in pred.TopCrops)
+            {
+                double mhPct = c.SuitabilityFactors!["maas_hoffman_salinity_yield"] * 100.0;
+                double sodPct = c.SuitabilityFactors!["sodicity_esp_fit"] * 100.0;
+                Assert.That(c.AbsoluteSuitabilityPct!.Value, Is.LessThanOrEqualTo(mhPct + 0.15));
+                Assert.That(c.AbsoluteSuitabilityPct!.Value, Is.LessThanOrEqualTo(sodPct + 0.15));
+            }
+        }
     }
 
     [Test]

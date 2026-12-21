@@ -313,16 +313,65 @@ public static class ScientificAgronomyEngine
                 extended.Add("P-Zn Antagonism Alert: high soil Phosphorus suppresses Zinc uptake; apply ZERO DAP and prioritize ZnSO4.");
         }
 
-        // Climate & Hydrology Caveats (FAO-56, FAO EcoCrop)
+        // Climate & Hydrology Caveats (FAO-56, FAO EcoCrop, FAO-29 / WAPDA)
         var texLow = (s.SoilTexture ?? "").Trim().ToLowerInvariant();
+        var irrLow = (s.IrrigationSource ?? "").Trim().ToLowerInvariant();
+        bool confirmedIrrigated = irrLow is "canal" or "tubewell" or "conjunctive" or "drip" or "sprinkler";
         if (s.Rainfall >= 200.0 && texLow.Contains("clay"))
         {
             constraints.Add(new { axis = "Drainage & Hydrology", severity = "High", rule_id = "FAO-DRAIN-WATERLOG", diagnosis = $"High monsoon rainfall ({s.Rainfall:F0} mm) on Clay soil creates waterlogging/anoxia risk: provide surface drainage and favor flood-tolerant crops (rice)." });
             extended.Add($"Waterlogging & drainage risk: Clay soil under {s.Rainfall:F0} mm rainfall requires surface drainage.");
         }
-        else if (s.Rainfall <= 25.0)
+        else if (s.Rainfall <= 25.0 && !confirmedIrrigated)
         {
             constraints.Add(new { axis = "Moisture Regime", severity = "Moderate", rule_id = "FAO-MOIST-LIMITED", diagnosis = $"Moisture-limited / rainfed regime ({s.Rainfall:F0} mm rainfall): scale fertilizer conservatively unless irrigation is confirmed." });
+        }
+
+        // Irrigation Water Quality Evaluation (FAO-29 / WAPDA Pakistan Standards)
+        bool wqCrit = false, wqHigh = false, wqMod = false;
+        string wqStatus = "Not Measured";
+        if (s.WaterEcDsM.HasValue || s.WaterSar.HasValue || s.WaterRscMeqL.HasValue)
+        {
+            wqStatus = "Safe";
+            if (s.WaterEcDsM is > 3.0)
+            {
+                wqStatus = "Unsuitable / Hazardous"; wqCrit = true;
+                constraints.Add(new { axis = "Irrigation Water Salinity", severity = "Critical", rule_id = "FAO29-ECW-02", diagnosis = $"Severe irrigation water salinity (ECw {s.WaterEcDsM:F2} dS/m > 3.0, FAO-29): projects root-zone ECe ~{1.5 * s.WaterEcDsM:F1} dS/m; blend with canal water and restrict to salt-tolerant crops with leaching." });
+                reviewReasons.Add($"Severe irrigation water salinity (ECw {s.WaterEcDsM:F2} dS/m > 3.0) requires leaching/blending verification.");
+            }
+            else if (s.WaterEcDsM is >= 0.7)
+            {
+                if (wqStatus == "Safe") wqStatus = "Marginal / Slight-to-Moderate Restriction";
+                wqMod = true;
+                constraints.Add(new { axis = "Irrigation Water Salinity", severity = "Moderate", rule_id = "FAO29-ECW-01", diagnosis = $"Moderate irrigation water salinity (ECw {s.WaterEcDsM:F2} dS/m, FAO-29): apply periodic leaching fraction and prefer conjunctive canal blending." });
+            }
+            if (s.WaterSar is > 10.0)
+            {
+                wqStatus = "Unsuitable / Hazardous";
+                string sarwSev = s.WaterSar > 15.0 ? "Critical" : "High";
+                if (sarwSev == "Critical") wqCrit = true; else wqHigh = true;
+                constraints.Add(new { axis = "Irrigation Water Sodicity", severity = sarwSev, rule_id = "FAO29-SARW-02", diagnosis = $"High sodic irrigation water hazard (SARw {s.WaterSar:F1} > 10.0, FAO-29/WAPDA): install gypsum bed in watercourse or blend with canal water." });
+                reviewReasons.Add($"High sodic irrigation water (SARw {s.WaterSar:F1} > 10) threatens secondary soil sodification.");
+            }
+            else if (s.WaterSar is >= 6.0)
+            {
+                if (wqStatus == "Safe") wqStatus = "Marginal / Slight-to-Moderate Restriction";
+                wqMod = true;
+                constraints.Add(new { axis = "Irrigation Water Sodicity", severity = "Moderate", rule_id = "FAO29-SARW-01", diagnosis = $"Marginal sodic irrigation water (SARw {s.WaterSar:F1}, FAO-29): monitor topsoil infiltration and crusting." });
+            }
+            if (s.WaterRscMeqL is > 2.5)
+            {
+                wqStatus = "Unsuitable / Hazardous"; wqCrit = true;
+                constraints.Add(new { axis = "Irrigation Water Bicarbonate (RSC)", severity = "Critical", rule_id = "WAPDA-RSC-02", diagnosis = $"Unsuitable high-RSC irrigation water (RSC {s.WaterRscMeqL:F2} meq/L > 2.5, WAPDA/USDA): neutralize with gypsum (0.0861 kg/m³ per meq/L excess RSC)." });
+                reviewReasons.Add($"High-RSC irrigation water ({s.WaterRscMeqL:F2} meq/L > 2.5) requires gypsum neutralization or canal blending.");
+            }
+            else if (s.WaterRscMeqL is >= 1.25)
+            {
+                if (wqStatus == "Safe") wqStatus = "Marginal / Slight-to-Moderate Restriction";
+                wqMod = true;
+                constraints.Add(new { axis = "Irrigation Water Bicarbonate (RSC)", severity = "Moderate", rule_id = "WAPDA-RSC-01", diagnosis = $"Marginal RSC irrigation water ({s.WaterRscMeqL:F2} meq/L, 1.25–2.5 WAPDA watch band): blend with canal water and monitor soil pH/ESP." });
+            }
+            extended.Add($"Irrigation water quality ({(string.IsNullOrEmpty(irrLow) ? "measured" : irrLow)}): {wqStatus} (ECw={s.WaterEcDsM}, SARw={s.WaterSar}, RSC={s.WaterRscMeqL} meq/L).");
         }
         if (s.Temperature >= 40.0)
             constraints.Add(new { axis = "Thermal Stress", severity = "High", rule_id = "FAO-HEAT-STRESS", diagnosis = $"Extreme heat stress ({s.Temperature:F1}°C >= 40°C): prioritize heat-tolerant crops and early-morning irrigation." });
@@ -367,9 +416,9 @@ public static class ScientificAgronomyEngine
 
         bool highClimateOrDrain = s.Temperature >= 40.0 || (s.Rainfall >= 200.0 && texLow.Contains("clay"));
         string overallRisk =
-            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical") ? "Critical" :
-            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent || s.BoronMgKg is > 2.0 || highClimateOrDrain || s.Phosphorus < 20.0) ? "High" :
-            (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40 || s.BulkDensityGCm3 is >= 1.60 || s.SoilDepthCm is < 10.0 || s.Temperature <= 5.0 || s.Rainfall <= 25.0 || s.Nitrogen < 40.0 || s.Potassium < 30.0) ? "Moderate" : "Low";
+            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical" || wqCrit) ? "Critical" :
+            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent || s.BoronMgKg is > 2.0 || highClimateOrDrain || s.Phosphorus < 20.0 || wqHigh) ? "High" :
+            (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40 || s.BulkDensityGCm3 is >= 1.60 || s.SoilDepthCm is < 10.0 || s.Temperature <= 5.0 || (s.Rainfall <= 25.0 && !confirmedIrrigated) || s.Nitrogen < 40.0 || s.Potassium < 30.0 || wqMod) ? "Moderate" : "Low";
 
         bool anyNutrientDef =
             s.Phosphorus < 20.0
@@ -601,9 +650,26 @@ public static class ScientificAgronomyEngine
             amendments.Add(new { material = "Agricultural Borax (Na2B4O7·10H2O, 11% B)", dosage = "5.0 kg/ha uniform basal incorporation (narrow toxicity window — never exceed rate)", quantity_kg_ha = boraxKg, rule_id = "AMEND-B-NFDC" });
         }
 
+        double waterGypsumT = 0;
+        if (s.WaterRscMeqL is > 2.5 && s.Ph >= 5.5)
+        {
+            double excessRsc = s.WaterRscMeqL.Value - 1.25;
+            double pureWaterGr = Math.Round(0.0861 * excessRsc * 5.0, 2);
+            waterGypsumT = Math.Round(pureWaterGr / 0.75, 2);
+            amendments.Add(new
+            {
+                material = "Watercourse Gypsum Bed / Tubewell RSC Neutralizer (CaSO4·2H2O, 75% purity)",
+                dosage = $"{pureWaterGr} t/ha pure ({waterGypsumT} t/ha @ 75% purity) per 500 mm seasonal tubewell irrigation",
+                pure_gypsum_t_ha = pureWaterGr,
+                commercial_gypsum_75pct_t_ha = waterGypsumT,
+                quantity_kg_ha = Math.Round(waterGypsumT * 1000.0, 0),
+                rule_id = "AMEND-GYPSUM-WATER"
+            });
+        }
+
         double fertCostUsd =
             ureaKg * 0.34 + dapKg * 0.86 + mopKg * 0.72 +
-            (limeT * 1000.0) * 0.055 + (gypsumT * 1000.0) * 0.032 +
+            (limeT * 1000.0) * 0.055 + ((gypsumT + waterGypsumT) * 1000.0) * 0.032 +
             (compostT * 1000.0) * 0.025 + zincKg * 2.40 + ironKg * 1.60 + boraxKg * 2.10;
 
         if (!includeTracePayload)

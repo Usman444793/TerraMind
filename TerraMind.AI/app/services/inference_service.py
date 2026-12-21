@@ -159,6 +159,8 @@ class TerraMindInferenceEngine:
             region=payload.get("region"),
             soil_texture=payload.get("soil_texture"),
             soil_depth_cm=payload.get("soil_depth_cm"),
+            irrigation_source=payload.get("irrigation_source"),
+            water_ec_ds_m=payload.get("water_ec_ds_m"),
         )
         top_crops = crop_eval["top_crops"]
         top_crop_name = top_crops[0]["crop"]
@@ -238,6 +240,10 @@ class TerraMindInferenceEngine:
             ph_method=payload.get("ph_method"),
             p_method=payload.get("p_method"),
             region=payload.get("region"),
+            irrigation_source=payload.get("irrigation_source"),
+            water_ec_ds_m=payload.get("water_ec_ds_m"),
+            water_sar=payload.get("water_sar"),
+            water_rsc_meq_l=payload.get("water_rsc_meq_l"),
         )
 
         # USDA-NRCS Nonlinear Soil Quality Index (Andrews et al., 2004) — smooth, monotonic, per-factor interpretable

@@ -129,7 +129,11 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
     soilDepthCm: '',
     phMethod: '',
     phosphorusMethod: '',
-    labName: ''
+    labName: '',
+    irrigationSource: '',
+    waterEcDsM: '',
+    waterSar: '',
+    waterRscMeqL: ''
   });
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState(null);
@@ -480,6 +484,10 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
         phMethod: extendedLab.phMethod || null,
         phosphorusMethod: extendedLab.phosphorusMethod || null,
         labName: extendedLab.labName || null,
+        irrigationSource: extendedLab.irrigationSource || null,
+        waterEcDsM: optNum(extendedLab.waterEcDsM),
+        waterSar: optNum(extendedLab.waterSar),
+        waterRscMeqL: optNum(extendedLab.waterRscMeqL),
         generateAiAdvisory: true,
         language,
         currency,
@@ -1161,7 +1169,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
                     <div>
                       <label className="field-label">Soil Texture</label>
                       <select className="select-dark" value={form.soilTexture} onChange={(e) => setForm({ ...form, soilTexture: e.target.value })}>
@@ -1172,6 +1180,18 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                       <label className="field-label">Cropping Season</label>
                       <select className="select-dark" value={form.season} onChange={(e) => setForm({ ...form, season: e.target.value })}>
                         {['Kharif', 'Rabi', 'Zaid', 'Perennial'].map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="field-label">Irrigation Source</label>
+                      <select className="select-dark" value={extendedLab.irrigationSource} onChange={(e) => setExtendedLab({ ...extendedLab, irrigationSource: e.target.value })}>
+                        <option value="">Unspecified</option>
+                        <option value="canal">Canal Irrigated</option>
+                        <option value="tubewell">Tubewell</option>
+                        <option value="conjunctive">Canal + Tubewell</option>
+                        <option value="drip">Drip</option>
+                        <option value="sprinkler">Sprinkler</option>
+                        <option value="rainfed">Rainfed (Barani)</option>
                       </select>
                     </div>
                   </div>
@@ -1209,7 +1229,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                           gap: 10
                         }}
                       >
-                        <div className="font-mono" style={{ fontSize: '0.66rem', color: '#fbbf24' }}>
+                        <div className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--accent-amber-text)' }}>
                           Leave blank if unmeasured — absent parameters remain explicit NULL (never treated as 0).
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
@@ -1259,6 +1279,18 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                           <div>
                             <label className="field-label">Depth (cm)</label>
                             <input type="number" step="1" min="5" max="300" placeholder="0–30" className="input-dark font-mono" value={extendedLab.soilDepthCm} onChange={(e) => setExtendedLab({ ...extendedLab, soilDepthCm: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className="field-label">Water ECw (dS/m)</label>
+                            <input type="number" step="0.1" min="0" max="20" placeholder="FAO-29 N/M" className="input-dark font-mono" value={extendedLab.waterEcDsM} onChange={(e) => setExtendedLab({ ...extendedLab, waterEcDsM: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className="field-label">Water SARw</label>
+                            <input type="number" step="0.1" min="0" max="60" placeholder="N/M" className="input-dark font-mono" value={extendedLab.waterSar} onChange={(e) => setExtendedLab({ ...extendedLab, waterSar: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className="field-label">Water RSC (meq/L)</label>
+                            <input type="number" step="0.1" min="0" max="25" placeholder="WAPDA N/M" className="input-dark font-mono" value={extendedLab.waterRscMeqL} onChange={(e) => setExtendedLab({ ...extendedLab, waterRscMeqL: e.target.value })} />
                           </div>
                         </div>
                       </div>
@@ -2328,7 +2360,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                             </td>
                             <td className="font-mono">{(r.cv_accuracy_mean * 100).toFixed(2)}% ± {(r.cv_accuracy_std * 100).toFixed(2)}%</td>
                             <td className="font-mono" style={{ color: 'var(--text-strong)', fontWeight: 700 }}>{(r.test_accuracy * 100).toFixed(2)}%</td>
-                            <td className="font-mono" style={{ color: '#34d399', fontWeight: 700 }}>{(r.test_f1_macro * 100).toFixed(2)}%</td>
+                            <td className="font-mono" style={{ color: 'var(--accent-emerald-text)', fontWeight: 700 }}>{(r.test_f1_macro * 100).toFixed(2)}%</td>
                             <td className="font-mono" style={{ color: 'var(--muted)' }}>[{(r.ci_95_low * 100).toFixed(1)}%, {(r.ci_95_high * 100).toFixed(1)}%]</td>
                             <td className="font-mono">{r.inference_ms_per_sample} ms</td>
                           </tr>
@@ -2378,7 +2410,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
                       {mcpTools.tools.map((tool) => (
                         <div key={tool.name} style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 12, padding: 16 }}>
-                          <div className="font-mono" style={{ color: '#ff6b6a', fontSize: '0.82rem', fontWeight: 600, marginBottom: 6 }}>
+                          <div className="font-mono" style={{ color: 'var(--accent-emerald-text)', fontSize: '0.82rem', fontWeight: 600, marginBottom: 6 }}>
                             {tool.name}()
                           </div>
                           <div style={{ fontSize: '0.82rem', color: 'var(--chrome)' }}>{tool.description}</div>

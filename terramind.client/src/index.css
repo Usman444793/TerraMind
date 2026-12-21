@@ -77,17 +77,17 @@
   --chart-grid: rgba(15, 23, 42, 0.14);
   --chart-label: #334155;
   --nasa-bg: linear-gradient(135deg, rgba(4,120,87,0.07), #FFFFFF 50%, rgba(16,185,129,0.06));
-  --accent-emerald-text: #047857;
-  --accent-amber-text: #B45309;
-  --accent-crimson-text: #047857;
+  --accent-emerald-text: #065F46;
+  --accent-amber-text: #92400E;
+  --accent-crimson-text: #065F46;
 
   --primary: #047857;
   --primary-hover: #065F46;
   --primary-container: #D1FAE5;
-  --secondary: #059669;
+  --secondary: #047857;
   --crimson: #047857;
   --crimson-hover: #065F46;
-  --crimson-bright: #059669;
+  --crimson-bright: #047857;
   --crimson-soft: #D1FAE5;
   --on-primary-container: #065F46;
 

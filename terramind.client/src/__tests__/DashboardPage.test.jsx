@@ -248,11 +248,15 @@ describe('DashboardPage Comprehensive Farmer & Lab UI Verification', () => {
     await user.click(presetButtons[presetButtons.length - 1]);
     expect(screen.getByDisplayValue('Sindh Lower Delta')).toBeInTheDocument();
 
-    // Expand extended laboratory chemistry panel (SAR, ESP, CEC, Zn, Fe)
+    // Expand extended laboratory chemistry panel (SAR, ESP, CEC, Zn, Fe, Water ECw/SARw/RSC)
     await user.click(screen.getByRole('button', { name: /Extended Lab Chemistry & LIMS Methods/i }));
     expect(screen.getByText('SAR')).toBeInTheDocument();
     expect(screen.getByText('ESP (%)')).toBeInTheDocument();
     expect(screen.getByText('CEC (cmol+/kg)')).toBeInTheDocument();
+    expect(screen.getByText('Water ECw (dS/m)')).toBeInTheDocument();
+    expect(screen.getByText('Water SARw')).toBeInTheDocument();
+    expect(screen.getByText('Water RSC (meq/L)')).toBeInTheDocument();
+    expect(screen.getByText('Irrigation Source')).toBeInTheDocument();
 
     // Submit analysis form -> modal closes & full-width dashboard displays results
     await user.click(screen.getByRole('button', { name: /Analyze Soil & Fuse NASA Data/i }));

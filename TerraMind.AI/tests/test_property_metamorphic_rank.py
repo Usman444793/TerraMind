@@ -90,6 +90,15 @@ def test_property_based_2000_random_valid_soils_zero_violations():
             assert math.isfinite(c["confidence"]) and 0.0 <= c["confidence"] <= 1.0
             assert 0.0 <= c["absolute_suitability_pct"] <= 100.0
             assert c["tie_band"] in {"Clear Lead", "Narrow Lead", "Statistical Tie (±5 pts)", "Close Contender", "Secondary Option"}
+            # Liebig Salinity & Sodicity Yield Ceiling: suitability can NEVER exceed Maas-Hoffman yield or USDA sodicity factor!
+            mh_pct = c["suitability_factors"]["maas_hoffman_salinity_yield"] * 100.0
+            sod_pct = c["suitability_factors"]["sodicity_tolerance"] * 100.0
+            assert c["absolute_suitability_pct"] <= mh_pct + 0.15, (
+                f"Salinity ceiling violated: {c['crop']} suit={c['absolute_suitability_pct']}% > MH={mh_pct:.1f}% at EC={ec:.2f}"
+            )
+            assert c["absolute_suitability_pct"] <= sod_pct + 0.15, (
+                f"Sodicity ceiling violated: {c['crop']} suit={c['absolute_suitability_pct']}% > SOD={sod_pct:.1f}% at ESP={esp}"
+            )
 
         rx = calculate_scientific_prescription(
             current_n=n, current_p=p, current_k=k, current_ph=ph, current_ec=ec,
@@ -213,3 +222,118 @@ def test_metamorphic_language_and_order_invariance(engine: TerraMindInferenceEng
     adv_ur = generate_advisory(s1, p1_a, language="ur", currency="PKR")
     assert adv_en["fertilizer_prescription"]["commercial_fertilizers_kg_ha"] == adv_ur["fertilizer_prescription"]["commercial_fertilizers_kg_ha"]
     assert adv_en["economic_roi"]["crops"][0]["expected_net_profit"] == adv_ur["economic_roi"]["crops"][0]["expected_net_profit"]
+
+
+def test_irrigation_source_and_fao29_wapda_water_quality(engine: TerraMindInferenceEngine):
+    """FAO Irrigation & Drainage Paper 29 & WAPDA Pakistan water-quality rules + canal vs rainfed behavior."""
+    # 1. Hazardous tubewell water (ECw=3.2 dS/m, SARw=12.0, RSC=3.0 meq/L) on mild soil (EC=1.2)
+    base_tubewell = {
+        "nitrogen": 55.0, "phosphorus": 28.0, "potassium": 60.0,
+        "temperature": 33.0, "humidity": 52.0, "ph": 8.0, "rainfall": 45.0,
+        "ec": 1.2, "organic_carbon": 0.65, "soil_texture": "Loamy", "season": "Kharif",
+        "region": "Multan, Punjab, Pakistan", "sar": 4.0, "esp_pct": 4.5, "cec_cmol_kg": 12.0,
+        "irrigation_source": "tubewell",
+        "water_ec_ds_m": 3.2,
+        "water_sar": 12.0,
+        "water_rsc_meq_l": 3.0,
+    }
+    pred = engine.predict(base_tubewell)
+    sc = pred["soil_constraints"]
+    rule_ids = {c["rule_id"] for c in sc["constraints"]}
+    assert "FAO29-ECW-02" in rule_ids
+    assert "FAO29-SARW-02" in rule_ids
+    assert "WAPDA-RSC-02" in rule_ids
+    assert sc["human_review_required"] is True
+    assert sc["irrigation_water_quality"]["projected_root_zone_ece_ds_m"] == 4.8
+    # Effective ECe = 4.8 dS/m -> salt-sensitive maize must NOT lead; salt-tolerant cotton/sorghum/guar lead
+    assert pred["top_crops"][0]["crop"] in {"cotton", "sorghum", "guar", "millet"}
+
+    # Exact WAPDA RSC gypsum neutralization stoichiometry:
+    # 0.0861 kg/m3 * (3.0 - 1.25) * 5.0 (5,000 m3/ha) = 0.75 t/ha pure (1.00 t/ha @ 75% purity)
+    rx = calculate_scientific_prescription(
+        current_n=55, current_p=28, current_k=60, current_ph=8.0, current_ec=1.2,
+        organic_carbon=0.65, target_crop="cotton", sar=4.0, esp_pct=4.5, cec_cmol_kg=12.0,
+        irrigation_source="tubewell", water_ec_ds_m=3.2, water_sar=12.0, water_rsc_meq_l=3.0,
+    )
+    water_gyp = next((a for a in rx["soil_amendments"] if a["rule_id"] == "AMEND-GYPSUM-WATER"), None)
+    assert water_gyp is not None
+    assert math.isclose(water_gyp["pure_gypsum_t_ha"], 0.75, abs_tol=0.02)
+    assert math.isclose(water_gyp["commercial_gypsum_75pct_t_ha"], 1.00, abs_tol=0.02)
+
+    # 2. Canal-irrigated vs Rainfed on arid Bahawalpur sand (rainfall=18 mm):
+    # Canal suppresses rainfed FAO-MOIST-LIMITED caveat & boosts cotton moisture score!
+    arid_base = {
+        "nitrogen": 55.0, "phosphorus": 30.0, "potassium": 55.0,
+        "temperature": 35.0, "humidity": 42.0, "ph": 8.0, "rainfall": 18.0,
+        "ec": 1.1, "organic_carbon": 0.45, "soil_texture": "Sandy", "season": "Kharif",
+        "region": "Bahawalpur, Punjab, Pakistan", "sar": 3.0, "esp_pct": 3.0,
+    }
+    p_rainfed = engine.predict({**arid_base, "irrigation_source": "rainfed"})
+    p_canal = engine.predict({**arid_base, "irrigation_source": "canal"})
+    assert "FAO-MOIST-LIMITED" in {c["rule_id"] for c in p_rainfed["soil_constraints"]["constraints"]}
+    assert "FAO-MOIST-LIMITED" not in {c["rule_id"] for c in p_canal["soil_constraints"]["constraints"]}
+    assert p_rainfed["top_crops"][0]["crop"] in {"guar", "millet", "sorghum"}
+
+    # 3. Safety guard: Acidic soil (pH 4.8) must NEVER receive blind water gypsum even if RSC > 2.5
+    rx_acid = calculate_scientific_prescription(
+        current_n=55, current_p=28, current_k=60, current_ph=4.8, current_ec=0.5,
+        organic_carbon=1.5, target_crop="maize", water_rsc_meq_l=3.5,
+    )
+    assert not any(a["rule_id"] == "AMEND-GYPSUM-WATER" for a in rx_acid["soil_amendments"])
+
+
+def test_independent_fao_ecocrop_and_parc_expert_rank_reference(engine: TerraMindInferenceEngine):
+    """
+    Non-circular rank evaluation against published FAO EcoCrop & PARC Pakistan expert cropping tables
+    (does NOT read ECOCROP_REGISTRY or compute scores from engine formulas).
+    """
+    # Independent textbook reference scenarios: (payload, expected_top_tier_set, forbidden_set)
+    independent_expert_benchmarks = [
+        # 1. Strongly saline Rabi (EC 10): FAO-29 Table 4 -> barley > wheat; pulses (chickpea, lentil) excluded
+        ({
+            "nitrogen": 60, "phosphorus": 35, "potassium": 55, "temperature": 16, "humidity": 55,
+            "ph": 8.1, "rainfall": 25, "ec": 10.0, "organic_carbon": 0.6, "soil_texture": "Loamy",
+            "season": "Rabi", "region": "Punjab, Pakistan", "sar": 6.0, "esp_pct": 7.0, "irrigation_source": "canal",
+        }, {"barley", "wheat"}, {"chickpea", "lentil"}, "barley"),
+        # 2. Pure sodic Rabi (pH 9.2, ESP 24): USDA Handbook 60 -> barley/wheat tolerant; pulses sensitive
+        ({
+            "nitrogen": 50, "phosphorus": 25, "potassium": 55, "temperature": 15, "humidity": 50,
+            "ph": 9.2, "rainfall": 25, "ec": 1.8, "organic_carbon": 0.5, "soil_texture": "Loamy",
+            "season": "Rabi", "region": "Punjab, Pakistan", "sar": 22.0, "esp_pct": 24.0, "irrigation_source": "canal",
+        }, {"barley", "wheat"}, {"chickpea", "lentil"}, None),
+        # 3. Strongly saline Kharif (EC 10.5): FAO-29 Table 4 -> cotton tolerant (ECt 7.7, slope 5.2%); maize/rice sensitive
+        ({
+            "nitrogen": 65, "phosphorus": 35, "potassium": 55, "temperature": 34, "humidity": 58,
+            "ph": 8.1, "rainfall": 60, "ec": 10.5, "organic_carbon": 0.55, "soil_texture": "Loamy",
+            "season": "Kharif", "region": "Sindh, Pakistan", "sar": 7.0, "esp_pct": 8.0, "irrigation_source": "canal",
+        }, {"cotton", "guar", "sorghum"}, {"maize", "rice", "kidneybeans"}, "cotton"),
+        # 4. Monsoon flooded heavy clay Kharif (260 mm rain, Clay): PARC Rice Belt -> rice leads
+        ({
+            "nitrogen": 85, "phosphorus": 40, "potassium": 65, "temperature": 31, "humidity": 84,
+            "ph": 7.6, "rainfall": 260, "ec": 1.1, "organic_carbon": 0.9, "soil_texture": "Clay",
+            "season": "Kharif", "region": "Gujranwala, Punjab, Pakistan", "sar": 3.0, "esp_pct": 3.5, "irrigation_source": "canal",
+        }, {"rice"}, {"chickpea", "lentil", "wheat"}, "rice"),
+        # 5. Rainfed hyper-arid Cholistan Kharif (42°C, 12 mm rain, Sandy): PARC Barani -> millet/guar/sorghum
+        ({
+            "nitrogen": 25, "phosphorus": 15, "potassium": 40, "temperature": 42, "humidity": 28,
+            "ph": 8.2, "rainfall": 12, "ec": 1.6, "organic_carbon": 0.22, "soil_texture": "Sandy",
+            "season": "Kharif", "region": "Bahawalpur, Punjab, Pakistan", "sar": 3.0, "esp_pct": 3.0, "irrigation_source": "rainfed",
+        }, {"millet", "guar", "sorghum"}, {"rice", "sugarcane", "maize"}, None),
+        # 6. Strongly acidic humid tropical Kharif (pH 4.6, 180 mm): FAO EcoCrop -> rice/maize/pigeonpeas, NOT cotton
+        ({
+            "nitrogen": 60, "phosphorus": 25, "potassium": 40, "temperature": 25, "humidity": 82,
+            "ph": 4.6, "rainfall": 180, "ec": 0.3, "organic_carbon": 2.4, "soil_texture": "Clay",
+            "season": "Kharif", "region": "Kenya Highlands", "sar": 1.0, "esp_pct": 1.0,
+        }, {"rice", "maize", "pigeonpeas"}, {"cotton", "barley"}, None),
+    ]
+
+    hits = 0
+    for payload, expected_top_tier, forbidden, required_top1 in independent_expert_benchmarks:
+        pred = engine.predict(payload)
+        top_names = [c["crop"] for c in pred["top_crops"]]
+        assert not (forbidden & set(top_names)), f"Forbidden crop in {top_names} for {payload['region']}"
+        if required_top1 is not None:
+            assert top_names[0] == required_top1, f"Expected #1={required_top1}, got {top_names} for {payload['region']}"
+        if expected_top_tier & set(top_names[:2]):
+            hits += 1
+    assert hits == len(independent_expert_benchmarks)

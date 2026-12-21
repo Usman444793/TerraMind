@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-CROP_KB_VERSION = "TM-CROP-KB-2.2.0"
+CROP_KB_VERSION = "TM-CROP-KB-2.3.0"
 CROP_KB_SOURCES = "FAO EcoCrop; Maas & Hoffman (1977); FAO Irrigation & Drainage Paper 29; USDA Handbook 60; NFDC/PARC"
 
 # Crop biological & rooting metadata (source-traceable per crop; 29 global + South Asian crops)
@@ -456,6 +456,8 @@ def evaluate_ecocrop_suitability_detailed(
     region: str | None = None,
     soil_texture: str | None = None,
     soil_depth_cm: float | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
 ) -> dict[str, Any]:
     """
     TerraMind V2 3-Stage Mechanistic Crop Suitability Engine (TM-CROP-KB-2.1.0):
@@ -497,6 +499,16 @@ def evaluate_ecocrop_suitability_detailed(
         eff_esp = min(22.0, (ph - 8.0) * 16.0)
 
     tex_low = (soil_texture or "loamy").strip().lower()
+    irr_low = (irrigation_source or "").strip().lower()
+    # FAO Irrigation & Drainage Paper 29: steady-state root-zone ECe ≈ 1.5 * ECw at 15-20% LF
+    eff_ec = max(ec, 1.5 * float(water_ec_ds_m)) if water_ec_ds_m is not None else ec
+    # Effective seasonal moisture supply when irrigation is explicitly confirmed (rainfed/unspecified keeps raw rainfall)
+    if irr_low in {"canal", "tubewell", "conjunctive"}:
+        eff_rain = max(rainfall, rainfall + 110.0)
+    elif irr_low in {"drip", "sprinkler"}:
+        eff_rain = max(rainfall, rainfall + 95.0)
+    else:
+        eff_rain = rainfall
     ml_sum_elig = sum(ml_crop_probs.get(c, 0.0) for c in eligible)
 
     evaluated: list[dict[str, Any]] = []
@@ -504,18 +516,18 @@ def evaluate_ecocrop_suitability_detailed(
         p = ECOCROP_REGISTRY[crop]
         bio = CROP_BIOLOGY_METADATA.get(crop, {"scientific_name": crop.title(), "min_root_depth_cm": 35, "drainage": "well_drained", "growth_days": "90-120", "source": "FAO EcoCrop"})
 
-        # 1. Exact Maas & Hoffman (1977) Salinity Relative Yield Equation
-        if ec <= p["ec_t"]:
+        # 1. Exact Maas & Hoffman (1977) Salinity Relative Yield Equation (uses effective ECe including ECw)
+        if eff_ec <= p["ec_t"]:
             s_sal = 1.0
         else:
-            s_sal = max(0.02, 1.0 - (p["ec_slope"] / 100.0) * (ec - p["ec_t"]))
+            s_sal = max(0.02, 1.0 - (p["ec_slope"] / 100.0) * (eff_ec - p["ec_t"]))
 
-        sal_buffer = (1.0 + 0.08 * min(1.0, max(0.0, (p["ec_t"] - 4.0) / 4.0))) if ec >= 4.0 else 1.0
+        sal_buffer = (1.0 + 0.08 * min(1.0, max(0.0, (p["ec_t"] - 4.0) / 4.0))) if eff_ec >= 4.0 else 1.0
 
         # 2. FAO EcoCrop Trapezoidal Niche Functions (with smooth exponential tails outside abs bounds)
         s_ph = _trapezoid(ph, p["ph_abs_min"], p["ph_opt_min"], p["ph_opt_max"], p["ph_abs_max"])
         s_temp = _trapezoid(temperature, p["temp_abs_min"], p["temp_opt_min"], p["temp_opt_max"], p["temp_abs_max"])
-        s_rain = _trapezoid(rainfall, p["rain_abs_min"], p["rain_opt_min"], p["rain_opt_max"], p["rain_abs_max"])
+        s_rain = _trapezoid(eff_rain, p["rain_abs_min"], p["rain_opt_min"], p["rain_opt_max"], p["rain_abs_max"])
 
         # 3. Nutrient Supply vs Crop Demand Fit
         n_fit = _trapezoid(nitrogen, 0.0, p["n_dem"] * 0.65, p["n_dem"] * 1.45, max(p["n_dem"] * 2.6, 85.0))
@@ -555,8 +567,9 @@ def evaluate_ecocrop_suitability_detailed(
             elif min_rd >= 30.0:
                 s_depth = 0.85
 
-        # Mechanistic Geometric Composite (Stage 2)
-        s_mech = min(1.0, (
+        # Mechanistic Geometric Composite (Stage 2) + Liebig Salinity & Sodicity Yield Ceiling
+        # Biophysical guarantee: a crop's suitability can NEVER exceed its Maas-Hoffman salinity yield or USDA sodicity survival factor!
+        s_mech_geom = min(1.0, (
             (s_sal ** 0.30)
             * (s_ph ** 0.18)
             * (s_sod ** 0.20)
@@ -564,6 +577,7 @@ def evaluate_ecocrop_suitability_detailed(
             * (s_rain ** 0.12)
             * (s_npk ** 0.08)
         ) * s_tex * s_depth)
+        s_mech = min(s_mech_geom, s_sal, s_sod)
 
         # Stage 3: Bayesian-style multiplicative fusion with regularized ML probability
         ml_raw = float(ml_crop_probs.get(crop, 0.0))
@@ -631,7 +645,7 @@ def evaluate_ecocrop_suitability_detailed(
     # Never normalize top-3 shares to sum to 100%, which misleads farmers into reading relative shares as harvest probability.
     top1_abs = round(selected[0]["mechanistic_suitability"] * 100.0, 1)
     top2_abs = round(selected[1]["mechanistic_suitability"] * 100.0, 1) if len(selected) > 1 else 0.0
-    severe_stress = (ec >= 12.0) or (selected[0]["mechanistic_suitability"] < 0.65)
+    severe_stress = (eff_ec >= 12.0) or (selected[0]["mechanistic_suitability"] < 0.65)
     top_crops = []
     for idx, item in enumerate(selected):
         abs_pct = round(item["mechanistic_suitability"] * 100.0, 1)
@@ -700,6 +714,8 @@ def evaluate_ecocrop_suitability(
     region: str | None = None,
     soil_texture: str | None = None,
     soil_depth_cm: float | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
 ) -> list[dict[str, Any]]:
     """Backward-compatible wrapper returning Top viable crop candidates from the V2 3-stage engine."""
     return evaluate_ecocrop_suitability_detailed(
@@ -717,4 +733,6 @@ def evaluate_ecocrop_suitability(
         region=region,
         soil_texture=soil_texture,
         soil_depth_cm=soil_depth_cm,
+        irrigation_source=irrigation_source,
+        water_ec_ds_m=water_ec_ds_m,
     )["top_crops"]

@@ -325,6 +325,10 @@ def calculate_fertilizer_prescription(
     ph_method: str | None = None,
     p_method: str | None = None,
     region: str | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
+    water_sar: float | None = None,
+    water_rsc_meq_l: float | None = None,
 ) -> dict[str, Any]:
     """
     Calculate traceable, NFDC/PARC-aligned fertilizer & soil amendment prescription (kg/ha).
@@ -355,6 +359,10 @@ def calculate_fertilizer_prescription(
         ph_method=ph_method,
         p_method=p_method,
         region=region,
+        irrigation_source=irrigation_source,
+        water_ec_ds_m=water_ec_ds_m,
+        water_sar=water_sar,
+        water_rsc_meq_l=water_rsc_meq_l,
     )
     # Preserve backward-compatible elemental_targets_kg_ha key alongside full scientific audit block
     bal = rx["nutrient_balance_kg_ha"]

@@ -94,7 +94,11 @@ public sealed class PythonAiClient : IPythonAiClient
         ph_method = s.PhMethod,
         p_method = s.PhosphorusMethod,
         k_method = s.PotassiumMethod,
-        data_provenance = s.DataProvenance
+        data_provenance = s.DataProvenance,
+        irrigation_source = s.IrrigationSource,
+        water_ec_ds_m = s.WaterEcDsM,
+        water_sar = s.WaterSar,
+        water_rsc_meq_l = s.WaterRscMeqL
     };
     public async Task<AiPredictionResponse> PredictAsync(AnalyzeSoilRequest sample, CancellationToken ct = default)
     {

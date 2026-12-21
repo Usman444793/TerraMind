@@ -131,6 +131,13 @@ public sealed class AnalyzeSoilRequest
     [StringLength(64)] public string? PhosphorusMethod { get; set; }
     [StringLength(64)] public string? PotassiumMethod { get; set; }
     [StringLength(80)] public string? DataProvenance { get; set; }
+
+    // Irrigation Source & Water Quality (FAO Irrigation & Drainage Paper 29 / WAPDA Standards)
+    [RegularExpression("^(canal|tubewell|conjunctive|drip|sprinkler|rainfed)$")]
+    public string? IrrigationSource { get; set; }
+    [Range(0, 20)] public double? WaterEcDsM { get; set; }
+    [Range(0, 60)] public double? WaterSar { get; set; }
+    [Range(0, 25)] public double? WaterRscMeqL { get; set; }
 }
 
 public sealed class AgronomistApprovalRequest

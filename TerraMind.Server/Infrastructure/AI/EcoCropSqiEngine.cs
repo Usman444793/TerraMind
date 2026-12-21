@@ -175,7 +175,7 @@ public static class EcoCropSqiEngine
         return (overall, nutrientDeficiencies.Count > 0, breakdown);
     }
 
-    public const string CropKbVersion = "TM-CROP-KB-2.2.0";
+    public const string CropKbVersion = "TM-CROP-KB-2.3.0";
     private static readonly string[] HumidTokens = ["bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical"];
     private static readonly Dictionary<string, EcoCropSpec[]> BySeason = BuildSeasonBuckets();
 
@@ -241,6 +241,13 @@ public static class EcoCropSqiEngine
         }
 
         var texLow = (s.SoilTexture ?? "loamy").Trim().ToLowerInvariant();
+        var irrLow = (s.IrrigationSource ?? "").Trim().ToLowerInvariant();
+        double effEc = s.WaterEcDsM.HasValue ? Math.Max(s.Ec, 1.5 * s.WaterEcDsM.Value) : s.Ec;
+        double effRain = irrLow is "canal" or "tubewell" or "conjunctive"
+            ? Math.Max(s.Rainfall, s.Rainfall + 110.0)
+            : irrLow is "drip" or "sprinkler"
+                ? Math.Max(s.Rainfall, s.Rainfall + 95.0)
+                : s.Rainfall;
         var scored = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(eligible.Length);
         foreach (var p in eligible)
         {
@@ -250,16 +257,16 @@ public static class EcoCropSqiEngine
                 excluded.Add(new { crop = p.Crop, limiting_axis = "Agro-Ecological Zone", reason = $"Excluded outside humid-tropical AEZ (region='{s.Region ?? "Subtropical/Temperate"}')." });
                 continue;
             }
-            double sSal = s.Ec <= p.EcT
+            double sSal = effEc <= p.EcT
                 ? 1.0
-                : Math.Max(0.02, 1.0 - (p.EcSlope / 100.0) * (s.Ec - p.EcT));
-            double salBuffer = s.Ec >= 4.0
+                : Math.Max(0.02, 1.0 - (p.EcSlope / 100.0) * (effEc - p.EcT));
+            double salBuffer = effEc >= 4.0
                 ? 1.0 + 0.08 * Math.Min(1.0, Math.Max(0.0, (p.EcT - 4.0) / 4.0))
                 : 1.0;
 
             double sPh = Trapezoid(s.Ph, p.PhAbsMin, p.PhOptMin, p.PhOptMax, p.PhAbsMax);
             double sTemp = Trapezoid(s.Temperature, p.TempAbsMin, p.TempOptMin, p.TempOptMax, p.TempAbsMax);
-            double sRain = Trapezoid(s.Rainfall, p.RainAbsMin, p.RainOptMin, p.RainOptMax, p.RainAbsMax);
+            double sRain = Trapezoid(effRain, p.RainAbsMin, p.RainOptMin, p.RainOptMax, p.RainAbsMax);
 
             double nFit = Trapezoid(s.Nitrogen, 0.0, p.NDem * 0.65, p.NDem * 1.45, Math.Max(p.NDem * 2.6, 85.0));
             double pFit = Math.Min(1.0, (s.Phosphorus + 10.0) / (p.PDem + 10.0));
@@ -291,13 +298,14 @@ public static class EcoCropSqiEngine
                 else if (minRd >= 30) sDepth = 0.85;
             }
 
-            double sMech = Math.Min(1.0,
+            double sMechGeom = Math.Min(1.0,
                 Math.Pow(sSal, 0.30)
                 * Math.Pow(sPh, 0.18)
                 * Math.Pow(sSod, 0.20)
                 * Math.Pow(sTemp, 0.12)
                 * Math.Pow(sRain, 0.12)
                 * Math.Pow(sNpk, 0.08) * sTex * sDepth);
+            double sMech = Math.Min(sMechGeom, Math.Min(sSal, sSod));
 
             bool viable = !depthHardFail && sSal >= 0.20 && sSod >= 0.25 && sMech >= 0.22;
             if (!viable)
@@ -325,7 +333,7 @@ public static class EcoCropSqiEngine
 
         double top1Abs = Math.Round(selected[0].Mech * 100.0, 1);
         double top2Abs = selected.Count > 1 ? Math.Round(selected[1].Mech * 100.0, 1) : 0.0;
-        bool severeStress = s.Ec >= 12.0 || selected[0].Mech < 0.65;
+        bool severeStress = effEc >= 12.0 || selected[0].Mech < 0.65;
 
         var topCrops = new List<AiCropCandidate>(selected.Count);
         for (int idx = 0; idx < selected.Count; idx++)

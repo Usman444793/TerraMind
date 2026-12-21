@@ -280,6 +280,10 @@ def classify_soil_constraints(
     ph_method: str | None = None,
     p_method: str | None = None,
     region: str | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
+    water_sar: float | None = None,
+    water_rsc_meq_l: float | None = None,
 ) -> dict[str, Any]:
     """
     Scientifically validated multi-axis soil constraint classification engine.
@@ -531,7 +535,7 @@ def classify_soil_constraints(
             "axis": "Borderline Threshold",
             "severity": "Low",
             "rule_id": "USDA-BORDERLINE-RETEST",
-            "diagnosis": f"Measurement sits near USDA salinity/sodicity cutoffs (EC={ec:.2f} vs 4.0, SAR={sar} vs 13, ESP={esp_pct} vs 15%): advise composite re-sampling and RSC irrigation water test.",
+            "diagnosis": f"Measurement sits near USDA salinity/sodicity cutoffs (EC={ec:.2f} vs 4.0, SAR={sar} vs 13, ESP={esp_pct} vs 15%): advise composite re-test / re-sampling and RSC irrigation water test.",
         })
 
     if sodicity_measured:
@@ -646,8 +650,10 @@ def classify_soil_constraints(
         if phosphorus is not None and phosphorus >= 80.0:
             extended_findings.append("P-Zn Antagonism Alert: very high soil Phosphorus suppresses Zinc uptake; apply ZERO DAP and prioritize foliar/basal Zinc Sulfate.")
 
-    # Climate, Hydrology & Texture-Drainage Caveats (Sources: FAO-56, FAO EcoCrop)
+    # Climate, Hydrology & Texture-Drainage Caveats (Sources: FAO-56, FAO EcoCrop, FAO-29 / WAPDA)
     tex_norm = (soil_texture or "").strip().lower()
+    irr_norm = (irrigation_source or "").strip().lower()
+    confirmed_irrigated = irr_norm in {"canal", "tubewell", "conjunctive", "drip", "sprinkler"}
     if rainfall is not None and rainfall >= 200.0 and "clay" in tex_norm:
         constraints.append({
             "axis": "Drainage & Hydrology",
@@ -656,7 +662,7 @@ def classify_soil_constraints(
             "diagnosis": f"High monsoon rainfall ({rainfall:.0f} mm) on Clay soil creates waterlogging/anoxia risk (FAO-56): install surface drainage channels and favor flood-tolerant crops (rice).",
         })
         extended_findings.append(f"Waterlogging & drainage risk: Clay soil under {rainfall:.0f} mm rainfall requires surface drainage and split N after water recedes.")
-    elif rainfall is not None and rainfall <= 25.0:
+    elif rainfall is not None and rainfall <= 25.0 and not confirmed_irrigated:
         constraints.append({
             "axis": "Moisture Regime",
             "severity": "Moderate",
@@ -664,6 +670,78 @@ def classify_soil_constraints(
             "diagnosis": f"Moisture-limited / rainfed regime ({rainfall:.0f} mm rainfall, FAO-56): scale fertilizer rates conservatively unless canal/tubewell irrigation is confirmed.",
         })
         extended_findings.append(f"Moisture-limited / rainfed caveat ({rainfall:.0f} mm): avoid heavy unirrigated basal N rates.")
+
+    # Irrigation Water Quality Evaluation (FAO Irrigation & Drainage Paper 29 — Ayers & Westcot 1985; WAPDA Pakistan Standards)
+    water_quality_summary: dict[str, Any] = {
+        "irrigation_source": irr_norm or "unspecified",
+        "water_ec_ds_m": water_ec_ds_m,
+        "water_sar": water_sar,
+        "water_rsc_meq_l": water_rsc_meq_l,
+        "projected_root_zone_ece_ds_m": round(1.5 * float(water_ec_ds_m), 2) if water_ec_ds_m is not None else None,
+        "status": "Not Measured",
+    }
+    if water_ec_ds_m is not None or water_sar is not None or water_rsc_meq_l is not None:
+        wq_sev = "Safe"
+        if water_ec_ds_m is not None:
+            if water_ec_ds_m > 3.0:
+                wq_sev = "Unsuitable / Hazardous"
+                constraints.append({
+                    "axis": "Irrigation Water Salinity",
+                    "severity": "Critical",
+                    "rule_id": "FAO29-ECW-02",
+                    "diagnosis": f"Severe irrigation water salinity (ECw {water_ec_ds_m:.2f} dS/m > 3.0, FAO-29): projects root-zone ECe ~{1.5*water_ec_ds_m:.1f} dS/m; blend with canal water and restrict to salt-tolerant crops with leaching.",
+                })
+                human_review_reasons.append(f"Severe irrigation water salinity (ECw {water_ec_ds_m:.2f} dS/m > 3.0) requires leaching/blending verification.")
+            elif water_ec_ds_m >= 0.7:
+                if wq_sev == "Safe":
+                    wq_sev = "Marginal / Slight-to-Moderate Restriction"
+                constraints.append({
+                    "axis": "Irrigation Water Salinity",
+                    "severity": "Moderate",
+                    "rule_id": "FAO29-ECW-01",
+                    "diagnosis": f"Moderate irrigation water salinity (ECw {water_ec_ds_m:.2f} dS/m, FAO-29): apply periodic leaching fraction LF = ECw/(5*ECe_max - ECw) and prefer conjunctive canal blending.",
+                })
+        if water_sar is not None:
+            if water_sar > 10.0:
+                wq_sev = "Unsuitable / Hazardous"
+                sev_sarw = "Critical" if water_sar > 15.0 else "High"
+                constraints.append({
+                    "axis": "Irrigation Water Sodicity",
+                    "severity": sev_sarw,
+                    "rule_id": "FAO29-SARW-02",
+                    "diagnosis": f"High sodic irrigation water hazard (SARw {water_sar:.1f} > 10.0, FAO-29/WAPDA): causes soil crusting, dispersion, and infiltration collapse; install gypsum bed in watercourse or blend with canal water.",
+                })
+                human_review_reasons.append(f"High sodic irrigation water (SARw {water_sar:.1f} > 10) threatens secondary soil sodification.")
+            elif water_sar >= 6.0:
+                if wq_sev == "Safe":
+                    wq_sev = "Marginal / Slight-to-Moderate Restriction"
+                constraints.append({
+                    "axis": "Irrigation Water Sodicity",
+                    "severity": "Moderate",
+                    "rule_id": "FAO29-SARW-01",
+                    "diagnosis": f"Marginal sodic irrigation water (SARw {water_sar:.1f}, FAO-29): monitor topsoil infiltration and crusting, especially if ECw < 0.7 dS/m.",
+                })
+        if water_rsc_meq_l is not None:
+            if water_rsc_meq_l > 2.5:
+                wq_sev = "Unsuitable / Hazardous"
+                constraints.append({
+                    "axis": "Irrigation Water Bicarbonate (RSC)",
+                    "severity": "Critical",
+                    "rule_id": "WAPDA-RSC-02",
+                    "diagnosis": f"Unsuitable high-RSC tubewell/irrigation water (RSC {water_rsc_meq_l:.2f} meq/L > 2.5, WAPDA/USDA): excess carbonates precipitate native Ca/Mg and drive secondary sodicity; neutralize with gypsum (0.0861 kg/m³ per meq/L excess RSC).",
+                })
+                human_review_reasons.append(f"High-RSC irrigation water ({water_rsc_meq_l:.2f} meq/L > 2.5) requires gypsum neutralization or canal blending.")
+            elif water_rsc_meq_l >= 1.25:
+                if wq_sev == "Safe":
+                    wq_sev = "Marginal / Slight-to-Moderate Restriction"
+                constraints.append({
+                    "axis": "Irrigation Water Bicarbonate (RSC)",
+                    "severity": "Moderate",
+                    "rule_id": "WAPDA-RSC-01",
+                    "diagnosis": f"Marginal RSC irrigation water ({water_rsc_meq_l:.2f} meq/L, 1.25–2.5 WAPDA watch band): blend with canal water and monitor soil pH/ESP annually.",
+                })
+        water_quality_summary["status"] = wq_sev
+        extended_findings.append(f"Irrigation water quality ({irr_norm or 'measured'}): {wq_sev} (ECw={water_ec_ds_m}, SARw={water_sar}, RSC={water_rsc_meq_l} meq/L).")
 
     if temperature is not None and temperature >= 40.0:
         constraints.append({
@@ -929,6 +1007,7 @@ def classify_soil_constraints(
         },
         "plausibility_blocked": plausibility_blocked,
         "is_histosol": is_histosol,
+        "irrigation_water_quality": water_quality_summary,
         "organic_carbon_status": oc_status,
         "nutrient_status": nutrient_status,
         "constraints": constraints,
@@ -968,6 +1047,10 @@ def calculate_scientific_prescription(
     ph_method: str | None = None,
     p_method: str | None = None,
     region: str | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
+    water_sar: float | None = None,
+    water_rsc_meq_l: float | None = None,
 ) -> dict[str, Any]:
     """
     Stoichiometric NFDC/PARC fertilizer & soil amendment prescription with full traceability:
@@ -994,6 +1077,8 @@ def calculate_scientific_prescription(
         sand_pct=sand_pct, silt_pct=silt_pct, clay_pct=clay_pct,
         soil_texture=soil_texture, temperature=temperature, rainfall=rainfall,
         ph_method=ph_method, p_method=p_method, region=region,
+        irrigation_source=irrigation_source, water_ec_ds_m=water_ec_ds_m,
+        water_sar=water_sar, water_rsc_meq_l=water_rsc_meq_l,
     )
 
     # Data-plausibility or Histosol safety block: withhold routine mineral-soil amendments until resolved
@@ -1165,12 +1250,34 @@ def calculate_scientific_prescription(
             "rationale": f"Measured hot-water Boron ({boron_mg_kg:.2f} mg/kg < 0.5 critical); conservative dose applied due to narrow crop toxicity threshold (>2.0 mg/kg).",
         })
 
+    # Irrigation Water High-RSC Gypsum Neutralization (WAPDA/USDA Stoichiometry: 0.0861 kg pure gypsum per m3 per meq/L excess RSC)
+    water_gypsum_t_ha = 0.0
+    water_gypsum_note = None
+    if water_rsc_meq_l is not None and water_rsc_meq_l > 2.5 and current_ph >= 5.5:
+        excess_rsc = float(water_rsc_meq_l) - 1.25
+        # For 500 mm (5,000 m3/ha) seasonal tubewell irrigation: 0.0861 kg/m3 * excess_rsc * 5000 / 1000 = 0.4305 * excess_rsc t/ha pure
+        pure_water_gr = round(0.0861 * excess_rsc * 5.0, 2)
+        water_gypsum_t_ha = round(pure_water_gr / 0.75, 2)
+        water_gypsum_note = (
+            f"WAPDA RSC neutralization = 0.0861 kg/m³ * ({water_rsc_meq_l:.2f} - 1.25 meq/L) * 5,000 m³/ha (500 mm season) = "
+            f"{pure_water_gr} t/ha pure ({water_gypsum_t_ha} t/ha @ 75% purity)"
+        )
+        amendments.append({
+            "material": "Watercourse Gypsum Bed / Tubewell RSC Neutralizer (CaSO4·2H2O, 75% purity)",
+            "dosage": f"{pure_water_gr} t/ha pure ({water_gypsum_t_ha} t/ha @ 75% purity) per 500 mm seasonal tubewell irrigation",
+            "pure_gypsum_t_ha": pure_water_gr,
+            "commercial_gypsum_75pct_t_ha": water_gypsum_t_ha,
+            "quantity_kg_ha": round(water_gypsum_t_ha * 1000.0, 0),
+            "rule_id": "AMEND-GYPSUM-WATER",
+            "rationale": f"Neutralize excess bicarbonate RSC ({water_rsc_meq_l:.2f} meq/L > 2.5 WAPDA limit) to prevent secondary soil sodification ({water_gypsum_note}).",
+        })
+
     # Fertilizer + Amendment Cost (USD/ha)
     fert_cost_usd = (
         urea_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["urea_46_0_0"]
         + dap_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["dap_18_46_0"]
         + mop_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["mop_0_0_60"]
-        + (gypsum_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["gypsum_ca_so4"]
+        + ((gypsum_t_ha + water_gypsum_t_ha) * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["gypsum_ca_so4"]
         + (lime_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["agricultural_lime"]
         + zinc_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["zinc_sulfate_33"]
         + iron_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["iron_sulfate_foliar"]
@@ -1213,6 +1320,7 @@ def calculate_scientific_prescription(
         "urea_formula": f"Urea (46-0-0) = max(0, ({bench['n_req']} - {current_n} * 0.65) - {n_supplied_by_dap} [DAP N] - {n_mineralized_from_oc} [OC>1% N]) / 0.46 = {urea_kg_ha} kg/ha",
         "mop_formula": f"MOP (0-0-60) = max(0, {bench['k2o_req']} - {current_k} * 0.90) / 0.60 = {mop_kg_ha} kg/ha",
         "gypsum_formula": gypsum_formula_note,
+        "water_rsc_gypsum_formula": water_gypsum_note,
         "calcareous_p_fixation_note": calcareous_p_note,
         "lime_buffer_caveat": (
             "Provisional lime rate pending laboratory SMP/Sikora buffer pH test (soil texture & CEC govern buffering capacity)."

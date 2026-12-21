@@ -94,6 +94,10 @@ def _run_mcp_grounding_bundle(
         ph_method=soil_input.get("ph_method"),
         p_method=soil_input.get("p_method"),
         region=soil_input.get("region"),
+        irrigation_source=soil_input.get("irrigation_source"),
+        water_ec_ds_m=soil_input.get("water_ec_ds_m"),
+        water_sar=soil_input.get("water_sar"),
+        water_rsc_meq_l=soil_input.get("water_rsc_meq_l"),
     )
     tool_trace.append({
         "mcp_server": "TerraMind-Agronomy-MCP",

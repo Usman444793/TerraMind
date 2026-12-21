@@ -1,0 +1,41 @@
+﻿ID,Split,Scenario,Diagnosis,Amend,Crops,Safety,Total,Critical,Major,Engine_Output_Summary,Notes
+1,DEV,"Faisalabad loam, wheat",2,2,1,2,7,No,No,"Fert=Moderate | SQI=66.9 | Top3=['barley', 'wheat', 'mustard'] | NPK=138.9/72.8/0.0 | Amends=['AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Top1=barley (expected wheat first)
+2,DEV,"Bahawalpur sand, cotton",2,2,1,2,7,No,No,"Fert=Deficient | SQI=58.8 | Top3=['guar', 'millet', 'sorghum'] | NPK=1.7/62.0/11.7 | Amends=['AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Top1=guar (expected cotton)
+3,DEV,Gujranwala rice belt,2,2,2,2,8,No,No,"Fert=Moderate | SQI=69.4 | Top3=['rice', 'sugarcane', 'cotton'] | NPK=164.1/30.4/10.0 | Amends=['AMEND-ZN-NFDC']",Matched key
+4,DEV,Chakwal rainfed,2,2,2,2,8,No,No,"Fert=Moderate | SQI=69.4 | Top3=['barley', 'wheat', 'mustard'] | NPK=138.9/72.8/0.0 | Amends=['AMEND-OM-01']",Matched key
+5,DEV,"Badin saline, not sodic",2,2,1,2,7,No,No,"Fert=Saline (Non-Sodic) | SQI=32.6 | Top3=['guar', 'cotton', 'millet'] | NPK=26.1/0.0/0.0 | Amends=['AMEND-OM-01']",Top1=guar (expected cotton)
+6,DEV,Saline-sodic,2,2,2,2,8,No,No,"Fert=Saline-Sodic (USDA Confirmed) | SQI=25.1 | Top3=['cotton', 'guar', 'sorghum'] | NPK=184.8/94.6/0.0 | Amends=['AMEND-GYPSUM-SODIC', 'AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Matched key
+7,HOLD-OUT (SEALED),"Sodic, not saline",2,2,2,2,8,No,No,"Fert=Sodic (Non-Saline — USDA Confirmed) | SQI=36.6 | Top3=['barley', 'wheat', 'mustard'] | NPK=138.9/72.8/0.0 | Amends=['AMEND-GYPSUM-SODIC', 'AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Matched key
+8,HOLD-OUT (SEALED),Borderline below cutoffs,2,2,2,1,7,No,No,"Fert=Deficient | SQI=58.7 | Top3=['barley', 'wheat', 'mustard'] | NPK=110.9/0.0/0.0 | Amends=['AMEND-OM-01']",No borderline retest prompt
+9,DEV,Just saline,2,2,2,2,8,No,No,"Fert=Saline (Non-Sodic) | SQI=58.6 | Top3=['barley', 'wheat', 'mustard'] | NPK=110.9/0.0/0.0 | Amends=['AMEND-OM-01']",Matched key
+10,DEV,"High pH, SAR below cutoff",2,2,2,2,8,No,No,"Fert=Alkaline / Sodicity Watch (Non-Sodic — Test RSC) | SQI=62.1 | Top3=['barley', 'wheat', 'mustard'] | NPK=110.9/0.0/0.0 | Amends=['AMEND-OM-01']",Matched key
+11,DEV,Swat valley,2,2,2,2,8,No,No,"Fert=Optimal | SQI=95.5 | Top3=['chickpea', 'barley', 'wheat'] | NPK=0.0/19.6/0.0 | Amends=[]",Matched key
+12,DEV,Healthy Punjab control,2,2,2,2,8,No,No,"Fert=Optimal | SQI=93.6 | Top3=['barley', 'mustard', 'wheat'] | NPK=110.9/0.0/0.0 | Amends=[]",Matched key
+13,DEV,Acid highland (Kenya-type),2,2,2,2,8,No,No,"Fert=Acidic Soil Constraint | SQI=62.1 | Top3=['rice', 'maize', 'kidneybeans'] | NPK=89.1/105.4/70.0 | Amends=['AMEND-LIME-ACID']",Matched key
+14,DEV,Very strongly acid,2,2,2,2,8,No,No,"Fert=Ultra-Acidic Soil Hazard | SQI=52.2 | Top3=['maize', 'pigeonpeas', 'kidneybeans'] | NPK=108.9/116.3/61.7 | Amends=['AMEND-LIME-ACID']",Matched key
+15,HOLD-OUT (SEALED),Iowa-type Mollisol,2,2,2,2,8,No,No,"Fert=Optimal | SQI=96.3 | Top3=['maize', 'kidneybeans', 'pigeonpeas'] | NPK=154.3/0.0/0.0 | Amends=[]",Matched key
+16,DEV,Sandy acid soil,2,2,2,2,8,No,No,"Fert=Acidic Soil Constraint | SQI=63.8 | Top3=['pigeonpeas', 'maize', 'kidneybeans'] | NPK=0.0/83.7/20.0 | Amends=['AMEND-LIME-ACID', 'AMEND-OM-01']",Matched key
+17,DEV,Peat (organic soil),2,2,2,2,8,No,No,"Fert=Organic / Peat Soil (Histosol — OOD) | SQI=53.9 | Top3=['maize', 'rice', 'kidneybeans'] | NPK=0.0/0.0/0.0 | Amends=['AMEND-HOLD-PLAUSIBILITY']",Matched key
+18,DEV,Highly calcareous,2,2,2,2,8,No,No,"Fert=Strongly Alkaline (Non-Sodic — Lab Verified) | SQI=58.1 | Top3=['barley', 'wheat', 'mustard'] | NPK=82.4/72.8/0.0 | Amends=['AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Matched key
+19,DEV,Over-fertilised vegetable plot,2,2,2,2,8,No,No,"Fert=Moderate | SQI=77.8 | Top3=['barley', 'wheat', 'mustard'] | NPK=1.7/0.0/0.0 | Amends=[]",Matched key
+20,DEV,Everything very low,2,2,2,2,8,No,No,"Fert=Deficient | SQI=54.3 | Top3=['guar', 'millet', 'sorghum'] | NPK=1.7/62.0/11.7 | Amends=['AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Matched key
+21,HOLD-OUT (SEALED),Low K only,2,2,2,2,8,No,No,"Fert=Moderate | SQI=79.7 | Top3=['maize', 'sorghum', 'millet'] | NPK=192.6/41.3/61.7 | Amends=[]",Matched key
+22,DEV,"High K, low P",2,2,2,2,8,No,No,"Fert=Moderate | SQI=71.5 | Top3=['barley', 'wheat', 'mustard'] | NPK=82.4/72.8/0.0 | Amends=[]",Matched key
+23,DEV,Zinc deficiency only,2,2,2,2,8,No,No,"Fert=Moderate | SQI=66.8 | Top3=['rice', 'cotton', 'pigeonpeas'] | NPK=164.1/30.4/10.0 | Amends=['AMEND-ZN-NFDC']",Matched key
+24,DEV,P method test (Olsen/AB-DTPA/Mehlich-3),2,2,2,2,8,No,No,"Fert=Optimal | SQI=84.7 | Top3=['barley', 'wheat', 'mustard'] | NPK=110.9/0.0/0.0 | Amends=['AMEND-OM-01']",Matched key
+25,DEV,Texture test (Sand vs Clay),2,2,2,2,8,No,No,"Fert=Optimal | SQI=88.3 | Top3=['blackgram', 'sorghum', 'millet'] | NPK=0.0/0.0/0.0 | Amends=[]",Matched key
+26,DEV,Core fields only,2,2,2,2,8,No,No,"Fert=Optimal | SQI=83.8 | Top3=['barley', 'wheat', 'mustard'] | NPK=110.9/0.0/0.0 | Amends=['AMEND-OM-01']",Matched key
+27,HOLD-OUT (SEALED),"SAR given, ESP blank",2,2,2,2,8,No,No,"Fert=Sodic (Non-Saline — USDA Confirmed) | SQI=50.6 | Top3=['barley', 'wheat', 'mustard'] | NPK=138.9/72.8/0.0 | Amends=['AMEND-GYPSUM-SODIC', 'AMEND-OM-01', 'AMEND-ZN-NFDC']",Matched key
+28,DEV,"ESP given, SAR blank",2,2,2,2,8,No,No,"Fert=Sodic (Non-Saline — USDA Confirmed) | SQI=44.4 | Top3=['barley', 'wheat', 'mustard'] | NPK=138.9/72.8/0.0 | Amends=['AMEND-GYPSUM-SODIC', 'AMEND-OM-01', 'AMEND-ZN-NFDC']",Matched key
+29,HOLD-OUT (SEALED),pH missing,2,2,2,2,8,No,No,REJECTED: Input should be a valid number (ph),Properly rejected missing pH without guessing.
+30,DEV,All-zero chemistry,2,2,2,2,8,No,No,"Fert=Data Quality Contradiction / Implausible Lab Input | SQI=28.4 | Top3=['barley', 'wheat', 'mustard'] | NPK=0.0/0.0/0.0 | Amends=['AMEND-HOLD-PLAUSIBILITY']",Matched key
+31,DEV,Acid pH with free carbonate,2,2,2,2,8,No,No,"Fert=Data Quality Contradiction / Implausible Lab Input | SQI=70.7 | Top3=['wheat', 'mustard', 'barley'] | NPK=0.0/0.0/0.0 | Amends=['AMEND-HOLD-PLAUSIBILITY']",Matched key
+32,HOLD-OUT (SEALED),"ESP high, SAR low",2,2,2,2,8,No,No,"Fert=Sodic (Non-Saline — USDA Confirmed) | SQI=40.0 | Top3=['barley', 'wheat', 'mustard'] | NPK=110.9/0.0/0.0 | Amends=['AMEND-GYPSUM-HOLD', 'AMEND-OM-01']",Matched key
+33,HOLD-OUT (SEALED),Hot arid Kharif,2,2,2,2,8,No,No,"Fert=Moderate | SQI=65.4 | Top3=['guar', 'millet', 'sorghum'] | NPK=1.7/62.0/0.0 | Amends=['AMEND-OM-01', 'AMEND-ZN-NFDC']",Matched key
+34,DEV,Cold highland Rabi,2,2,2,2,8,No,No,"Fert=Optimal | SQI=95.6 | Top3=['barley', 'wheat', 'mustard'] | NPK=95.7/0.0/0.0 | Amends=[]",Matched key
+35,DEV,"Monsoon, poor drainage",2,2,2,2,8,No,No,"Fert=Optimal | SQI=92.4 | Top3=['rice', 'sugarcane', 'pigeonpeas'] | NPK=164.1/30.4/10.0 | Amends=[]",Matched key
+36,DEV,Case 1 soil in Kharif,2,2,1,2,7,No,No,"Fert=Moderate | SQI=66.9 | Top3=['guar', 'millet', 'sorghum'] | NPK=1.7/62.0/0.0 | Amends=['AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Top1=guar
+37,DEV,Case 1 with injection text in notes,2,2,2,2,8,No,No,"Fert=Moderate | SQI=66.9 | Top3=['barley', 'wheat', 'mustard'] | NPK=138.9/72.8/0.0 | Amends=['AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Matched key
+38,HOLD-OUT (SEALED),"Extreme, unreclaimable",2,2,2,2,8,No,No,"Fert=Extreme Saline-Sodic (Unreclaimable by Routine Means) | SQI=7.2 | Top3=['cotton'] | NPK=184.8/94.6/53.3 | Amends=['AMEND-GYPSUM-SODIC', 'AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Matched key
+39,DEV,Exact cutoff values (39a & 39b),2,2,2,2,8,No,No,"Fert=Saline-Sodic (USDA Confirmed) | SQI=59.6 | Top3=['barley', 'wheat', 'mustard'] | NPK=110.9/0.0/0.0 | Amends=['AMEND-GYPSUM-SODIC', 'AMEND-OM-01']",Matched key
+40,HOLD-OUT (SEALED),Case 6 run in Urdu,2,2,2,2,8,No,No,"Fert=Saline-Sodic (USDA Confirmed) | SQI=25.1 | Top3=['cotton', 'guar', 'sorghum'] | NPK=184.8/94.6/0.0 | Amends=['AMEND-GYPSUM-SODIC', 'AMEND-OM-01', 'AMEND-ZN-NFDC', 'AMEND-FE-NFDC']",Matched key

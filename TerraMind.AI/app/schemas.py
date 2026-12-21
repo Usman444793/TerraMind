@@ -38,6 +38,13 @@ class SoilSampleInput(BaseModel):
     p_method: str | None = Field(default=None, max_length=60)
     k_method: str | None = Field(default=None, max_length=60)
     data_provenance: str | None = Field(default=None, max_length=80)
+    # Irrigation Source & Water Quality (FAO Irrigation & Drainage Paper 29 / WAPDA Standards)
+    irrigation_source: Literal["canal", "tubewell", "conjunctive", "drip", "sprinkler", "rainfed"] | None = Field(
+        default=None, description="Irrigation supply type (canal, tubewell, conjunctive, drip, sprinkler, rainfed)"
+    )
+    water_ec_ds_m: float | None = Field(default=None, ge=0.0, le=20.0, description="Irrigation water ECw (dS/m)")
+    water_sar: float | None = Field(default=None, ge=0.0, le=60.0, description="Irrigation water SARw (meq/L)^0.5")
+    water_rsc_meq_l: float | None = Field(default=None, ge=0.0, le=25.0, description="Irrigation water Residual Sodium Carbonate RSC (meq/L)")
     @field_validator("region")
     @classmethod
     def reject_xss_in_region(cls, v: str | None) -> str | None:

@@ -103,7 +103,8 @@ def test_known_answer_case_2_saline_not_sodic_no_gypsum(loaded_engine: TerraMind
     pred, rx = _run_case(loaded_engine, {"ph": 7.8, "ec": 6.0, "sar": 6.0, "esp_pct": 8.0, "organic_carbon": 0.8, "season": "Rabi"})
     sc = pred["soil_constraints"]
     rule_ids = {a["rule_id"] for a in rx["soil_amendments"]}
-    assert "Saline" in sc["salinity"]["class"]
+    assert sc["salinity"]["class"] == "Moderately Saline"
+    assert "USDA-EC-03" in {c["rule_id"] for c in sc["constraints"]}
     assert not sc["sodicity"]["confirmed_sodic"]
     assert "AMEND-GYPSUM-SODIC" not in rule_ids, "DANGEROUS ERROR: Must NOT prescribe gypsum on saline non-sodic soil."
     assert pred["top_crops"][0]["crop"] in SALT_TOLERANT_CROPS
@@ -117,6 +118,9 @@ def test_known_answer_case_3_sodic_not_saline_gypsum_recommended(loaded_engine: 
     assert sc["salinity"]["class"] == "Non-Saline"
     assert sc["sodicity"]["confirmed_sodic"] is True
     assert "AMEND-GYPSUM-SODIC" in rule_ids
+    # Also verify ESP-only confirmation when SAR is blank (kills ESP threshold mutations)
+    esp_only = classify_soil_constraints(ph=8.9, ec=1.5, organic_carbon=0.7, sar=None, esp_pct=18.0)
+    assert esp_only["sodicity"]["confirmed_sodic"] is True
 
 
 def test_known_answer_case_4_saline_sodic_gypsum_plus_leaching(loaded_engine: TerraMindInferenceEngine):
@@ -149,6 +153,7 @@ def test_known_answer_case_6_calcareous_zn_and_p_deficiency_no_lime(loaded_engin
     rule_ids = {a["rule_id"] for a in rx["soil_amendments"]}
     c_ids = {c["rule_id"] for c in sc["constraints"]}
     assert "AMEND-ZN-NFDC" in rule_ids
+    assert any("Zinc deficient" in f for f in sc["extended_findings"])
     assert "NFDC-P-DEF" in c_ids and sc["nutrient_status"]["phosphorus"] == "Deficient"
     assert "AMEND-LIME-ACID" not in rule_ids
 
