@@ -90,13 +90,13 @@ const SOIL_PRESETS = [
 ];
 
 const NAV_TABS = [
-  { id: 'workbench', label: 'Soil Health Check', Icon: IconLeaf, eyebrow: 'Step-by-Step Farm Guide', badge: 'Local Weather Connected', badgeTone: 'pill-emerald' },
-  { id: 'vision', label: 'Photo Soil Check', Icon: IconCamera, eyebrow: 'Camera Screening (Experimental)', badge: 'Daylight Photo Assist', badgeTone: 'pill-amber' },
-  { id: 'pgvector', label: 'Similar Farms Nearby', Icon: IconMapPin, eyebrow: 'Your Personal Soil Twins', badge: 'Account-Isolated Vector Index', badgeTone: 'pill-emerald' },
-  { id: 'batch', label: 'Lab Sheet Upload', Icon: IconUpload, eyebrow: 'Multi-Field Spreadsheets', badge: 'Ready for Spreadsheet', badgeTone: 'pill-emerald' },
-  { id: 'history', label: 'Past Farm Reports', Icon: IconFileText, eyebrow: 'Saved Records & Trend Charts', badge: 'Encrypted Private Archive', badgeTone: 'pill-info' },
-  { id: 'benchmarks', label: 'Forecast Accuracy', Icon: IconBadgeCheck, eyebrow: 'How Reliable Are Our Tips?', badge: '156 Countries Verified', badgeTone: 'pill-emerald' },
-  { id: 'security', label: 'Account & Safety', Icon: IconLock, eyebrow: 'QR MFA & Privacy Console', badge: 'Account Isolated', badgeTone: 'pill-emerald' }
+  { id: 'workbench', label: 'Soil Health Check', shortLabel: 'Soil Health', Icon: IconLeaf, eyebrow: 'Step-by-Step Farm Guide', badge: 'Local Weather Connected', badgeTone: 'pill-emerald' },
+  { id: 'vision', label: 'Photo Soil Check', shortLabel: 'Photo Check', Icon: IconCamera, eyebrow: 'Camera Screening (Experimental)', badge: 'Daylight Photo Assist', badgeTone: 'pill-amber' },
+  { id: 'pgvector', label: 'Similar Farms Nearby', shortLabel: 'Nearby Farms', Icon: IconMapPin, eyebrow: 'Your Personal Soil Twins', badge: 'Account-Isolated Vector Index', badgeTone: 'pill-emerald' },
+  { id: 'batch', label: 'Lab Sheet Upload', shortLabel: 'Lab Sheet', Icon: IconUpload, eyebrow: 'Multi-Field Spreadsheets', badge: 'Ready for Spreadsheet', badgeTone: 'pill-emerald' },
+  { id: 'history', label: 'Past Farm Reports', shortLabel: 'Past Reports', Icon: IconFileText, eyebrow: 'Saved Records & Trend Charts', badge: 'Encrypted Private Archive', badgeTone: 'pill-info' },
+  { id: 'benchmarks', label: 'Forecast Accuracy', shortLabel: 'Accuracy', Icon: IconBadgeCheck, eyebrow: 'How Reliable Are Our Tips?', badge: '156 Countries Verified', badgeTone: 'pill-emerald' },
+  { id: 'security', label: 'Account & Safety', shortLabel: 'Safety', Icon: IconLock, eyebrow: 'QR MFA & Privacy Console', badge: 'Account Isolated', badgeTone: 'pill-emerald' }
 ];
 
 export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
@@ -129,7 +129,11 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
     soilDepthCm: '',
     phMethod: '',
     phosphorusMethod: '',
-    labName: ''
+    labName: '',
+    irrigationSource: '',
+    waterEcDsM: '',
+    waterSar: '',
+    waterRscMeqL: ''
   });
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState(null);
@@ -480,6 +484,10 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
         phMethod: extendedLab.phMethod || null,
         phosphorusMethod: extendedLab.phosphorusMethod || null,
         labName: extendedLab.labName || null,
+        irrigationSource: extendedLab.irrigationSource || null,
+        waterEcDsM: optNum(extendedLab.waterEcDsM),
+        waterSar: optNum(extendedLab.waterSar),
+        waterRscMeqL: optNum(extendedLab.waterRscMeqL),
         generateAiAdvisory: true,
         language,
         currency,
@@ -758,44 +766,47 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
         </div>
       )}
 
-      {/* Mobile Drawer Backdrop */}
-      {mobileNavOpen && (
-        <div
-          className="sidebar-backdrop"
-          onClick={() => setMobileNavOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Fixed Full-Height Left Sidebar (Desktop) & Accessible Slide-Over Drawer (Mobile) */}
-      <aside className={`dash-sidebar ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Sidebar navigation">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      {/* Clean 2-Tier Sticky Emerald + Obsidian Portal Header (Zero Wrapping, Consistent Height Controls) */}
+      <header className="portal-header">
+        {/* Tier 1: Brand + Global Controls */}
+        <div className="portal-top-row">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+            >
+              {mobileNavOpen ? <IconX size={18} /> : <IconMenu size={18} />}
+            </button>
             <button
               type="button"
               onClick={onBackHome}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 6px', textAlign: 'left' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
             >
-              <TerraMindLogo size={36} />
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span className="font-display" style={{ fontWeight: 800, fontSize: 18, color: 'var(--text-strong)', lineHeight: 1.2 }}>
-                  TerraMind
-                </span>
-                <span style={{ fontSize: 11.5, color: 'var(--chrome)' }}>Farmer Portal</span>
-              </div>
+              <TerraMindLogo size={32} />
+              <span className="font-display" style={{ fontWeight: 800, fontSize: 17, letterSpacing: '0.06em', color: 'var(--text-strong)' }}>
+                TerraMind
+              </span>
             </button>
-            <button
-              type="button"
-              className="sidebar-close-btn"
-              aria-label="Close navigation menu"
-              onClick={() => setMobileNavOpen(false)}
+            <span
+              className="font-mono portal-desktop-nav"
+              style={{
+                fontSize: 10.5,
+                padding: '3px 10px',
+                borderRadius: 9999,
+                background: 'var(--primary-container)',
+                color: 'var(--on-primary-container)',
+                letterSpacing: '0.08em',
+                fontWeight: 600
+              }}
             >
-              <IconX size={16} />
-            </button>
+              FARMER PORTAL
+            </span>
           </div>
 
-          {/* Dual Pill Toggles: EN/اردو & PKR/USD */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: '0 4px' }}>
+          <div className="portal-utility-group">
             <div className="seg-pill" role="group" aria-label="Language">
               <button
                 type="button"
@@ -841,107 +852,144 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                 USD
               </button>
             </div>
-          </div>
 
-          <nav aria-label="Farmer Portal" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              className="portal-icon-btn"
+            >
+              {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
+            </button>
+
+            <span className="portal-divider portal-desktop-nav" aria-hidden="true" />
+
+            <div className="portal-user-pill">
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 9999,
+                  background: 'var(--secondary)',
+                  flexShrink: 0
+                }}
+                aria-hidden="true"
+              />
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-strong)', maxWidth: 165, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.fullName || 'Farmer & Advisor'}
+              </span>
+              <button
+                type="button"
+                onClick={logout}
+                aria-label="Sign Out"
+                title="Sign Out"
+                className="portal-signout-btn"
+              >
+                <IconLogOut size={13} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Tier 2: Full-Width Clean Single-Row Module Pill Navigation Bar (Desktop) */}
+        <div className="portal-nav-strip">
+          <div className="portal-nav-strip-inner">
+            <nav aria-label="Farmer Portal" className="portal-pill-nav">
+              {NAV_TABS.map((tab) => {
+                const TabIcon = tab.Icon;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-label={tab.label}
+                    title={tab.label}
+                    onClick={() => {
+                      handleTabSwitch(tab.id);
+                      setMobileNavOpen(false);
+                    }}
+                    className={`portal-pill-tab ${activeTab === tab.id ? 'active' : ''}`}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }} aria-hidden="true">
+                      <TabIcon size={14} />
+                    </span>
+                    <span>{tab.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <span className={`pill ${NAV_TABS.find((t) => t.id === activeTab)?.badgeTone || 'pill-emerald'}`} style={{ flexShrink: 0 }}>
+              <span className="status-dot" style={{ background: 'currentColor' }} />
+              {activeTab === 'workbench' && geoTelemetry
+                ? `Weather Live: ${geoTelemetry.resolved_location || 'Synced'}`
+                : NAV_TABS.find((t) => t.id === activeTab)?.badge}
+            </span>
+          </div>
+        </div>
+
+        {/* Collapsible Mobile Navigation Drawer */}
+        {mobileNavOpen && (
+          <nav aria-label="Mobile navigation" className="portal-mobile-drawer">
             {NAV_TABS.map((tab) => {
               const TabIcon = tab.Icon;
               return (
                 <button
-                  key={tab.id}
+                  key={`mob-${tab.id}`}
                   type="button"
                   onClick={() => {
                     handleTabSwitch(tab.id);
                     setMobileNavOpen(false);
                   }}
-                  className={`nav-item ${activeTab === tab.id ? 'active' : ''}`}
+                  className={`portal-pill-tab ${activeTab === tab.id ? 'active' : ''}`}
+                  style={{ justifyContent: 'flex-start', padding: '10px 14px', height: 'auto' }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }} aria-hidden="true">
-                    <TabIcon size={17} />
-                  </span>
+                  <TabIcon size={16} />
                   <span>{tab.label}</span>
                 </button>
               );
             })}
           </nav>
-        </div>
+        )}
+      </header>
 
-        <div style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ padding: '0 8px' }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-strong)' }}>
-              {user?.fullName || 'Farmer & Advisor'}
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--chrome)', wordBreak: 'break-all' }}>
-              {user?.email || user?.role || 'Farmer & Advisor'}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={logout}
-            className="btn btn-chrome"
-            style={{ width: '100%', padding: '8px 14px', fontSize: 12 }}
-          >
-            <IconLogOut size={15} />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Workspace Column with Sticky Accessible Header (Independently Scrollable!) */}
+      {/* Main Full-Width Bento Workspace */}
       <div className="dash-content-wrap">
-        <header className="dash-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              aria-label="Open navigation menu"
-              aria-expanded={mobileNavOpen}
-              onClick={() => setMobileNavOpen(true)}
-            >
-              <IconMenu size={20} />
-            </button>
+        <main className="dash-main">
+          {/* Active Module Context Banner */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 14,
+              marginBottom: 20,
+              paddingBottom: 14,
+              borderBottom: '1px solid var(--border)'
+            }}
+          >
             <div>
               <span className="micro-eyebrow">
                 {NAV_TABS.find((t) => t.id === activeTab)?.eyebrow || 'Farmer Portal'}
               </span>
-              <h1 className="font-display" style={{ fontSize: 'clamp(20px, 2.5vw, 26px)', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.2 }}>
+              <h1 className="font-display" style={{ fontSize: 'clamp(22px, 2.4vw, 27px)', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.2, marginTop: 4 }}>
                 {NAV_TABS.find((t) => t.id === activeTab)?.label || 'Soil Health Check'}
               </h1>
             </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+
             {activeTab === 'workbench' && (
               <button
                 type="button"
                 className="btn btn-crimson"
-                style={{ padding: '8px 16px', fontSize: 12.5 }}
+                style={{ padding: '9px 18px', fontSize: 13 }}
                 onClick={() => setShowInputModal(true)}
               >
                 <IconPlus size={15} />
                 <span>{result ? 'Edit / New Soil Test' : 'Enter Soil Test'}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="btn btn-chrome"
-              style={{ padding: '8px 11px' }}
-            >
-              {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
-            </button>
-            <span className={`pill ${NAV_TABS.find((t) => t.id === activeTab)?.badgeTone || 'pill-emerald'}`}>
-              <span className="status-dot" style={{ background: 'currentColor' }} />
-              {activeTab === 'workbench' && geoTelemetry
-                ? `Live Weather: ${geoTelemetry.resolved_location || 'Synced'}`
-                : NAV_TABS.find((t) => t.id === activeTab)?.badge}
-            </span>
           </div>
-        </header>
-
-      {/* Main Workspace Canvas */}
-      <main className="dash-main">
         {/* ==================== TAB 1: SOIL WORKBENCH ==================== */}
         {activeTab === 'workbench' && (
           <div>
@@ -1022,30 +1070,29 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                 <div className="soil-modal-panel">
                   <div className="soil-modal-header">
                     <div>
-                      <span className="micro-eyebrow" style={{ marginBottom: 4 }}>SOIL LABORATORY SLIP INPUT</span>
-                      <h2 className="font-display" style={{ fontSize: 21, fontWeight: 800, color: 'var(--text-strong)' }}>
+                      <span className="micro-eyebrow" style={{ marginBottom: 2 }}>SOIL LABORATORY SLIP INPUT</span>
+                      <h2 className="font-display" style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.2 }}>
                         Your Soil Test Numbers
                       </h2>
                     </div>
                     <button
                       type="button"
-                      className="btn btn-chrome"
-                      style={{ padding: '7px 10px' }}
+                      className="portal-icon-btn"
                       aria-label="Close soil input drawer"
                       onClick={() => setShowInputModal(false)}
                     >
-                      <IconX size={17} />
+                      <IconX size={16} />
                     </button>
                   </div>
 
                   <div className="soil-modal-body">
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                       {SOIL_PRESETS.map((preset) => (
                         <button
                           key={preset.name}
                           type="button"
                           className="btn btn-chrome"
-                          style={{ padding: '6px 12px', fontSize: '0.72rem' }}
+                          style={{ padding: '5px 10px', fontSize: '0.7rem' }}
                           onClick={() => setForm(preset.values)}
                         >
                           {preset.name}
@@ -1053,7 +1100,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                       ))}
                     </div>
 
-                    <form id="soil-input-form" onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <form id="soil-input-form" onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                     <div>
@@ -1113,7 +1160,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
                     <div>
                       <label className="field-label">Soil Texture</label>
                       <select className="select-dark" value={form.soilTexture} onChange={(e) => setForm({ ...form, soilTexture: e.target.value })}>
@@ -1124,6 +1171,18 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                       <label className="field-label">Cropping Season</label>
                       <select className="select-dark" value={form.season} onChange={(e) => setForm({ ...form, season: e.target.value })}>
                         {['Kharif', 'Rabi', 'Zaid', 'Perennial'].map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="field-label">Irrigation Source</label>
+                      <select className="select-dark" value={extendedLab.irrigationSource} onChange={(e) => setExtendedLab({ ...extendedLab, irrigationSource: e.target.value })}>
+                        <option value="">Unspecified</option>
+                        <option value="canal">Canal Irrigated</option>
+                        <option value="tubewell">Tubewell</option>
+                        <option value="conjunctive">Canal + Tubewell</option>
+                        <option value="drip">Drip</option>
+                        <option value="sprinkler">Sprinkler</option>
+                        <option value="rainfed">Rainfed (Barani)</option>
                       </select>
                     </div>
                   </div>
@@ -1161,7 +1220,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                           gap: 10
                         }}
                       >
-                        <div className="font-mono" style={{ fontSize: '0.66rem', color: '#fbbf24' }}>
+                        <div className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--accent-amber-text)' }}>
                           Leave blank if unmeasured — absent parameters remain explicit NULL (never treated as 0).
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
@@ -1211,6 +1270,18 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                           <div>
                             <label className="field-label">Depth (cm)</label>
                             <input type="number" step="1" min="5" max="300" placeholder="0–30" className="input-dark font-mono" value={extendedLab.soilDepthCm} onChange={(e) => setExtendedLab({ ...extendedLab, soilDepthCm: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className="field-label">Water ECw (dS/m)</label>
+                            <input type="number" step="0.1" min="0" max="20" placeholder="FAO-29 N/M" className="input-dark font-mono" value={extendedLab.waterEcDsM} onChange={(e) => setExtendedLab({ ...extendedLab, waterEcDsM: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className="field-label">Water SARw</label>
+                            <input type="number" step="0.1" min="0" max="60" placeholder="N/M" className="input-dark font-mono" value={extendedLab.waterSar} onChange={(e) => setExtendedLab({ ...extendedLab, waterSar: e.target.value })} />
+                          </div>
+                          <div>
+                            <label className="field-label">Water RSC (meq/L)</label>
+                            <input type="number" step="0.1" min="0" max="25" placeholder="WAPDA N/M" className="input-dark font-mono" value={extendedLab.waterRscMeqL} onChange={(e) => setExtendedLab({ ...extendedLab, waterRscMeqL: e.target.value })} />
                           </div>
                         </div>
                       </div>
@@ -2280,7 +2351,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                             </td>
                             <td className="font-mono">{(r.cv_accuracy_mean * 100).toFixed(2)}% ± {(r.cv_accuracy_std * 100).toFixed(2)}%</td>
                             <td className="font-mono" style={{ color: 'var(--text-strong)', fontWeight: 700 }}>{(r.test_accuracy * 100).toFixed(2)}%</td>
-                            <td className="font-mono" style={{ color: '#34d399', fontWeight: 700 }}>{(r.test_f1_macro * 100).toFixed(2)}%</td>
+                            <td className="font-mono" style={{ color: 'var(--accent-emerald-text)', fontWeight: 700 }}>{(r.test_f1_macro * 100).toFixed(2)}%</td>
                             <td className="font-mono" style={{ color: 'var(--muted)' }}>[{(r.ci_95_low * 100).toFixed(1)}%, {(r.ci_95_high * 100).toFixed(1)}%]</td>
                             <td className="font-mono">{r.inference_ms_per_sample} ms</td>
                           </tr>
@@ -2330,7 +2401,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
                       {mcpTools.tools.map((tool) => (
                         <div key={tool.name} style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 12, padding: 16 }}>
-                          <div className="font-mono" style={{ color: '#ff6b6a', fontSize: '0.82rem', fontWeight: 600, marginBottom: 6 }}>
+                          <div className="font-mono" style={{ color: 'var(--accent-emerald-text)', fontSize: '0.82rem', fontWeight: 600, marginBottom: 6 }}>
                             {tool.name}()
                           </div>
                           <div style={{ fontSize: '0.82rem', color: 'var(--chrome)' }}>{tool.description}</div>

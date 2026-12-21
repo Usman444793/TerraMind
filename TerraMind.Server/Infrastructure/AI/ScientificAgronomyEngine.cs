@@ -15,6 +15,8 @@ public static class ScientificAgronomyEngine
         "Reference benchmark prices (NFDC/PARC & Punjab Crop Reporting Service 2025-2026); " +
         "NOT a live mandi feed. Verify against local district market rates before procurement.";
     public const double UsdToPkr = 278.5;
+    private static readonly string[] SaTokens = ["pakistan", "punjab", "sindh", "kpk", "balochistan", "multan", "faisalabad", "lahore", "mardan", "badin", "chakwal", "gujranwala", "bahawalpur", "swat", "india", "bangladesh", "nepal", "south asia"];
+    private static readonly string[] UsEuTokens = ["usa", "united states", "iowa", "california", "texas", "kansas", "europe", "germany", "france", "uk", "netherlands", "spain"];
 
     private sealed record CropBench(
         double NReq, double P2O5Req, double K2OReq,
@@ -31,6 +33,9 @@ public static class ScientificAgronomyEngine
         ["mustard"]     = new(85,  45, 35, 6.0, 8.2, 4.5, 1.6, 680, 32, 65,  145, 55),
         ["sugarcane"]   = new(175, 85, 95, 5.8, 8.0, 1.7, 72.0, 38, 240, 295, 420, 260),
         ["cotton"]      = new(115, 55, 50, 6.0, 8.3, 7.7, 2.4, 780, 55, 145, 310, 95),
+        ["sorghum"]     = new(85,  40, 35, 6.0, 8.2, 6.8, 3.2, 230, 32,  70, 145, 55),
+        ["millet"]      = new(65,  35, 25, 6.0, 8.3, 6.0, 2.4, 255, 26,  55, 125, 48),
+        ["guar"]        = new(25,  40, 25, 6.4, 8.4, 8.8, 1.3, 620, 36,  45, 115, 45),
         ["chickpea"]    = new(25,  55, 35, 6.0, 8.0, 2.0, 1.4, 780, 68, 55,  145, 55),
         ["lentil"]      = new(25,  50, 30, 6.0, 8.0, 2.0, 1.2, 840, 64, 50,  140, 50),
         ["mungbean"]    = new(25,  45, 30, 6.2, 7.8, 1.8, 1.1, 880, 50, 65,  135, 50),
@@ -308,16 +313,65 @@ public static class ScientificAgronomyEngine
                 extended.Add("P-Zn Antagonism Alert: high soil Phosphorus suppresses Zinc uptake; apply ZERO DAP and prioritize ZnSO4.");
         }
 
-        // Climate & Hydrology Caveats (FAO-56, FAO EcoCrop)
+        // Climate & Hydrology Caveats (FAO-56, FAO EcoCrop, FAO-29 / WAPDA)
         var texLow = (s.SoilTexture ?? "").Trim().ToLowerInvariant();
+        var irrLow = (s.IrrigationSource ?? "").Trim().ToLowerInvariant();
+        bool confirmedIrrigated = irrLow is "canal" or "tubewell" or "conjunctive" or "drip" or "sprinkler";
         if (s.Rainfall >= 200.0 && texLow.Contains("clay"))
         {
             constraints.Add(new { axis = "Drainage & Hydrology", severity = "High", rule_id = "FAO-DRAIN-WATERLOG", diagnosis = $"High monsoon rainfall ({s.Rainfall:F0} mm) on Clay soil creates waterlogging/anoxia risk: provide surface drainage and favor flood-tolerant crops (rice)." });
             extended.Add($"Waterlogging & drainage risk: Clay soil under {s.Rainfall:F0} mm rainfall requires surface drainage.");
         }
-        else if (s.Rainfall <= 25.0)
+        else if (s.Rainfall <= 25.0 && !confirmedIrrigated)
         {
             constraints.Add(new { axis = "Moisture Regime", severity = "Moderate", rule_id = "FAO-MOIST-LIMITED", diagnosis = $"Moisture-limited / rainfed regime ({s.Rainfall:F0} mm rainfall): scale fertilizer conservatively unless irrigation is confirmed." });
+        }
+
+        // Irrigation Water Quality Evaluation (FAO-29 / WAPDA Pakistan Standards)
+        bool wqCrit = false, wqHigh = false, wqMod = false;
+        string wqStatus = "Not Measured";
+        if (s.WaterEcDsM.HasValue || s.WaterSar.HasValue || s.WaterRscMeqL.HasValue)
+        {
+            wqStatus = "Safe";
+            if (s.WaterEcDsM is > 3.0)
+            {
+                wqStatus = "Unsuitable / Hazardous"; wqCrit = true;
+                constraints.Add(new { axis = "Irrigation Water Salinity", severity = "Critical", rule_id = "FAO29-ECW-02", diagnosis = $"Severe irrigation water salinity (ECw {s.WaterEcDsM:F2} dS/m > 3.0, FAO-29): projects root-zone ECe ~{1.5 * s.WaterEcDsM:F1} dS/m; blend with canal water and restrict to salt-tolerant crops with leaching." });
+                reviewReasons.Add($"Severe irrigation water salinity (ECw {s.WaterEcDsM:F2} dS/m > 3.0) requires leaching/blending verification.");
+            }
+            else if (s.WaterEcDsM is >= 0.7)
+            {
+                if (wqStatus == "Safe") wqStatus = "Marginal / Slight-to-Moderate Restriction";
+                wqMod = true;
+                constraints.Add(new { axis = "Irrigation Water Salinity", severity = "Moderate", rule_id = "FAO29-ECW-01", diagnosis = $"Moderate irrigation water salinity (ECw {s.WaterEcDsM:F2} dS/m, FAO-29): apply periodic leaching fraction and prefer conjunctive canal blending." });
+            }
+            if (s.WaterSar is > 10.0)
+            {
+                wqStatus = "Unsuitable / Hazardous";
+                string sarwSev = s.WaterSar > 15.0 ? "Critical" : "High";
+                if (sarwSev == "Critical") wqCrit = true; else wqHigh = true;
+                constraints.Add(new { axis = "Irrigation Water Sodicity", severity = sarwSev, rule_id = "FAO29-SARW-02", diagnosis = $"High sodic irrigation water hazard (SARw {s.WaterSar:F1} > 10.0, FAO-29/WAPDA): install gypsum bed in watercourse or blend with canal water." });
+                reviewReasons.Add($"High sodic irrigation water (SARw {s.WaterSar:F1} > 10) threatens secondary soil sodification.");
+            }
+            else if (s.WaterSar is >= 6.0)
+            {
+                if (wqStatus == "Safe") wqStatus = "Marginal / Slight-to-Moderate Restriction";
+                wqMod = true;
+                constraints.Add(new { axis = "Irrigation Water Sodicity", severity = "Moderate", rule_id = "FAO29-SARW-01", diagnosis = $"Marginal sodic irrigation water (SARw {s.WaterSar:F1}, FAO-29): monitor topsoil infiltration and crusting." });
+            }
+            if (s.WaterRscMeqL is > 2.5)
+            {
+                wqStatus = "Unsuitable / Hazardous"; wqCrit = true;
+                constraints.Add(new { axis = "Irrigation Water Bicarbonate (RSC)", severity = "Critical", rule_id = "WAPDA-RSC-02", diagnosis = $"Unsuitable high-RSC irrigation water (RSC {s.WaterRscMeqL:F2} meq/L > 2.5, WAPDA/USDA): neutralize with gypsum (0.0861 kg/m³ per meq/L excess RSC)." });
+                reviewReasons.Add($"High-RSC irrigation water ({s.WaterRscMeqL:F2} meq/L > 2.5) requires gypsum neutralization or canal blending.");
+            }
+            else if (s.WaterRscMeqL is >= 1.25)
+            {
+                if (wqStatus == "Safe") wqStatus = "Marginal / Slight-to-Moderate Restriction";
+                wqMod = true;
+                constraints.Add(new { axis = "Irrigation Water Bicarbonate (RSC)", severity = "Moderate", rule_id = "WAPDA-RSC-01", diagnosis = $"Marginal RSC irrigation water ({s.WaterRscMeqL:F2} meq/L, 1.25–2.5 WAPDA watch band): blend with canal water and monitor soil pH/ESP." });
+            }
+            extended.Add($"Irrigation water quality ({(string.IsNullOrEmpty(irrLow) ? "measured" : irrLow)}): {wqStatus} (ECw={s.WaterEcDsM}, SARw={s.WaterSar}, RSC={s.WaterRscMeqL} meq/L).");
         }
         if (s.Temperature >= 40.0)
             constraints.Add(new { axis = "Thermal Stress", severity = "High", rule_id = "FAO-HEAT-STRESS", diagnosis = $"Extreme heat stress ({s.Temperature:F1}°C >= 40°C): prioritize heat-tolerant crops and early-morning irrigation." });
@@ -329,10 +383,18 @@ public static class ScientificAgronomyEngine
 
         if (!s.BoronMgKg.HasValue) missing.Add("Boron (mg/kg)");
         else if (s.BoronMgKg < 0.5) extended.Add($"Boron deficient ({s.BoronMgKg:F2} mg/kg < 0.5): apply Borax cautiously @ 5–8 kg/ha.");
-        else if (s.BoronMgKg > 2.0) extended.Add($"Boron toxicity risk ({s.BoronMgKg:F2} mg/kg > 2.0): avoid boron fertilizers and leach.");
+        else if (s.BoronMgKg > 2.0)
+        {
+            extended.Add($"Boron toxicity risk ({s.BoronMgKg:F2} mg/kg > 2.0): avoid boron fertilizers and leach.");
+            constraints.Add(new { axis = "Micronutrient Toxicity", severity = "High", rule_id = "FAO-B-TOXIC", diagnosis = $"Boron toxicity risk ({s.BoronMgKg:F2} mg/kg > 2.0): avoid boron fertilizers and leach with low-B water." });
+        }
 
         if (!s.BulkDensityGCm3.HasValue) missing.Add("Bulk Density (g/cm3)");
-        else if (s.BulkDensityGCm3 >= 1.60) extended.Add($"Compaction risk (Bulk Density {s.BulkDensityGCm3:F2} g/cm3 >= 1.60): deep chiseling advised.");
+        else if (s.BulkDensityGCm3 >= 1.60)
+        {
+            extended.Add($"Compaction risk (Bulk Density {s.BulkDensityGCm3:F2} g/cm3 >= 1.60): deep chiseling advised.");
+            constraints.Add(new { axis = "Physical Compaction", severity = "Moderate", rule_id = "FAO-BD-COMPACT", diagnosis = $"Root-zone compaction risk (Bulk Density {s.BulkDensityGCm3:F2} g/cm3 >= 1.60): subsoiling and organic matter advised." });
+        }
 
         if (s.Phosphorus < 20.0)
         {
@@ -346,17 +408,110 @@ public static class ScientificAgronomyEngine
         }
 
         if (!s.SoilDepthCm.HasValue) missing.Add("Soil Depth (cm)");
-        else if (s.SoilDepthCm < 10.0) extended.Add($"Very shallow sampling/root depth ({s.SoilDepthCm:F0} cm): verify effective root zone before planting deep crops.");
+        else if (s.SoilDepthCm < 10.0)
+        {
+            extended.Add($"Very shallow sampling/root depth ({s.SoilDepthCm:F0} cm): verify effective root zone before planting deep crops.");
+            constraints.Add(new { axis = "Rooting Depth", severity = "Moderate", rule_id = "FAO-DEPTH-SHALLOW", diagnosis = $"Very shallow effective soil depth ({s.SoilDepthCm:F0} cm < 10 cm): deep-rooted crops restricted." });
+        }
 
+        bool highClimateOrDrain = s.Temperature >= 40.0 || (s.Rainfall >= 200.0 && texLow.Contains("clay"));
         string overallRisk =
-            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical") ? "Critical" :
-            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent) ? "High" :
-            (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40) ? "Moderate" : "Low";
+            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical" || wqCrit) ? "Critical" :
+            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent || s.BoronMgKg is > 2.0 || highClimateOrDrain || s.Phosphorus < 20.0 || wqHigh) ? "High" :
+            (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40 || s.BulkDensityGCm3 is >= 1.60 || s.SoilDepthCm is < 10.0 || s.Temperature <= 5.0 || (s.Rainfall <= 25.0 && !confirmedIrrigated) || s.Nitrogen < 40.0 || s.Potassium < 30.0 || wqMod) ? "Moderate" : "Low";
+
+        bool anyNutrientDef =
+            s.Phosphorus < 20.0
+            || s.Potassium < 30.0
+            || (s.ZincMgKg is < 0.6)
+            || (s.IronMgKg is < 4.5)
+            || (s.BoronMgKg is < 0.5);
+        bool isBorderline =
+            (s.Ec is >= 3.5 and <= 4.5)
+            || (s.Sar is >= 11.5 and <= 14.5)
+            || (s.EspPct is >= 13.5 and <= 16.5);
+        bool mehlichCalcWarn = pMeth.Contains("mehlich") && (s.Ph >= 7.5 || s.CaCo3Pct is >= 5.0);
+
+        string diagnosticState =
+            (isHistosol || s.Ec > 10.0 || s.Ph > 9.8 || s.Ph < 3.8) ? "OUT_OF_DOMAIN" :
+            (plausibilityBlocked || sarEspInconsistent || mehlichCalcWarn || (suspectedSodic && !sodicityMeasured)) ? "EXPERT_REVIEW" :
+            (overallRisk == "Critical" || s.Ec >= 8.0 || confirmedSodic || s.Ph < 5.0 || s.Ph > 8.8) ? "SEVERE" :
+            (overallRisk == "High" || s.Ec >= 4.0 || s.Ph < 5.5 || anyNutrientDef || s.Nitrogen < 40.0 || s.OrganicCarbon < 0.40) ? "CONSTRAINED" :
+            (overallRisk == "Moderate" || isBorderline || sodicitySev == "Moderate" || salinitySev == "Low" || reactionSev is ("Low" or "Moderate") || s.OrganicCarbon < 0.75) ? "WATCH" :
+            "NORMAL";
+
+        var uncertaintySources = new List<string>();
+        if (!sodicityMeasured) uncertaintySources.Add("SAR and ESP not measured — sodicity status is unverified (never assumed zero).");
+        if (!s.CecCmolKg.HasValue) uncertaintySources.Add("CEC not measured — gypsum/lime buffering and nutrient retention capacity estimated.");
+        if (string.IsNullOrWhiteSpace(s.PhMethod)) uncertaintySources.Add("Soil pH extraction medium unspecified (assumed H2O; CaCl2 reads ~0.5 units lower).");
+        if (string.IsNullOrWhiteSpace(s.PhosphorusMethod)) uncertaintySources.Add("Phosphorus extraction method unspecified (assumed Olsen NaHCO3).");
+        if (sarEspInconsistent) uncertaintySources.Add("Measured SAR and ESP diverge beyond USDA Gapon equilibrium (>7.5% difference).");
+        if (isBorderline) uncertaintySources.Add("Key readings sit within ±10% of USDA classification cutoffs — lab error may shift class.");
+        if (plausibilityBlocked) uncertaintySources.Add("Data plausibility contradiction detected — chemical values require lab verification.");
+        if (isHistosol) uncertaintySources.Add("Organic Histosol/Peat soil (OC >= 12%) lies outside mineral-soil ML training domain.");
+
+        string geoDomainNote;
+        if (string.IsNullOrWhiteSpace(s.Region))
+        {
+            geoDomainNote = "Global generalization note: Cross-regional lab transfer varies by soil order & extraction method (South Asia WoSIS 64.9% vs USDA 80.3%); deterministic rules govern critical soil hazards.";
+        }
+        else
+        {
+            bool isSa = false, isUsEu = false;
+            foreach (var t in SaTokens)
+                if (s.Region.Contains(t, StringComparison.OrdinalIgnoreCase)) { isSa = true; break; }
+            if (!isSa)
+                foreach (var t in UsEuTokens)
+                    if (s.Region.Contains(t, StringComparison.OrdinalIgnoreCase)) { isUsEu = true; break; }
+            geoDomainNote = isSa
+                ? "South Asia regional calibration note: Tier 2 global lab transfer shows ~64.9% accuracy on South Asian WoSIS holdouts vs ~80.3% on USDA states; deterministic USDA/FAO/NFDC rules anchor safety & diagnoses until Tier 1 local lab retraining."
+                : isUsEu
+                    ? "Temperate US/EU domain note: Higher Tier 2 laboratory coverage (USDA SSURGO / EU LUCAS ~80.3% benchmark); verify local soil-test extraction method (Olsen vs Mehlich-3 vs Bray)."
+                    : "Global generalization note: Cross-regional lab transfer varies by soil order & extraction method (South Asia WoSIS 64.9% vs USDA 80.3%); deterministic rules govern critical soil hazards.";
+        }
+
+        double diagConf = 95.0
+            - (plausibilityBlocked ? 35.0 : 0.0)
+            - (isHistosol ? 30.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 25.0 : 0.0))
+            - (sarEspInconsistent ? 22.0 : 0.0)
+            - (!sodicityMeasured ? (12.0 + (s.Ph >= 8.5 ? 10.0 : 0.0)) : 0.0)
+            - (isBorderline ? 8.0 : 0.0)
+            - 1.5 * Math.Min(6, missing.Count);
+        diagConf = Math.Round(Math.Clamp(diagConf, 15.0, 96.0), 1);
+
+        double cropConf = 90.0
+            - ((plausibilityBlocked || isHistosol) ? 35.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 25.0 : 0.0))
+            - (s.Ec >= 12.0 ? 18.0 : 0.0)
+            - ((!sodicityMeasured && s.Ph >= 8.5) ? 10.0 : 0.0)
+            - (!s.SoilDepthCm.HasValue ? 6.0 : 0.0)
+            - (string.IsNullOrWhiteSpace(s.Region) ? 5.0 : 0.0)
+            - 1.5 * Math.Min(6, missing.Count);
+        cropConf = Math.Round(Math.Clamp(cropConf, 18.0, 94.0), 1);
+
+        double fertConf = 92.0
+            - ((plausibilityBlocked || isHistosol) ? 45.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 25.0 : 0.0))
+            - (mehlichCalcWarn ? 20.0 : 0.0)
+            - ((confirmedSodic && !s.CecCmolKg.HasValue) ? 15.0 : 0.0)
+            - (s.Ph < 5.5 ? 12.0 : 0.0)
+            - (string.IsNullOrWhiteSpace(s.PhosphorusMethod) ? 6.0 : 0.0)
+            - 2.0 * Math.Min(5, missing.Count);
+        fertConf = Math.Round(Math.Clamp(fertConf, 12.0, 94.0), 1);
+
+        var uncertaintyProfile = new
+        {
+            diagnosis_confidence_pct = diagConf,
+            crop_suitability_confidence_pct = cropConf,
+            fertilizer_confidence_pct = fertConf,
+            missing_information_count = missing.Count,
+            geographic_domain_note = geoDomainNote,
+            uncertainty_sources = uncertaintySources
+        };
 
         var payload = new Dictionary<string, object>
         {
             ["rule_engine_version"] = RuleEngineVersion,
             ["authority_standard"] = "USDA Handbook 60 / FAO Soils Bulletin / NFDC-PARC",
+            ["diagnostic_state"] = diagnosticState,
             ["primary_constraint_class"] = primaryClass,
             ["overall_risk_level"] = overallRisk,
             ["plausibility_blocked"] = plausibilityBlocked,
@@ -367,6 +522,7 @@ public static class ScientificAgronomyEngine
             ["constraints"] = constraints,
             ["extended_findings"] = extended,
             ["missing_parameters"] = missing,
+            ["uncertainty_profile"] = uncertaintyProfile,
             ["human_review_required"] = reviewReasons.Count > 0,
             ["human_review_reasons"] = reviewReasons
         };
@@ -381,7 +537,7 @@ public static class ScientificAgronomyEngine
         double UreaKgHa, double DapKgHa, double MopKgHa, double NFromDapKgHa,
         double FertAndAmendCostUsdHa, List<object> Amendments, object FullPrescriptionObject);
 
-    public static PrescriptionResult CalculatePrescription(AnalyzeSoilRequest s, string targetCrop, ConstraintSummary diag)
+    public static PrescriptionResult CalculatePrescription(AnalyzeSoilRequest s, string targetCrop, ConstraintSummary diag, bool includeTracePayload = true)
     {
         var bench = Benchmarks.GetValueOrDefault(targetCrop, Benchmarks["maize"]);
         bool blocked = (diag.Payload.TryGetValue("plausibility_blocked", out var pb) && pb is true)
@@ -419,7 +575,8 @@ public static class ScientificAgronomyEngine
         double mopKg = Math.Round(k2oGap / 0.60, 1);
 
         var amendments = new List<object>();
-        double limeT = 0, gypsumT = 0, compostT = 0, zincKg = 0;
+        double limeT = 0, gypsumT = 0, compostT = 0, zincKg = 0, ironKg = 0, boraxKg = 0;
+        string gypsumFormulaNote = "Not applicable (soil is non-sodic or gypsum withheld pending lab confirmation).";
 
         bool sarEspMismatch = diag.HumanReviewReasons.Any(r => r.Contains("mismatch", StringComparison.OrdinalIgnoreCase));
         if (s.Ph < 5.5)
@@ -444,11 +601,13 @@ public static class ScientificAgronomyEngine
             {
                 pureGr = Math.Round(0.00086 * (effEsp - 10.0) * s.CecCmolKg.Value * effDepth * effBd, 2);
                 gypsumT = Math.Round(pureGr / 0.75, 2);
+                gypsumFormulaNote = $"USDA Schoonover formula GR_pure = 0.00086 * ({effEsp:F1}-10) * {s.CecCmolKg.Value} * {effDepth:F0}cm * {effBd:F2} = {pureGr} t/ha pure ({gypsumT} t/ha @ 75% commercial purity)";
             }
             else
             {
                 pureGr = 3.0;
                 gypsumT = 4.0;
+                gypsumFormulaNote = "Provisional USDA/PARC sodic baseline (CEC missing; run lab GR test before application)";
             }
             amendments.Add(new
             {
@@ -479,10 +638,42 @@ public static class ScientificAgronomyEngine
             amendments.Add(new { material = "Zinc Sulfate (ZnSO4 33% Zn)", dosage = $"{zincKg} kg/ha basal application ({znTier})", quantity_kg_ha = zincKg, rule_id = "AMEND-ZN-NFDC" });
         }
 
+        if (s.IronMgKg.HasValue && s.IronMgKg < 4.5)
+        {
+            ironKg = 5.0;
+            amendments.Add(new { material = "Ferrous Sulfate Foliar Spray (0.5% FeSO4) / Fe-EDDHA Chelate", dosage = "0.5% FeSO4 foliar spray (2.5 kg/ha in 500 L water x 2 sprays @ 14-day interval = 5.0 kg/ha)", quantity_kg_ha = ironKg, rule_id = "AMEND-FE-NFDC" });
+        }
+
+        if (s.BoronMgKg.HasValue && s.BoronMgKg < 0.5)
+        {
+            boraxKg = 5.0;
+            amendments.Add(new { material = "Agricultural Borax (Na2B4O7·10H2O, 11% B)", dosage = "5.0 kg/ha uniform basal incorporation (narrow toxicity window — never exceed rate)", quantity_kg_ha = boraxKg, rule_id = "AMEND-B-NFDC" });
+        }
+
+        double waterGypsumT = 0;
+        if (s.WaterRscMeqL is > 2.5 && s.Ph >= 5.5)
+        {
+            double excessRsc = s.WaterRscMeqL.Value - 1.25;
+            double pureWaterGr = Math.Round(0.0861 * excessRsc * 5.0, 2);
+            waterGypsumT = Math.Round(pureWaterGr / 0.75, 2);
+            amendments.Add(new
+            {
+                material = "Watercourse Gypsum Bed / Tubewell RSC Neutralizer (CaSO4·2H2O, 75% purity)",
+                dosage = $"{pureWaterGr} t/ha pure ({waterGypsumT} t/ha @ 75% purity) per 500 mm seasonal tubewell irrigation",
+                pure_gypsum_t_ha = pureWaterGr,
+                commercial_gypsum_75pct_t_ha = waterGypsumT,
+                quantity_kg_ha = Math.Round(waterGypsumT * 1000.0, 0),
+                rule_id = "AMEND-GYPSUM-WATER"
+            });
+        }
+
         double fertCostUsd =
             ureaKg * 0.34 + dapKg * 0.86 + mopKg * 0.72 +
-            (limeT * 1000.0) * 0.055 + (gypsumT * 1000.0) * 0.032 +
-            (compostT * 1000.0) * 0.025 + zincKg * 2.40;
+            (limeT * 1000.0) * 0.055 + ((gypsumT + waterGypsumT) * 1000.0) * 0.032 +
+            (compostT * 1000.0) * 0.025 + zincKg * 2.40 + ironKg * 1.60 + boraxKg * 2.10;
+
+        if (!includeTracePayload)
+            return new PrescriptionResult(ureaKg, dapKg, mopKg, nFromDap, Math.Round(fertCostUsd, 2), amendments, null!);
 
         var texNorm = (s.SoilTexture ?? "loamy").Trim().ToLowerInvariant();
         string[] schedule = (texNorm.Contains("sand") || s.CecCmolKg is < 10.0)
@@ -503,6 +694,21 @@ public static class ScientificAgronomyEngine
                     $"2nd Top-Dress (50–55 DAS): 34% Urea ({Math.Round(ureaKg * 0.34, 1)} kg/ha)."
                 ];
 
+        var formulaTransparency = new
+        {
+            p_method_basis = (s.PhosphorusMethod ?? "").Contains("ab-dtpa", StringComparison.OrdinalIgnoreCase) ? "AB-DTPA (1.60x soil-P credit)" : "Olsen / Standard (1.15x soil-P credit)",
+            dap_formula = $"DAP (18-46-0) = max(0, {bench.P2O5Req} - {s.Phosphorus} * {pMult}) / 0.46 = {dapKg} kg/ha (credits {nFromDap} kg N/ha)",
+            urea_formula = $"Urea (46-0-0) = max(0, ({bench.NReq} - {s.Nitrogen} * 0.65) - {nFromDap} [DAP N] - {nFromOc} [OC>1% N]) / 0.46 = {ureaKg} kg/ha",
+            mop_formula = $"MOP (0-0-60) = max(0, {bench.K2OReq} - {s.Potassium} * 0.90) / 0.60 = {mopKg} kg/ha",
+            gypsum_formula = gypsumFormulaNote,
+            calcareous_p_fixation_note = (s.Ph >= 7.8 || s.CaCo3Pct is >= 5.0)
+                ? $"Calcareous/alkaline soil (pH {s.Ph:F2}, CaCO3 {s.CaCo3Pct}%): broadcast P experiences rapid Ca-phosphate fixation (recovery ~15–25%); band-place DAP 5 cm beside/below seed furrow."
+                : "Standard soil-P availability regime; incorporate DAP basally at sowing.",
+            lime_buffer_caveat = s.Ph < 5.5
+                ? "Provisional lime rate pending laboratory SMP/Sikora buffer pH test (soil texture & CEC govern buffering capacity)."
+                : null
+        };
+
         var obj = new
         {
             rule_engine_version = RuleEngineVersion,
@@ -521,6 +727,7 @@ public static class ScientificAgronomyEngine
             },
             commercial_fertilizers_kg_ha = new { urea_46_0_0 = ureaKg, dap_18_46_0 = dapKg, mop_0_0_60 = mopKg },
             soil_amendments = amendments,
+            formula_transparency = formulaTransparency,
             estimated_fertilizer_and_amendment_cost_usd_ha = Math.Round(fertCostUsd, 2),
             application_schedule = schedule,
             soil_constraints = diag.Payload
@@ -546,7 +753,7 @@ public static class ScientificAgronomyEngine
         foreach (var cand in topCrops.Take(3))
         {
             var cropKey = cand.Crop.ToLowerInvariant();
-            var rx = CalculatePrescription(s, cropKey, diag);
+            var rx = CalculatePrescription(s, cropKey, diag, includeTracePayload: false);
             if (!Benchmarks.TryGetValue(cropKey, out var bench))
             {
                 rows.Add(new Dictionary<string, object>

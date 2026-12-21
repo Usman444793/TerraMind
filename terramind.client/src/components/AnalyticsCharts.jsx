@@ -320,8 +320,8 @@ export function SoilHistoryTrendChart({ items }) {
         <svg viewBox={`0 0 ${w} ${h + 18}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="Soil health score trend across your personal samples">
           <defs>
             <linearGradient id="tmHealthGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#DC2626" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#DC2626" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#047857" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#34D399" stopOpacity="0.03" />
             </linearGradient>
           </defs>
           {[0, 50, 100].map((v) => {
@@ -336,7 +336,7 @@ export function SoilHistoryTrendChart({ items }) {
             );
           })}
           {areaPath && <path d={areaPath} fill="url(#tmHealthGrad)" />}
-          {points.length > 1 && <path d={linePath} fill="none" stroke="#EF4444" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+          {points.length > 1 && <path d={linePath} fill="none" stroke="#34D399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
           {points.map((p, idx) => (
             <g key={idx}>
               <circle cx={p.x} cy={p.y} r="4.2" fill="#22C55E" stroke="var(--surface-container)" strokeWidth="1.5" />

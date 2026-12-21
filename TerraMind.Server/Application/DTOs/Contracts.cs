@@ -131,6 +131,13 @@ public sealed class AnalyzeSoilRequest
     [StringLength(64)] public string? PhosphorusMethod { get; set; }
     [StringLength(64)] public string? PotassiumMethod { get; set; }
     [StringLength(80)] public string? DataProvenance { get; set; }
+
+    // Irrigation Source & Water Quality (FAO Irrigation & Drainage Paper 29 / WAPDA Standards)
+    [RegularExpression("^(canal|tubewell|conjunctive|drip|sprinkler|rainfed)$")]
+    public string? IrrigationSource { get; set; }
+    [Range(0, 20)] public double? WaterEcDsM { get; set; }
+    [Range(0, 60)] public double? WaterSar { get; set; }
+    [Range(0, 25)] public double? WaterRscMeqL { get; set; }
 }
 
 public sealed class AgronomistApprovalRequest
@@ -204,8 +211,15 @@ public sealed class AiCropCandidate
 {
     [JsonPropertyName("crop")] public string Crop { get; set; } = string.Empty;
     [JsonPropertyName("confidence")] public double Confidence { get; set; }
+    [JsonPropertyName("absolute_suitability_pct")] public double? AbsoluteSuitabilityPct { get; set; }
+    [JsonPropertyName("tie_band")] public string? TieBand { get; set; }
     [JsonPropertyName("rank")] public int Rank { get; set; }
     [JsonPropertyName("is_provisional")] public bool IsProvisional { get; set; }
+    [JsonPropertyName("scientific_name")] public string? ScientificName { get; set; }
+    [JsonPropertyName("primary_limiting_factor")] public string? PrimaryLimitingFactor { get; set; }
+    [JsonPropertyName("evidence_level")] public string? EvidenceLevel { get; set; }
+    [JsonPropertyName("threshold_source")] public string? ThresholdSource { get; set; }
+    [JsonPropertyName("suitability_factors")] public Dictionary<string, double>? SuitabilityFactors { get; set; }
 }
 public sealed class AiShapAttribution
 {

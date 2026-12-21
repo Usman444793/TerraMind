@@ -37,6 +37,9 @@ CROP_URDU_NAMES: dict[str, str] = {
     "barley": "جو",
     "mustard": "سرسوں",
     "sugarcane": "گنا",
+    "sorghum": "جوار",
+    "millet": "باجرہ",
+    "guar": "گوارا",
     "coffee": "کافی",
 }
 FERTILITY_URDU: dict[str, str] = {
@@ -81,6 +84,7 @@ def _run_mcp_grounding_bundle(
         cec_cmol_kg=soil_input.get("cec_cmol_kg"),
         zinc_mg_kg=soil_input.get("zinc_mg_kg"),
         iron_mg_kg=soil_input.get("iron_mg_kg"),
+        boron_mg_kg=soil_input.get("boron_mg_kg"),
         caco3_pct=soil_input.get("caco3_pct"),
         bulk_density_g_cm3=soil_input.get("bulk_density_g_cm3"),
         soil_depth_cm=soil_input.get("soil_depth_cm"),
@@ -89,6 +93,11 @@ def _run_mcp_grounding_bundle(
         rainfall=float(soil_input["rainfall"]) if soil_input.get("rainfall") is not None else None,
         ph_method=soil_input.get("ph_method"),
         p_method=soil_input.get("p_method"),
+        region=soil_input.get("region"),
+        irrigation_source=soil_input.get("irrigation_source"),
+        water_ec_ds_m=soil_input.get("water_ec_ds_m"),
+        water_sar=soil_input.get("water_sar"),
+        water_rsc_meq_l=soil_input.get("water_rsc_meq_l"),
     )
     tool_trace.append({
         "mcp_server": "TerraMind-Agronomy-MCP",

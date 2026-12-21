@@ -250,6 +250,39 @@ CROP_PROFILES: dict[str, dict[str, Any]] = {
         "water_need": "High (1500-2200 mm)",
         "key_notes": "Prefers acidic volcanic/silty soils rich in organic carbon (>1.0%) and shade-grown microclimates.",
     },
+    "sorghum": {
+        "scientific_name": "Sorghum bicolor",
+        "optimal_N": (65, 100),
+        "optimal_P": (30, 50),
+        "optimal_K": (25, 45),
+        "optimal_ph": (6.0, 8.2),
+        "max_ec": 6.8,
+        "season": "Kharif (Semi-Arid)",
+        "water_need": "Low-Moderate (300-550 mm)",
+        "key_notes": "Heat-, drought-, and salt-tolerant Kharif cereal (Maas-Hoffman ECt=6.8 dS/m) ideal for rainfed and marginal plains.",
+    },
+    "millet": {
+        "scientific_name": "Pennisetum glaucum",
+        "optimal_N": (50, 80),
+        "optimal_P": (25, 40),
+        "optimal_K": (20, 35),
+        "optimal_ph": (6.0, 8.3),
+        "max_ec": 6.0,
+        "season": "Kharif (Arid Sandy)",
+        "water_need": "Very Low (200-400 mm)",
+        "key_notes": "Deep-rooted arid-zone pearl millet thriving in sandy Thal/Thar soils under extreme heat.",
+    },
+    "guar": {
+        "scientific_name": "Cyamopsis tetragonoloba",
+        "optimal_N": (15, 30),
+        "optimal_P": (30, 50),
+        "optimal_K": (20, 35),
+        "optimal_ph": (6.4, 8.4),
+        "max_ec": 8.8,
+        "season": "Kharif / Zaid (Arid Legume)",
+        "water_need": "Very Low (200-350 mm)",
+        "key_notes": "Highly salt-tolerant (ECt=8.8 dS/m) nitrogen-fixing desert legume suited to Cholistan/Thar sandy soils.",
+    },
 }
 def lookup_crop_agronomy_profile(crop_name: str) -> dict[str, Any]:
     """Retrieve peer-reviewed FAO/ICAR optimal physicochemical envelope for a target crop."""
@@ -282,6 +315,7 @@ def calculate_fertilizer_prescription(
     cec_cmol_kg: float | None = None,
     zinc_mg_kg: float | None = None,
     iron_mg_kg: float | None = None,
+    boron_mg_kg: float | None = None,
     caco3_pct: float | None = None,
     bulk_density_g_cm3: float | None = None,
     soil_depth_cm: float | None = None,
@@ -290,6 +324,11 @@ def calculate_fertilizer_prescription(
     rainfall: float | None = None,
     ph_method: str | None = None,
     p_method: str | None = None,
+    region: str | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
+    water_sar: float | None = None,
+    water_rsc_meq_l: float | None = None,
 ) -> dict[str, Any]:
     """
     Calculate traceable, NFDC/PARC-aligned fertilizer & soil amendment prescription (kg/ha).
@@ -310,6 +349,7 @@ def calculate_fertilizer_prescription(
         cec_cmol_kg=cec_cmol_kg,
         zinc_mg_kg=zinc_mg_kg,
         iron_mg_kg=iron_mg_kg,
+        boron_mg_kg=boron_mg_kg,
         caco3_pct=caco3_pct,
         bulk_density_g_cm3=bulk_density_g_cm3,
         soil_depth_cm=soil_depth_cm,
@@ -318,6 +358,11 @@ def calculate_fertilizer_prescription(
         rainfall=rainfall,
         ph_method=ph_method,
         p_method=p_method,
+        region=region,
+        irrigation_source=irrigation_source,
+        water_ec_ds_m=water_ec_ds_m,
+        water_sar=water_sar,
+        water_rsc_meq_l=water_rsc_meq_l,
     )
     # Preserve backward-compatible elemental_targets_kg_ha key alongside full scientific audit block
     bal = rx["nutrient_balance_kg_ha"]

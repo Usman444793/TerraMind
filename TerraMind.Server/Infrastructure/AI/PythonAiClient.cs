@@ -94,7 +94,11 @@ public sealed class PythonAiClient : IPythonAiClient
         ph_method = s.PhMethod,
         p_method = s.PhosphorusMethod,
         k_method = s.PotassiumMethod,
-        data_provenance = s.DataProvenance
+        data_provenance = s.DataProvenance,
+        irrigation_source = s.IrrigationSource,
+        water_ec_ds_m = s.WaterEcDsM,
+        water_sar = s.WaterSar,
+        water_rsc_meq_l = s.WaterRscMeqL
     };
     public async Task<AiPredictionResponse> PredictAsync(AnalyzeSoilRequest sample, CancellationToken ct = default)
     {
@@ -863,7 +867,8 @@ public sealed class PythonAiClient : IPythonAiClient
             ? "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"
             : (diag.HumanReviewRequired ? "HUMAN_REVIEW_RECOMMENDED" : "STANDARD_BENCHMARK");
 
-        var topCrops = EcoCropSqiEngine.EvaluateEcoCropTop3(s, isProvisional);
+        var (topCrops, cropEvalSummary) = EcoCropSqiEngine.EvaluateEcoCropDetailed(s, isProvisional);
+        diag.Payload["crop_evaluation_summary"] = cropEvalSummary;
 
         var shapList = new List<AiShapAttribution>
         {
@@ -910,6 +915,7 @@ public sealed class PythonAiClient : IPythonAiClient
                 ["crop_model"] = "TerraMind-AgronomyEngine-Fallback",
                 ["fertility_model"] = "TerraMind-AgronomyEngine-Fallback",
                 ["rule_engine_version"] = ScientificAgronomyEngine.RuleEngineVersion,
+                ["crop_kb_version"] = EcoCropSqiEngine.CropKbVersion,
                 ["inference_ms"] = 1.2,
                 ["ood_status"] = isOod ? "Out-of-Distribution Warning" : "In-Domain Verified"
             }

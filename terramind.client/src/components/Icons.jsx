@@ -2,16 +2,15 @@ export function TerraMindLogo({ size = 36 }) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width={size} height={size} style={{ display: 'block', flexShrink: 0 }} aria-hidden="true">
       <defs>
-        <linearGradient id="tmCrimsonGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FF2B2A" />
-          <stop offset="100%" stopColor="#9A0D0C" />
+        <linearGradient id="tmEmeraldGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#059669" />
+          <stop offset="100%" stopColor="#047857" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="14" fill="#080808" />
-      <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#CDCBCA" strokeOpacity="0.24" strokeWidth="2" />
-      <rect x="14" y="15" width="36" height="9" rx="3" fill="url(#tmCrimsonGlow)" />
-      <rect x="27" y="21" width="10" height="29" rx="3" fill="#F4F3F2" />
-      <circle cx="48" cy="46" r="4" fill="#D41514" />
+      <circle cx="32" cy="32" r="30" fill="url(#tmEmeraldGlow)" />
+      <circle cx="32" cy="32" r="29" fill="none" stroke="#34D399" strokeOpacity="0.45" strokeWidth="2" />
+      <path d="M30 47C22 47 17 40 19 31C21 21 31 15 46 15C46 30 41 47 30 47Z" fill="none" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M18 47C22 40 28 33 38 25" fill="none" stroke="#A7F3D0" strokeWidth="3.2" strokeLinecap="round" />
     </svg>
   );
 }

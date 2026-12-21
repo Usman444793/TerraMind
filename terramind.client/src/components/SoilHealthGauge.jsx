@@ -1,6 +1,17 @@
+import { useState } from 'react';
 import { getFertilityPillClass } from '../utils/fertilityStyle';
 
+const DIAGNOSTIC_STATE_STYLES = {
+  NORMAL: { label: 'NORMAL', bg: 'rgba(16,185,129,0.14)', border: 'rgba(16,185,129,0.45)', color: 'var(--accent-emerald-text)' },
+  WATCH: { label: 'WATCH', bg: 'rgba(59,130,246,0.14)', border: 'rgba(59,130,246,0.45)', color: 'var(--info)' },
+  CONSTRAINED: { label: 'CONSTRAINED', bg: 'rgba(245,158,11,0.14)', border: 'rgba(245,158,11,0.45)', color: 'var(--accent-amber-text)' },
+  SEVERE: { label: 'SEVERE', bg: 'rgba(212,21,20,0.14)', border: 'rgba(212,21,20,0.50)', color: 'var(--accent-crimson-text)' },
+  EXPERT_REVIEW: { label: 'EXPERT REVIEW', bg: 'rgba(212,21,20,0.18)', border: 'rgba(212,21,20,0.60)', color: 'var(--accent-crimson-text)' },
+  OUT_OF_DOMAIN: { label: 'OUT OF DOMAIN', bg: 'rgba(147,51,234,0.16)', border: 'rgba(147,51,234,0.55)', color: '#c084fc' }
+};
+
 export function SoilHealthGauge({ sample }) {
+  const [showAllExcluded, setShowAllExcluded] = useState(false);
   const score = Math.max(0, Math.min(100, Number(sample?.soilHealthScore ?? 0)));
   const radius = 62;
   const circumference = 2 * Math.PI * radius;
@@ -11,6 +22,11 @@ export function SoilHealthGauge({ sample }) {
 
   const topCrops = Array.isArray(sample?.topCrops) ? sample.topCrops : [];
   const sc = sample?.soilConstraints || null;
+  const diagState = sc?.diagnostic_state || null;
+  const diagBadge = diagState ? (DIAGNOSTIC_STATE_STYLES[diagState] || DIAGNOSTIC_STATE_STYLES.WATCH) : null;
+  const cropSummary = sc?.crop_evaluation_summary || null;
+  const excludedCrops = Array.isArray(cropSummary?.excluded_crops) ? cropSummary.excluded_crops : [];
+  const uncertainty = sc?.uncertainty_profile || null;
   const isProvisional =
     sample?.recommendationStatus === 'PROVISIONAL_REQUIRES_EXPERT_VERIFICATION' ||
     Boolean(sample?.agronomistReviewRequired);
@@ -25,7 +41,7 @@ export function SoilHealthGauge({ sample }) {
             borderRadius: 10,
             background: 'rgba(212,21,20,0.14)',
             border: '1px solid rgba(212,21,20,0.55)',
-            color: '#ffb4b4',
+            color: 'var(--accent-crimson-text)',
             fontSize: '0.79rem',
             lineHeight: 1.5
           }}
@@ -47,9 +63,29 @@ export function SoilHealthGauge({ sample }) {
             {sample.qcStatus ? ` • QC: ${sample.qcStatus}` : ''}
           </div>
         </div>
-        <span className={getFertilityPillClass(sample.fertilityClass)}>
-          {sample.fertilityClass} ({((sample.fertilityConfidence || 0) * 100).toFixed(1)}%)
-        </span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          {diagBadge && (
+            <span
+              className="font-mono"
+              title="TerraMind V2 6-State Scientific Diagnostic Gate"
+              style={{
+                padding: '5px 10px',
+                borderRadius: 999,
+                fontSize: '0.67rem',
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                background: diagBadge.bg,
+                border: `1px solid ${diagBadge.border}`,
+                color: diagBadge.color
+              }}
+            >
+              STATE: {diagBadge.label}
+            </span>
+          )}
+          <span className={getFertilityPillClass(sample.fertilityClass)}>
+            {sample.fertilityClass} ({((sample.fertilityConfidence || 0) * 100).toFixed(1)}%)
+          </span>
+        </div>
       </div>
 
       {/* Multi-Axis Scientific Soil Constraint Strip (Acidity vs Salinity vs Sodicity) */}
@@ -134,20 +170,36 @@ export function SoilHealthGauge({ sample }) {
         {/* Top-3 Recommended Crops */}
         <div>
           <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--chrome)', marginBottom: 12, fontWeight: 600 }}>
-            Top-3 Crop Suitability Rankings {isProvisional ? '(Provisional Only)' : '(Model Benchmark Score)'}
+            Top-3 Crop Suitability {isProvisional ? '(Provisional Only)' : '(Absolute Biophysical Score)'}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {topCrops.map((c, idx) => {
-              const pct = Math.min(100, Math.max(2, Number(c.confidence || 0) * 100));
+              const absSuit = c.absolute_suitability_pct != null ? Number(c.absolute_suitability_pct) : Number(c.confidence || 0) * 100;
+              const pct = Math.min(100, Math.max(2, absSuit));
               const isPrimary = idx === 0;
               return (
                 <div key={c.crop}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: '0.88rem' }}>
-                    <span style={{ fontWeight: isPrimary ? 700 : 500, color: isPrimary ? 'var(--text-strong)' : 'var(--chrome)', textTransform: 'capitalize' }}>
-                      #{c.rank || idx + 1} {c.crop} {c.is_provisional ? '• Provisional' : ''}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 5, fontSize: '0.88rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: isPrimary ? 700 : 500, color: isPrimary ? 'var(--text-strong)' : 'var(--chrome)', textTransform: 'capitalize', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span>#{c.rank || idx + 1} {c.crop} {c.is_provisional ? '• Provisional' : ''}</span>
+                      {c.tie_band && (
+                        <span
+                          className="font-mono"
+                          style={{
+                            fontSize: '0.6rem',
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: c.tie_band.includes('Tie') ? 'var(--amber-soft)' : 'var(--primary-container)',
+                            color: c.tie_band.includes('Tie') ? 'var(--on-warning-container)' : 'var(--on-primary-container)',
+                            textTransform: 'none'
+                          }}
+                        >
+                          {c.tie_band}
+                        </span>
+                      )}
                     </span>
-                    <span className="font-mono" style={{ color: isPrimary ? 'var(--accent-crimson-text)' : 'var(--chrome)', fontWeight: 600 }}>
-                      {pct.toFixed(1)}%
+                    <span className="font-mono" style={{ color: isPrimary ? 'var(--accent-emerald-text)' : 'var(--chrome)', fontWeight: 600 }}>
+                      {pct.toFixed(1)}% suit.
                     </span>
                   </div>
                   <div style={{ height: 8, background: 'var(--track-bg)', borderRadius: 99, overflow: 'hidden', border: '1px solid var(--border)' }}>
@@ -157,15 +209,20 @@ export function SoilHealthGauge({ sample }) {
                         height: '100%',
                         borderRadius: 99,
                         background: isPrimary
-                          ? 'linear-gradient(90deg, #D41514, #ff4745)'
-                          : 'linear-gradient(90deg, #52525b, #a1a1aa)',
+                          ? 'linear-gradient(90deg, #047857, #34D399)'
+                          : 'linear-gradient(90deg, #334155, #64748B)',
                         transition: 'width 0.6s ease'
                       }}
                     />
                   </div>
                   {c.suitability_factors && (
                     <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)', marginTop: 4 }}>
-                      Salinity Yield {(Number(c.suitability_factors.maas_hoffman_salinity_yield || 0) * 100).toFixed(0)}% • pH {(Number(c.suitability_factors.ph_niche_match || 0) * 100).toFixed(0)}% • Climate {(Number(c.suitability_factors.temperature_niche_match || 0) * 100).toFixed(0)}% • NPK {(Number(c.suitability_factors.nutrient_supply_fit || 0) * 100).toFixed(0)}%
+                      Salinity {(Number(c.suitability_factors.maas_hoffman_salinity_yield || 0) * 100).toFixed(0)}% • pH {(Number(c.suitability_factors.ph_niche_match || 0) * 100).toFixed(0)}% • Climate {(Number(c.suitability_factors.temperature_niche_match || 0) * 100).toFixed(0)}% • NPK {(Number(c.suitability_factors.nutrient_supply_fit || 0) * 100).toFixed(0)}%
+                    </div>
+                  )}
+                  {c.primary_limiting_factor && (
+                    <div className="font-mono" style={{ fontSize: '0.61rem', color: 'var(--accent-amber-text)', marginTop: 2 }}>
+                      Limiting: {c.primary_limiting_factor}
                     </div>
                   )}
                 </div>
@@ -174,6 +231,50 @@ export function SoilHealthGauge({ sample }) {
           </div>
         </div>
       </div>
+
+      {/* Workstream C: Explicit Excluded Crops & Biophysical Reasons */}
+      {excludedCrops.length > 0 && (
+        <div
+          style={{
+            marginTop: 16,
+            padding: '10px 12px',
+            borderRadius: 10,
+            background: 'var(--card-inner)',
+            border: '1px solid var(--border)'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <span className="font-mono" style={{ fontSize: '0.63rem', color: 'var(--accent-amber-text)', fontWeight: 700 }}>
+              EXCLUDED CROPS &amp; WHY ({excludedCrops.length}) • {cropSummary?.crop_kb_version || 'TM-CROP-KB-2.2.0'}
+            </span>
+            {excludedCrops.length > 3 && (
+              <button
+                type="button"
+                onClick={() => setShowAllExcluded((v) => !v)}
+                className="font-mono"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--info)',
+                  fontSize: '0.63rem',
+                  cursor: 'pointer',
+                  padding: 0
+                }}
+              >
+                {showAllExcluded ? 'Show fewer' : `Show all ${excludedCrops.length}`}
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {(showAllExcluded ? excludedCrops : excludedCrops.slice(0, 3)).map((ex, idx) => (
+              <div key={`${ex.crop}-${idx}`} style={{ fontSize: '0.72rem', color: 'var(--muted)', lineHeight: 1.4 }}>
+                <strong style={{ color: 'var(--text-strong)', textTransform: 'capitalize' }}>{ex.crop}</strong>{' '}
+                <span className="font-mono" style={{ fontSize: '0.64rem', color: 'var(--accent-crimson-text)' }}>[{ex.limiting_axis}]</span>: {ex.reason}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {sc?.sqi_breakdown?.components && (
         <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
@@ -201,6 +302,34 @@ export function SoilHealthGauge({ sample }) {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Workstream G: Decomposed Uncertainty & Regional Calibration Disclosure */}
+      {uncertainty && (
+        <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+          <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)', marginBottom: 6 }}>
+            DECOMPOSED SCIENTIFIC CONFIDENCE &amp; REGIONAL CALIBRATION
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, marginBottom: 6 }}>
+            {[
+              ['Diagnosis', uncertainty.diagnosis_confidence_pct],
+              ['Crop Fit', uncertainty.crop_suitability_confidence_pct],
+              ['Fertilizer', uncertainty.fertilizer_confidence_pct]
+            ].map(([lbl, pct]) => (
+              <div key={lbl} style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 8, padding: '5px 8px' }}>
+                <div className="font-mono" style={{ fontSize: '0.58rem', color: 'var(--muted)' }}>{lbl}</div>
+                <div className="font-mono" style={{ fontSize: '0.76rem', fontWeight: 700, color: Number(pct) >= 75 ? 'var(--accent-emerald-text)' : Number(pct) >= 55 ? 'var(--accent-amber-text)' : 'var(--accent-crimson-text)' }}>
+                  {pct}%
+                </div>
+              </div>
+            ))}
+          </div>
+          {uncertainty.geographic_domain_note && (
+            <div style={{ fontSize: '0.7rem', color: 'var(--muted)', lineHeight: 1.4 }}>
+              {uncertainty.geographic_domain_note}
+            </div>
+          )}
         </div>
       )}
 

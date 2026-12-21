@@ -230,7 +230,7 @@ public sealed class PgVectorAndEncryptionIntegrationTests
             Ph = 7.5, Ec = 1.0, OrganicCarbon = 1.0, Sar = 3, EspPct = 4, SoilTexture = "Loamy", Season = "Kharif"
         });
         Assert.That(new[] { "wheat", "barley", "chickpea", "mustard", "lentil" }, Does.Contain(rabi.TopCrops[0].Crop));
-        Assert.That(new[] { "maize", "rice", "cotton", "sugarcane" }, Does.Contain(kharif.TopCrops[0].Crop));
+        Assert.That(new[] { "maize", "rice", "cotton", "sugarcane", "sorghum", "millet", "guar" }, Does.Contain(kharif.TopCrops[0].Crop));
     }
 
     [Test]
@@ -284,5 +284,231 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         var rxLow = ScientificAgronomyEngine.CalculatePrescription(reqLowOc, "maize", ScientificAgronomyEngine.ClassifySoilConstraints(reqLowOc));
         var rxHigh = ScientificAgronomyEngine.CalculatePrescription(reqHighOc, "maize", ScientificAgronomyEngine.ClassifySoilConstraints(reqHighOc));
         Assert.That(rxLow.UreaKgHa, Is.GreaterThan(rxHigh.UreaKgHa));
+    }
+
+    [Test]
+    public void V2Phase1_ScientificIntelligence_MirroredIdenticallyInDotNetEngine()
+    {
+        // 1. 3-Stage Crop Engine + Explicit Exclusion Reasons (Salinity + Shallow Depth + AEZ)
+        var salPred = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Region = "Punjab, Pakistan", Nitrogen = 60, Phosphorus = 40, Potassium = 60,
+            Temperature = 16, Humidity = 55, Ph = 8.1, Rainfall = 30, Ec = 12.0,
+            OrganicCarbon = 0.7, SoilTexture = "Loamy", Season = "Rabi", Sar = 6, EspPct = 7
+        });
+        var salJson = System.Text.Json.JsonSerializer.Serialize(salPred.SoilConstraints);
+        Assert.That(salJson, Does.Contain(EcoCropSqiEngine.CropKbVersion));
+        Assert.That(salJson, Does.Contain("excluded_crops"));
+        Assert.That(salJson, Does.Contain("chickpea"));
+        Assert.That(salPred.TopCrops[0].PrimaryLimitingFactor, Is.Not.Null.And.Not.Empty);
+        Assert.That(salPred.TopCrops[0].AbsoluteSuitabilityPct, Is.Not.Null.And.InRange(1.0, 100.0));
+        Assert.That(salPred.TopCrops[0].TieBand, Is.Not.Null.And.Not.Empty);
+
+        // Normal Rabi loam must include Wheat in Top-3 & hot arid Kharif must surface Pakistan arid crops (sorghum/millet/guar)
+        var rabiNorm = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Region = "Faisalabad, Punjab, Pakistan", Nitrogen = 65, Phosphorus = 38, Potassium = 60,
+            Temperature = 16, Humidity = 55, Ph = 7.2, Rainfall = 25, Ec = 0.9,
+            OrganicCarbon = 0.85, SoilTexture = "Loamy", Season = "Rabi", Sar = 2, EspPct = 2
+        });
+        Assert.That(rabiNorm.TopCrops.Select(c => c.Crop), Does.Contain("wheat"));
+
+        var aridKharif = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Region = "Bahawalpur, Punjab, Pakistan", Nitrogen = 28, Phosphorus = 18, Potassium = 45,
+            Temperature = 39, Humidity = 32, Ph = 8.1, Rainfall = 14, Ec = 4.2,
+            OrganicCarbon = 0.25, SoilTexture = "Sandy", Season = "Kharif", Sar = 4, EspPct = 4.5
+        });
+        Assert.That(aridKharif.TopCrops.Select(c => c.Crop).Any(c => c is "guar" or "millet" or "sorghum"), Is.True);
+
+        var shallowPred = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Region = "Punjab, Pakistan", Nitrogen = 60, Phosphorus = 40, Potassium = 60,
+            Temperature = 30, Humidity = 65, Ph = 7.4, Rainfall = 90, Ec = 0.9,
+            OrganicCarbon = 0.8, SoilTexture = "Loamy", Season = "Kharif", SoilDepthCm = 8.0, Sar = 2, EspPct = 2
+        });
+        var shallowJson = System.Text.Json.JsonSerializer.Serialize(shallowPred.SoilConstraints);
+        Assert.That(shallowJson, Does.Contain("Rooting Depth"));
+        Assert.That(shallowJson, Does.Contain("Agro-Ecological Zone"));
+
+        // 2. Formal 6-state diagnostic_state & uncertainty_profile
+        var normDiag = ScientificAgronomyEngine.ClassifySoilConstraints(new AnalyzeSoilRequest
+        {
+            Region = "Punjab, Pakistan", Nitrogen = 85, Phosphorus = 45, Potassium = 75,
+            Temperature = 22, Humidity = 60, Ph = 7.0, Rainfall = 100, Ec = 0.8,
+            OrganicCarbon = 1.1, Sar = 2, EspPct = 2
+        });
+        Assert.That(normDiag.Payload["diagnostic_state"], Is.EqualTo("NORMAL"));
+        Assert.That(System.Text.Json.JsonSerializer.Serialize(normDiag.Payload["uncertainty_profile"]), Does.Contain("64.9%"));
+
+        var peatDiag = ScientificAgronomyEngine.ClassifySoilConstraints(new AnalyzeSoilRequest
+        {
+            Nitrogen = 60, Phosphorus = 40, Potassium = 60, Temperature = 16, Humidity = 70,
+            Ph = 4.4, Rainfall = 150, Ec = 0.4, OrganicCarbon = 18.0, Sar = 1, EspPct = 1
+        });
+        Assert.That(peatDiag.Payload["diagnostic_state"], Is.EqualTo("OUT_OF_DOMAIN"));
+
+        // 3. Measured Fe/B amendments + Formula Transparency
+        var microReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 40, Phosphorus = 15, Potassium = 30, Temperature = 18, Humidity = 55,
+            Ph = 8.2, Rainfall = 35, Ec = 1.1, OrganicCarbon = 0.6, CaCo3Pct = 14.0,
+            IronMgKg = 2.6, BoronMgKg = 0.30, SoilTexture = "Loamy", Season = "Rabi"
+        };
+        var microRx = ScientificAgronomyEngine.CalculatePrescription(microReq, "wheat", ScientificAgronomyEngine.ClassifySoilConstraints(microReq));
+        var microJson = System.Text.Json.JsonSerializer.Serialize(microRx.FullPrescriptionObject);
+        Assert.That(microJson, Does.Contain("AMEND-FE-NFDC"));
+        Assert.That(microJson, Does.Contain("AMEND-B-NFDC"));
+        Assert.That(microJson, Does.Contain("formula_transparency"));
+        Assert.That(microJson, Does.Contain("Ca-phosphate fixation"));
+    }
+
+    [Test]
+    public void IrrigationWaterQuality_FAO29_WAPDA_AndSalinityYieldCeiling_VerifiedInDotNet()
+    {
+        // 1. FAO-29 & WAPDA Hazardous Tubewell Water (ECw=3.2 dS/m, SARw=12.0, RSC=3.0 meq/L)
+        var tubewellReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 55, Phosphorus = 28, Potassium = 60, Temperature = 33, Humidity = 52,
+            Ph = 8.0, Rainfall = 45, Ec = 1.2, OrganicCarbon = 0.65, SoilTexture = "Loamy",
+            Season = "Kharif", Region = "Multan, Punjab, Pakistan", Sar = 4, EspPct = 4.5, CecCmolKg = 12,
+            IrrigationSource = "tubewell", WaterEcDsM = 3.2, WaterSar = 12.0, WaterRscMeqL = 3.0
+        };
+        var twDiag = ScientificAgronomyEngine.ClassifySoilConstraints(tubewellReq);
+        var twRx = ScientificAgronomyEngine.CalculatePrescription(tubewellReq, "cotton", twDiag);
+        var twJson = System.Text.Json.JsonSerializer.Serialize(twDiag.Constraints);
+        Assert.That(twJson, Does.Contain("FAO29-ECW-02"));
+        Assert.That(twJson, Does.Contain("FAO29-SARW-02"));
+        Assert.That(twJson, Does.Contain("WAPDA-RSC-02"));
+        Assert.That(twDiag.HumanReviewRequired, Is.True);
+        var twAmendJson = System.Text.Json.JsonSerializer.Serialize(twRx.Amendments);
+        Assert.That(twAmendJson, Does.Contain("AMEND-GYPSUM-WATER"));
+        Assert.That(twAmendJson, Does.Contain("0.75"));
+
+        // 2. Canal irrigation suppresses rainfed FAO-MOIST-LIMITED while Rainfed keeps it
+        var rainfedReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 55, Phosphorus = 30, Potassium = 55, Temperature = 35, Humidity = 42,
+            Ph = 8.0, Rainfall = 18, Ec = 1.1, OrganicCarbon = 0.45, SoilTexture = "Sandy",
+            Season = "Kharif", Region = "Bahawalpur, Punjab, Pakistan", Sar = 3, EspPct = 3,
+            IrrigationSource = "rainfed"
+        };
+        var canalReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 55, Phosphorus = 30, Potassium = 55, Temperature = 35, Humidity = 42,
+            Ph = 8.0, Rainfall = 18, Ec = 1.1, OrganicCarbon = 0.45, SoilTexture = "Sandy",
+            Season = "Kharif", Region = "Bahawalpur, Punjab, Pakistan", Sar = 3, EspPct = 3,
+            IrrigationSource = "canal"
+        };
+        Assert.That(System.Text.Json.JsonSerializer.Serialize(ScientificAgronomyEngine.ClassifySoilConstraints(rainfedReq).Constraints), Does.Contain("FAO-MOIST-LIMITED"));
+        Assert.That(System.Text.Json.JsonSerializer.Serialize(ScientificAgronomyEngine.ClassifySoilConstraints(canalReq).Constraints), Does.Not.Contain("FAO-MOIST-LIMITED"));
+
+        // 3. Liebig Salinity & Sodicity Yield Ceiling across high EC (9.0 & 12.0 dS/m)
+        foreach (double ec in new[] { 6.0, 9.0, 12.0 })
+        {
+            var salReq = new AnalyzeSoilRequest
+            {
+                Nitrogen = 60, Phosphorus = 40, Potassium = 60, Temperature = 32, Humidity = 55,
+                Ph = 8.1, Rainfall = 60, Ec = ec, OrganicCarbon = 0.65, SoilTexture = "Loamy",
+                Season = "Kharif", Region = "Punjab, Pakistan", Sar = 6, EspPct = 8
+            };
+            var pred = PythonAiClient.BuildFallbackPrediction(salReq);
+            foreach (var c in pred.TopCrops)
+            {
+                double mhPct = c.SuitabilityFactors!["maas_hoffman_salinity_yield"] * 100.0;
+                double sodPct = c.SuitabilityFactors!["sodicity_esp_fit"] * 100.0;
+                Assert.That(c.AbsoluteSuitabilityPct!.Value, Is.LessThanOrEqualTo(mhPct + 0.15));
+                Assert.That(c.AbsoluteSuitabilityPct!.Value, Is.LessThanOrEqualTo(sodPct + 0.15));
+            }
+        }
+    }
+
+    [Test]
+    public void DifferentialParity_500RandomSoils_PythonAndDotNetEnginesMatchWithin1Pct()
+    {
+        var fixturePath = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "differential_500_soils_fixture.json"));
+        Assert.That(File.Exists(fixturePath), Is.True, $"Differential fixture missing: {fixturePath}");
+
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(fixturePath));
+        int total = 0;
+        int stateMismatches = 0;
+        int classMismatches = 0;
+        int doseMismatches = 0;
+        int sqiMismatches = 0;
+        var sampleDiffs = new List<string>();
+
+        foreach (var row in doc.RootElement.EnumerateArray())
+        {
+            total++;
+            var inp = row.GetProperty("input");
+            var req = new AnalyzeSoilRequest
+            {
+                Nitrogen = inp.GetProperty("Nitrogen").GetDouble(),
+                Phosphorus = inp.GetProperty("Phosphorus").GetDouble(),
+                Potassium = inp.GetProperty("Potassium").GetDouble(),
+                Temperature = inp.GetProperty("Temperature").GetDouble(),
+                Humidity = inp.GetProperty("Humidity").GetDouble(),
+                Ph = inp.GetProperty("Ph").GetDouble(),
+                Rainfall = inp.GetProperty("Rainfall").GetDouble(),
+                Ec = inp.GetProperty("Ec").GetDouble(),
+                OrganicCarbon = inp.GetProperty("OrganicCarbon").GetDouble(),
+                SoilTexture = inp.GetProperty("SoilTexture").GetString() ?? "Loamy",
+                Season = inp.GetProperty("Season").GetString() ?? "Kharif",
+                Region = inp.GetProperty("Region").GetString(),
+                Sar = inp.GetProperty("Sar").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("Sar").GetDouble() : null,
+                EspPct = inp.GetProperty("EspPct").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("EspPct").GetDouble() : null,
+                CecCmolKg = inp.GetProperty("CecCmolKg").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("CecCmolKg").GetDouble() : null,
+                ZincMgKg = inp.GetProperty("ZincMgKg").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("ZincMgKg").GetDouble() : null,
+                IronMgKg = inp.GetProperty("IronMgKg").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("IronMgKg").GetDouble() : null,
+                BoronMgKg = inp.GetProperty("BoronMgKg").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("BoronMgKg").GetDouble() : null,
+                SoilDepthCm = inp.GetProperty("SoilDepthCm").GetDouble(),
+                BulkDensityGCm3 = inp.GetProperty("BulkDensityGCm3").GetDouble()
+            };
+            var targetCrop = inp.GetProperty("TargetCrop").GetString() ?? "wheat";
+
+            var diag = ScientificAgronomyEngine.ClassifySoilConstraints(req);
+            var rx = ScientificAgronomyEngine.CalculatePrescription(req, targetCrop, diag, includeTracePayload: false);
+            var (csSqi, _, _) = EcoCropSqiEngine.ComputeSoilQualityIndex(req);
+
+            var pyState = row.GetProperty("py_diag_state").GetString();
+            var csState = diag.Payload["diagnostic_state"]?.ToString();
+            if (pyState != csState)
+            {
+                stateMismatches++;
+                if (sampleDiffs.Count < 8) sampleDiffs.Add($"#{total} state py={pyState} vs cs={csState} (pH={req.Ph}, EC={req.Ec}, OC={req.OrganicCarbon})");
+            }
+
+            var pyClass = row.GetProperty("py_primary_class").GetString();
+            if (pyClass != diag.PrimaryConstraintClass)
+            {
+                classMismatches++;
+                if (sampleDiffs.Count < 8) sampleDiffs.Add($"#{total} class py={pyClass} vs cs={diag.PrimaryConstraintClass}");
+            }
+
+            double pySqi = row.GetProperty("py_sqi").GetDouble();
+            if (Math.Abs(pySqi - csSqi) > 0.15)
+            {
+                sqiMismatches++;
+                if (sampleDiffs.Count < 8) sampleDiffs.Add($"#{total} sqi py={pySqi} vs cs={csSqi}");
+            }
+
+            double pyUrea = row.GetProperty("py_urea").GetDouble();
+            double pyDap = row.GetProperty("py_dap").GetDouble();
+            double pyMop = row.GetProperty("py_mop").GetDouble();
+            if (Math.Abs(pyUrea - rx.UreaKgHa) > Math.Max(0.2, pyUrea * 0.01)
+                || Math.Abs(pyDap - rx.DapKgHa) > Math.Max(0.2, pyDap * 0.01)
+                || Math.Abs(pyMop - rx.MopKgHa) > Math.Max(0.2, pyMop * 0.01))
+            {
+                doseMismatches++;
+                if (sampleDiffs.Count < 8) sampleDiffs.Add($"#{total} dose ({targetCrop}) py=({pyUrea},{pyDap},{pyMop}) vs cs=({rx.UreaKgHa},{rx.DapKgHa},{rx.MopKgHa})");
+            }
+        }
+
+        TestContext.Out.WriteLine($"Differential Parity ({total} random soils): stateMismatches={stateMismatches}, classMismatches={classMismatches}, sqiMismatches={sqiMismatches}, doseMismatches={doseMismatches}");
+        Assert.That(total, Is.EqualTo(500));
+        Assert.That(stateMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
+        Assert.That(classMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
+        Assert.That(sqiMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
+        Assert.That(doseMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
     }
 }

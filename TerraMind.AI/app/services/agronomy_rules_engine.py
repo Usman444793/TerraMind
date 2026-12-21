@@ -83,6 +83,27 @@ CROP_BENCHMARKS: dict[str, dict[str, Any]] = {
         "seed_usd_ha": 55, "irrigation_usd_ha": 145, "labour_machinery_usd_ha": 310, "prep_transport_usd_ha": 95,
         "seasons": ["Kharif"],
     },
+    "sorghum": {
+        "n_req": 85, "p2o5_req": 40, "k2o_req": 35,
+        "ph_min": 6.0, "ph_max": 8.2, "ec_max": 6.8,
+        "yield_t_ha": 3.2, "price_usd_t": 230,
+        "seed_usd_ha": 32, "irrigation_usd_ha": 70, "labour_machinery_usd_ha": 145, "prep_transport_usd_ha": 55,
+        "seasons": ["Kharif"],
+    },
+    "millet": {
+        "n_req": 65, "p2o5_req": 35, "k2o_req": 25,
+        "ph_min": 6.0, "ph_max": 8.3, "ec_max": 6.0,
+        "yield_t_ha": 2.4, "price_usd_t": 255,
+        "seed_usd_ha": 26, "irrigation_usd_ha": 55, "labour_machinery_usd_ha": 125, "prep_transport_usd_ha": 48,
+        "seasons": ["Kharif"],
+    },
+    "guar": {
+        "n_req": 25, "p2o5_req": 40, "k2o_req": 25,
+        "ph_min": 6.4, "ph_max": 8.4, "ec_max": 8.8,
+        "yield_t_ha": 1.3, "price_usd_t": 620,
+        "seed_usd_ha": 36, "irrigation_usd_ha": 45, "labour_machinery_usd_ha": 115, "prep_transport_usd_ha": 45,
+        "seasons": ["Kharif", "Zaid"],
+    },
     "chickpea": {
         "n_req": 25, "p2o5_req": 55, "k2o_req": 35,
         "ph_min": 6.0, "ph_max": 8.0, "ec_max": 2.0,
@@ -226,6 +247,8 @@ FERTILIZER_UNIT_PRICES_USD_KG = {
     "gypsum_ca_so4": 0.032,    # ~PKR 450 per 50 kg bag
     "agricultural_lime": 0.055,
     "zinc_sulfate_33": 2.40,
+    "iron_sulfate_foliar": 1.60,
+    "borax_11": 2.10,
     "organic_compost": 0.025,
 }
 USD_TO_PKR = 278.5
@@ -256,6 +279,11 @@ def classify_soil_constraints(
     rainfall: float | None = None,
     ph_method: str | None = None,
     p_method: str | None = None,
+    region: str | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
+    water_sar: float | None = None,
+    water_rsc_meq_l: float | None = None,
 ) -> dict[str, Any]:
     """
     Scientifically validated multi-axis soil constraint classification engine.
@@ -507,7 +535,7 @@ def classify_soil_constraints(
             "axis": "Borderline Threshold",
             "severity": "Low",
             "rule_id": "USDA-BORDERLINE-RETEST",
-            "diagnosis": f"Measurement sits near USDA salinity/sodicity cutoffs (EC={ec:.2f} vs 4.0, SAR={sar} vs 13, ESP={esp_pct} vs 15%): advise composite re-sampling and RSC irrigation water test.",
+            "diagnosis": f"Measurement sits near USDA salinity/sodicity cutoffs (EC={ec:.2f} vs 4.0, SAR={sar} vs 13, ESP={esp_pct} vs 15%): advise composite re-test / re-sampling and RSC irrigation water test.",
         })
 
     if sodicity_measured:
@@ -622,8 +650,10 @@ def classify_soil_constraints(
         if phosphorus is not None and phosphorus >= 80.0:
             extended_findings.append("P-Zn Antagonism Alert: very high soil Phosphorus suppresses Zinc uptake; apply ZERO DAP and prioritize foliar/basal Zinc Sulfate.")
 
-    # Climate, Hydrology & Texture-Drainage Caveats (Sources: FAO-56, FAO EcoCrop)
+    # Climate, Hydrology & Texture-Drainage Caveats (Sources: FAO-56, FAO EcoCrop, FAO-29 / WAPDA)
     tex_norm = (soil_texture or "").strip().lower()
+    irr_norm = (irrigation_source or "").strip().lower()
+    confirmed_irrigated = irr_norm in {"canal", "tubewell", "conjunctive", "drip", "sprinkler"}
     if rainfall is not None and rainfall >= 200.0 and "clay" in tex_norm:
         constraints.append({
             "axis": "Drainage & Hydrology",
@@ -632,7 +662,7 @@ def classify_soil_constraints(
             "diagnosis": f"High monsoon rainfall ({rainfall:.0f} mm) on Clay soil creates waterlogging/anoxia risk (FAO-56): install surface drainage channels and favor flood-tolerant crops (rice).",
         })
         extended_findings.append(f"Waterlogging & drainage risk: Clay soil under {rainfall:.0f} mm rainfall requires surface drainage and split N after water recedes.")
-    elif rainfall is not None and rainfall <= 25.0:
+    elif rainfall is not None and rainfall <= 25.0 and not confirmed_irrigated:
         constraints.append({
             "axis": "Moisture Regime",
             "severity": "Moderate",
@@ -640,6 +670,78 @@ def classify_soil_constraints(
             "diagnosis": f"Moisture-limited / rainfed regime ({rainfall:.0f} mm rainfall, FAO-56): scale fertilizer rates conservatively unless canal/tubewell irrigation is confirmed.",
         })
         extended_findings.append(f"Moisture-limited / rainfed caveat ({rainfall:.0f} mm): avoid heavy unirrigated basal N rates.")
+
+    # Irrigation Water Quality Evaluation (FAO Irrigation & Drainage Paper 29 — Ayers & Westcot 1985; WAPDA Pakistan Standards)
+    water_quality_summary: dict[str, Any] = {
+        "irrigation_source": irr_norm or "unspecified",
+        "water_ec_ds_m": water_ec_ds_m,
+        "water_sar": water_sar,
+        "water_rsc_meq_l": water_rsc_meq_l,
+        "projected_root_zone_ece_ds_m": round(1.5 * float(water_ec_ds_m), 2) if water_ec_ds_m is not None else None,
+        "status": "Not Measured",
+    }
+    if water_ec_ds_m is not None or water_sar is not None or water_rsc_meq_l is not None:
+        wq_sev = "Safe"
+        if water_ec_ds_m is not None:
+            if water_ec_ds_m > 3.0:
+                wq_sev = "Unsuitable / Hazardous"
+                constraints.append({
+                    "axis": "Irrigation Water Salinity",
+                    "severity": "Critical",
+                    "rule_id": "FAO29-ECW-02",
+                    "diagnosis": f"Severe irrigation water salinity (ECw {water_ec_ds_m:.2f} dS/m > 3.0, FAO-29): projects root-zone ECe ~{1.5*water_ec_ds_m:.1f} dS/m; blend with canal water and restrict to salt-tolerant crops with leaching.",
+                })
+                human_review_reasons.append(f"Severe irrigation water salinity (ECw {water_ec_ds_m:.2f} dS/m > 3.0) requires leaching/blending verification.")
+            elif water_ec_ds_m >= 0.7:
+                if wq_sev == "Safe":
+                    wq_sev = "Marginal / Slight-to-Moderate Restriction"
+                constraints.append({
+                    "axis": "Irrigation Water Salinity",
+                    "severity": "Moderate",
+                    "rule_id": "FAO29-ECW-01",
+                    "diagnosis": f"Moderate irrigation water salinity (ECw {water_ec_ds_m:.2f} dS/m, FAO-29): apply periodic leaching fraction LF = ECw/(5*ECe_max - ECw) and prefer conjunctive canal blending.",
+                })
+        if water_sar is not None:
+            if water_sar > 10.0:
+                wq_sev = "Unsuitable / Hazardous"
+                sev_sarw = "Critical" if water_sar > 15.0 else "High"
+                constraints.append({
+                    "axis": "Irrigation Water Sodicity",
+                    "severity": sev_sarw,
+                    "rule_id": "FAO29-SARW-02",
+                    "diagnosis": f"High sodic irrigation water hazard (SARw {water_sar:.1f} > 10.0, FAO-29/WAPDA): causes soil crusting, dispersion, and infiltration collapse; install gypsum bed in watercourse or blend with canal water.",
+                })
+                human_review_reasons.append(f"High sodic irrigation water (SARw {water_sar:.1f} > 10) threatens secondary soil sodification.")
+            elif water_sar >= 6.0:
+                if wq_sev == "Safe":
+                    wq_sev = "Marginal / Slight-to-Moderate Restriction"
+                constraints.append({
+                    "axis": "Irrigation Water Sodicity",
+                    "severity": "Moderate",
+                    "rule_id": "FAO29-SARW-01",
+                    "diagnosis": f"Marginal sodic irrigation water (SARw {water_sar:.1f}, FAO-29): monitor topsoil infiltration and crusting, especially if ECw < 0.7 dS/m.",
+                })
+        if water_rsc_meq_l is not None:
+            if water_rsc_meq_l > 2.5:
+                wq_sev = "Unsuitable / Hazardous"
+                constraints.append({
+                    "axis": "Irrigation Water Bicarbonate (RSC)",
+                    "severity": "Critical",
+                    "rule_id": "WAPDA-RSC-02",
+                    "diagnosis": f"Unsuitable high-RSC tubewell/irrigation water (RSC {water_rsc_meq_l:.2f} meq/L > 2.5, WAPDA/USDA): excess carbonates precipitate native Ca/Mg and drive secondary sodicity; neutralize with gypsum (0.0861 kg/m³ per meq/L excess RSC).",
+                })
+                human_review_reasons.append(f"High-RSC irrigation water ({water_rsc_meq_l:.2f} meq/L > 2.5) requires gypsum neutralization or canal blending.")
+            elif water_rsc_meq_l >= 1.25:
+                if wq_sev == "Safe":
+                    wq_sev = "Marginal / Slight-to-Moderate Restriction"
+                constraints.append({
+                    "axis": "Irrigation Water Bicarbonate (RSC)",
+                    "severity": "Moderate",
+                    "rule_id": "WAPDA-RSC-01",
+                    "diagnosis": f"Marginal RSC irrigation water ({water_rsc_meq_l:.2f} meq/L, 1.25–2.5 WAPDA watch band): blend with canal water and monitor soil pH/ESP annually.",
+                })
+        water_quality_summary["status"] = wq_sev
+        extended_findings.append(f"Irrigation water quality ({irr_norm or 'measured'}): {wq_sev} (ECw={water_ec_ds_m}, SARw={water_sar}, RSC={water_rsc_meq_l} meq/L).")
 
     if temperature is not None and temperature >= 40.0:
         constraints.append({
@@ -667,16 +769,34 @@ def classify_soil_constraints(
         extended_findings.append(f"Boron deficient ({boron_mg_kg:.2f} mg/kg < 0.5 mg/kg): apply Borax (11% B) @ 5-8 kg/ha cautiously.")
     elif boron_mg_kg > 2.0:
         extended_findings.append(f"Boron toxicity risk ({boron_mg_kg:.2f} mg/kg > 2.0 mg/kg): avoid boron fertilizers and leach with low-B water.")
+        constraints.append({
+            "axis": "Micronutrient Toxicity",
+            "severity": "High",
+            "rule_id": "FAO-B-TOXIC",
+            "diagnosis": f"Boron toxicity risk ({boron_mg_kg:.2f} mg/kg > 2.0 mg/kg): avoid all boron fertilizers and leach with low-boron water.",
+        })
 
     if bulk_density_g_cm3 is None:
         missing_params.append("Bulk Density (g/cm3)")
     elif bulk_density_g_cm3 >= 1.60:
         extended_findings.append(f"Subsoil/topsoil compaction risk (Bulk Density {bulk_density_g_cm3:.2f} g/cm3 >= 1.60): deep chiseling / organic incorporation advised.")
+        constraints.append({
+            "axis": "Physical Compaction",
+            "severity": "Moderate",
+            "rule_id": "FAO-BD-COMPACT",
+            "diagnosis": f"Root-zone compaction risk (Bulk Density {bulk_density_g_cm3:.2f} g/cm3 >= 1.60): subsoiling/chiseling and organic matter advised.",
+        })
 
     if soil_depth_cm is None:
         missing_params.append("Soil Depth (cm)")
     elif soil_depth_cm < 10.0:
         extended_findings.append(f"Very shallow sampling/root depth ({soil_depth_cm:.0f} cm): verify effective root zone before planting deep crops.")
+        constraints.append({
+            "axis": "Rooting Depth",
+            "severity": "Moderate",
+            "rule_id": "FAO-DEPTH-SHALLOW",
+            "diagnosis": f"Very shallow effective soil depth ({soil_depth_cm:.0f} cm < 10 cm): deep-rooted crops restricted.",
+        })
 
     # Nutrient sufficiency flags (when NPK provided)
     nutrient_status = {}
@@ -738,9 +858,136 @@ def classify_soil_constraints(
     else:
         scientific_fertility_class = "Optimal"
 
+    # Formal 6-State V2 Diagnostic State Machine (NORMAL / WATCH / CONSTRAINED / SEVERE / EXPERT_REVIEW / OUT_OF_DOMAIN)
+    mehlich_calc_warn = "mehlich" in p_method_clean and (ph >= 7.5 or (caco3_pct is not None and caco3_pct >= 5.0))
+    if is_histosol or ec > 10.0 or ph > 9.8 or ph < 3.8:
+        diagnostic_state = "OUT_OF_DOMAIN"
+    elif plausibility_blocked or sar_esp_inconsistent or mehlich_calc_warn or (is_suspected_sodic and not sodicity_measured):
+        diagnostic_state = "EXPERT_REVIEW"
+    elif overall_risk == "Critical" or ec >= 8.0 or is_confirmed_sodic or ph < 5.0 or ph > 8.8:
+        diagnostic_state = "SEVERE"
+    elif (
+        overall_risk == "High"
+        or ec >= 4.0
+        or ph < 5.5
+        or any_nutrient_def
+        or (nitrogen is not None and nitrogen < 40)
+        or organic_carbon < 0.40
+    ):
+        diagnostic_state = "CONSTRAINED"
+    elif (
+        overall_risk == "Moderate"
+        or is_borderline
+        or sodicity_severity == "Moderate"
+        or salinity_severity == "Low"
+        or reaction_severity in ("Low", "Moderate")
+        or organic_carbon < 0.75
+    ):
+        diagnostic_state = "WATCH"
+    else:
+        diagnostic_state = "NORMAL"
+
+    # Workstream G: Decomposed Uncertainty Profile & Regional Calibration Disclosure
+    unique_missing = sorted(set(missing_params))
+    missing_count = len(unique_missing)
+    uncertainty_sources: list[str] = []
+    if not sodicity_measured:
+        uncertainty_sources.append("SAR and ESP not measured — sodicity status is unverified (never assumed zero).")
+    if cec_cmol_kg is None:
+        uncertainty_sources.append("CEC not measured — gypsum/lime buffering and nutrient retention capacity estimated.")
+    if ph_method is None:
+        uncertainty_sources.append("Soil pH extraction medium unspecified (assumed H2O; CaCl2 reads ~0.5 units lower).")
+    if p_method is None:
+        uncertainty_sources.append("Phosphorus extraction method unspecified (assumed Olsen NaHCO3).")
+    if sar_esp_inconsistent:
+        uncertainty_sources.append("Measured SAR and ESP diverge beyond USDA Gapon equilibrium (>7.5% difference).")
+    if is_borderline:
+        uncertainty_sources.append("Key readings sit within ±10% of USDA classification cutoffs — lab error may shift class.")
+    if plausibility_blocked:
+        uncertainty_sources.append("Data plausibility contradiction detected — chemical values require lab verification.")
+    if is_histosol:
+        uncertainty_sources.append("Organic Histosol/Peat soil (OC >= 12%) lies outside mineral-soil ML training domain.")
+
+    reg_low = (region or "").strip().lower()
+    sa_tokens = ("pakistan", "punjab", "sindh", "kpk", "balochistan", "multan", "faisalabad", "lahore", "mardan", "badin", "chakwal", "gujranwala", "bahawalpur", "swat", "india", "bangladesh", "nepal", "south asia")
+    us_eu_tokens = ("usa", "united states", "iowa", "california", "texas", "kansas", "europe", "germany", "france", "uk", "netherlands", "spain")
+    if any(tok in reg_low for tok in sa_tokens):
+        geo_domain_note = (
+            "South Asia regional calibration note: Tier 2 global lab transfer shows ~64.9% accuracy on South Asian WoSIS holdouts "
+            "vs ~80.3% on USDA states; deterministic USDA/FAO/NFDC rules anchor safety & diagnoses until Tier 1 local lab retraining."
+        )
+    elif any(tok in reg_low for tok in us_eu_tokens):
+        geo_domain_note = (
+            "Temperate US/EU domain note: Higher Tier 2 laboratory coverage (USDA SSURGO / EU LUCAS ~80.3% benchmark); "
+            "verify local soil-test extraction method (Olsen vs Mehlich-3 vs Bray)."
+        )
+    else:
+        geo_domain_note = (
+            "Global generalization note: Cross-regional lab transfer varies by soil order & extraction method "
+            "(South Asia WoSIS 64.9% vs USDA 80.3%); deterministic rules govern critical soil hazards."
+        )
+
+    diag_conf = 95.0
+    if plausibility_blocked:
+        diag_conf -= 35.0
+    if is_histosol:
+        diag_conf -= 30.0
+    elif diagnostic_state == "OUT_OF_DOMAIN":
+        diag_conf -= 25.0
+    if sar_esp_inconsistent:
+        diag_conf -= 22.0
+    if not sodicity_measured:
+        diag_conf -= 12.0 + (10.0 if ph >= 8.5 else 0.0)
+    if is_borderline:
+        diag_conf -= 8.0
+    diag_conf -= 1.5 * min(6, missing_count)
+    diag_conf = round(max(15.0, min(96.0, diag_conf)), 1)
+
+    crop_conf = 90.0
+    if plausibility_blocked or is_histosol:
+        crop_conf -= 35.0
+    elif diagnostic_state == "OUT_OF_DOMAIN":
+        crop_conf -= 25.0
+    if ec >= 12.0:
+        crop_conf -= 18.0
+    if not sodicity_measured and ph >= 8.5:
+        crop_conf -= 10.0
+    if soil_depth_cm is None:
+        crop_conf -= 6.0
+    if not region:
+        crop_conf -= 5.0
+    crop_conf -= 1.5 * min(6, missing_count)
+    crop_conf = round(max(18.0, min(94.0, crop_conf)), 1)
+
+    fert_conf = 92.0
+    if plausibility_blocked or is_histosol:
+        fert_conf -= 45.0
+    elif diagnostic_state == "OUT_OF_DOMAIN":
+        fert_conf -= 25.0
+    if mehlich_calc_warn:
+        fert_conf -= 20.0
+    if is_confirmed_sodic and cec_cmol_kg is None:
+        fert_conf -= 15.0
+    if ph < 5.5:
+        fert_conf -= 12.0
+    if p_method is None:
+        fert_conf -= 6.0
+    fert_conf -= 2.0 * min(5, missing_count)
+    fert_conf = round(max(12.0, min(94.0, fert_conf)), 1)
+
+    uncertainty_profile = {
+        "diagnosis_confidence_pct": diag_conf,
+        "crop_suitability_confidence_pct": crop_conf,
+        "fertilizer_confidence_pct": fert_conf,
+        "missing_information_count": missing_count,
+        "geographic_domain_note": geo_domain_note,
+        "uncertainty_sources": uncertainty_sources,
+    }
+
     return {
         "rule_engine_version": RULE_ENGINE_VERSION,
         "authority_standard": "USDA Handbook 60 / FAO Soils Bulletin / NFDC-PARC",
+        "diagnostic_state": diagnostic_state,
         "primary_constraint_class": primary_constraint_class,
         "scientific_fertility_class": scientific_fertility_class,
         "overall_risk_level": overall_risk,
@@ -760,12 +1007,14 @@ def classify_soil_constraints(
         },
         "plausibility_blocked": plausibility_blocked,
         "is_histosol": is_histosol,
+        "irrigation_water_quality": water_quality_summary,
         "organic_carbon_status": oc_status,
         "nutrient_status": nutrient_status,
         "constraints": constraints,
         "extended_findings": extended_findings,
-        "missing_parameters": sorted(set(missing_params)),
+        "missing_parameters": unique_missing,
         "assumptions": assumptions,
+        "uncertainty_profile": uncertainty_profile,
         "human_review_required": len(human_review_reasons) > 0,
         "human_review_reasons": human_review_reasons,
     }
@@ -785,6 +1034,7 @@ def calculate_scientific_prescription(
     cec_cmol_kg: float | None = None,
     zinc_mg_kg: float | None = None,
     iron_mg_kg: float | None = None,
+    boron_mg_kg: float | None = None,
     caco3_pct: float | None = None,
     bulk_density_g_cm3: float | None = None,
     soil_depth_cm: float | None = None,
@@ -796,6 +1046,11 @@ def calculate_scientific_prescription(
     rainfall: float | None = None,
     ph_method: str | None = None,
     p_method: str | None = None,
+    region: str | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
+    water_sar: float | None = None,
+    water_rsc_meq_l: float | None = None,
 ) -> dict[str, Any]:
     """
     Stoichiometric NFDC/PARC fertilizer & soil amendment prescription with full traceability:
@@ -817,10 +1072,13 @@ def calculate_scientific_prescription(
         ph=current_ph, ec=current_ec, organic_carbon=organic_carbon,
         nitrogen=current_n, phosphorus=current_p, potassium=current_k,
         sar=sar, esp_pct=esp_pct, cec_cmol_kg=cec_cmol_kg,
-        caco3_pct=caco3_pct, zinc_mg_kg=zinc_mg_kg, iron_mg_kg=iron_mg_kg,
+        caco3_pct=caco3_pct, zinc_mg_kg=zinc_mg_kg, iron_mg_kg=iron_mg_kg, boron_mg_kg=boron_mg_kg,
         bulk_density_g_cm3=bulk_density_g_cm3, soil_depth_cm=soil_depth_cm,
+        sand_pct=sand_pct, silt_pct=silt_pct, clay_pct=clay_pct,
         soil_texture=soil_texture, temperature=temperature, rainfall=rainfall,
-        ph_method=ph_method, p_method=p_method,
+        ph_method=ph_method, p_method=p_method, region=region,
+        irrigation_source=irrigation_source, water_ec_ds_m=water_ec_ds_m,
+        water_sar=water_sar, water_rsc_meq_l=water_rsc_meq_l,
     )
 
     # Data-plausibility or Histosol safety block: withhold routine mineral-soil amendments until resolved
@@ -873,7 +1131,10 @@ def calculate_scientific_prescription(
     lime_t_ha = 0.0
     gypsum_t_ha = 0.0
     zinc_kg_ha = 0.0
+    iron_kg_ha = 0.0
+    borax_kg_ha = 0.0
     compost_t_ha = 0.0
+    gypsum_formula_note = "Not applicable (soil is non-sodic or gypsum withheld pending lab confirmation)."
 
     if current_ph < 5.5:
         # Target pH 6.2; conservative 2.0-3.5 t/ha per unit pH deficit pending SMP buffer test
@@ -911,10 +1172,12 @@ def calculate_scientific_prescription(
                 f"USDA Schoonover formula GR_pure = 0.00086 * ({eff_esp:.1f}-10) * {cec_cmol_kg} * {eff_depth:.0f}cm * {eff_bd:.2f} = "
                 f"{pure_gr_t_ha} t/ha pure ({gypsum_t_ha} t/ha @ 75% commercial purity)"
             )
+            gypsum_formula_note = basis
         else:
             pure_gr_t_ha = 3.0
             gypsum_t_ha = 4.0
             basis = "Provisional USDA/PARC sodic baseline (CEC missing; run lab GR test before application)"
+            gypsum_formula_note = basis
         amendments.append({
             "material": "Agricultural Gypsum (CaSO4·2H2O, 75% commercial purity)",
             "dosage": f"{pure_gr_t_ha} t/ha pure ({gypsum_t_ha} t/ha @ 75% purity) + 15–20 cm leaching irrigation",
@@ -962,14 +1225,63 @@ def calculate_scientific_prescription(
             "rationale": f"Measured DTPA-Zn ({zinc_mg_kg:.2f} mg/kg) is below NFDC critical threshold (0.6 mg/kg); rate calibrated to deficiency severity.",
         })
 
+    if iron_mg_kg is not None and iron_mg_kg < 4.5:
+        iron_kg_ha = 5.0
+        calcareous_fe = current_ph >= 7.8 or (caco3_pct is not None and caco3_pct >= 5.0)
+        amendments.append({
+            "material": "Ferrous Sulfate Foliar Spray (0.5% FeSO4) / Fe-EDDHA Chelate",
+            "dosage": "0.5% FeSO4 foliar spray (2.5 kg/ha in 500 L water x 2 sprays @ 14-day interval = 5.0 kg/ha)",
+            "quantity_kg_ha": iron_kg_ha,
+            "rule_id": "AMEND-FE-NFDC",
+            "rationale": (
+                f"Measured DTPA-Fe ({iron_mg_kg:.2f} mg/kg < 4.5 NFDC critical); foliar/chelate delivery avoids rapid Fe3+ precipitation in calcareous/alkaline soil."
+                if calcareous_fe
+                else f"Measured DTPA-Fe ({iron_mg_kg:.2f} mg/kg < 4.5 NFDC critical); foliar FeSO4 corrects interveinal chlorosis."
+            ),
+        })
+
+    if boron_mg_kg is not None and boron_mg_kg < 0.5:
+        borax_kg_ha = 5.0
+        amendments.append({
+            "material": "Agricultural Borax (Na2B4O7·10H2O, 11% B)",
+            "dosage": "5.0 kg/ha uniform basal incorporation (narrow toxicity window — never exceed rate)",
+            "quantity_kg_ha": borax_kg_ha,
+            "rule_id": "AMEND-B-NFDC",
+            "rationale": f"Measured hot-water Boron ({boron_mg_kg:.2f} mg/kg < 0.5 critical); conservative dose applied due to narrow crop toxicity threshold (>2.0 mg/kg).",
+        })
+
+    # Irrigation Water High-RSC Gypsum Neutralization (WAPDA/USDA Stoichiometry: 0.0861 kg pure gypsum per m3 per meq/L excess RSC)
+    water_gypsum_t_ha = 0.0
+    water_gypsum_note = None
+    if water_rsc_meq_l is not None and water_rsc_meq_l > 2.5 and current_ph >= 5.5:
+        excess_rsc = float(water_rsc_meq_l) - 1.25
+        # For 500 mm (5,000 m3/ha) seasonal tubewell irrigation: 0.0861 kg/m3 * excess_rsc * 5000 / 1000 = 0.4305 * excess_rsc t/ha pure
+        pure_water_gr = round(0.0861 * excess_rsc * 5.0, 2)
+        water_gypsum_t_ha = round(pure_water_gr / 0.75, 2)
+        water_gypsum_note = (
+            f"WAPDA RSC neutralization = 0.0861 kg/m³ * ({water_rsc_meq_l:.2f} - 1.25 meq/L) * 5,000 m³/ha (500 mm season) = "
+            f"{pure_water_gr} t/ha pure ({water_gypsum_t_ha} t/ha @ 75% purity)"
+        )
+        amendments.append({
+            "material": "Watercourse Gypsum Bed / Tubewell RSC Neutralizer (CaSO4·2H2O, 75% purity)",
+            "dosage": f"{pure_water_gr} t/ha pure ({water_gypsum_t_ha} t/ha @ 75% purity) per 500 mm seasonal tubewell irrigation",
+            "pure_gypsum_t_ha": pure_water_gr,
+            "commercial_gypsum_75pct_t_ha": water_gypsum_t_ha,
+            "quantity_kg_ha": round(water_gypsum_t_ha * 1000.0, 0),
+            "rule_id": "AMEND-GYPSUM-WATER",
+            "rationale": f"Neutralize excess bicarbonate RSC ({water_rsc_meq_l:.2f} meq/L > 2.5 WAPDA limit) to prevent secondary soil sodification ({water_gypsum_note}).",
+        })
+
     # Fertilizer + Amendment Cost (USD/ha)
     fert_cost_usd = (
         urea_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["urea_46_0_0"]
         + dap_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["dap_18_46_0"]
         + mop_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["mop_0_0_60"]
-        + (gypsum_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["gypsum_ca_so4"]
+        + ((gypsum_t_ha + water_gypsum_t_ha) * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["gypsum_ca_so4"]
         + (lime_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["agricultural_lime"]
         + zinc_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["zinc_sulfate_33"]
+        + iron_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["iron_sulfate_foliar"]
+        + borax_kg_ha * FERTILIZER_UNIT_PRICES_USD_KG["borax_11"]
         + (compost_t_ha * 1000.0) * FERTILIZER_UNIT_PRICES_USD_KG["organic_compost"]
     )
 
@@ -996,6 +1308,27 @@ def calculate_scientific_prescription(
     if rainfall is not None and rainfall <= 25.0:
         schedule.append(f"Moisture-Limited Caveat ({rainfall:.0f} mm): Under rainfed conditions without confirmed canal/tubewell irrigation, cut basal N by 30–40% and match doses to stored soil moisture.")
 
+    calcareous_p_note = (
+        f"Calcareous/alkaline soil (pH {current_ph:.2f}, CaCO3 {caco3_pct}%): broadcast P experiences rapid Ca-phosphate fixation "
+        "(recovery efficiency ~15–25%); band-place DAP 5 cm beside/below seed furrow."
+        if (current_ph >= 7.8 or (caco3_pct is not None and caco3_pct >= 5.0))
+        else "Standard soil-P availability regime; incorporate DAP basally at sowing."
+    )
+    formula_transparency = {
+        "p_method_basis": "AB-DTPA (1.60x soil-P credit)" if "ab-dtpa" in (p_method or "").lower() else "Olsen / Standard (1.15x soil-P credit)",
+        "dap_formula": f"DAP (18-46-0) = max(0, {bench['p2o5_req']} - {current_p} * {p_credit_mult}) / 0.46 = {dap_kg_ha} kg/ha (credits {n_supplied_by_dap} kg N/ha)",
+        "urea_formula": f"Urea (46-0-0) = max(0, ({bench['n_req']} - {current_n} * 0.65) - {n_supplied_by_dap} [DAP N] - {n_mineralized_from_oc} [OC>1% N]) / 0.46 = {urea_kg_ha} kg/ha",
+        "mop_formula": f"MOP (0-0-60) = max(0, {bench['k2o_req']} - {current_k} * 0.90) / 0.60 = {mop_kg_ha} kg/ha",
+        "gypsum_formula": gypsum_formula_note,
+        "water_rsc_gypsum_formula": water_gypsum_note,
+        "calcareous_p_fixation_note": calcareous_p_note,
+        "lime_buffer_caveat": (
+            "Provisional lime rate pending laboratory SMP/Sikora buffer pH test (soil texture & CEC govern buffering capacity)."
+            if current_ph < 5.5
+            else None
+        ),
+    }
+
     return {
         "rule_engine_version": RULE_ENGINE_VERSION,
         "table_version": PRICE_TABLE_VERSION,
@@ -1017,6 +1350,7 @@ def calculate_scientific_prescription(
             "mop_0_0_60": mop_kg_ha,
         },
         "soil_amendments": amendments,
+        "formula_transparency": formula_transparency,
         "estimated_fertilizer_and_amendment_cost_usd_ha": round(fert_cost_usd, 2),
         "application_schedule": schedule,
         "soil_constraints": diag,

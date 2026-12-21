@@ -20,13 +20,16 @@ public static class EcoCropSqiEngine
 
     private static readonly EcoCropSpec[] Registry =
     [
-        new("barley",      ["Rabi"],            8.0,  5.0, 5.5, 6.3, 8.4, 9.5,  1.0, 12, 28.5, 36,  25,  60, 180, 450,  85, 40,  35, 45),
-        new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.2, 9.3,  1.5, 14, 27, 35,  30,  70, 200, 500, 110, 50,  40, 35),
-        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  2.0, 14, 27, 35,  20,  50, 160, 420,  80, 40,  35, 24),
-        new("chickpea",    ["Rabi"],            1.8, 14.0, 5.5, 6.3, 7.8, 8.5,  5.5, 15, 27, 35,  25,  60, 150, 380,  30, 50,  35, 10),
-        new("lentil",      ["Rabi"],            1.7, 15.0, 5.5, 6.3, 7.8, 8.5,  4.5, 14, 26, 34,  20,  45, 140, 360,  25, 45,  30, 10),
+        new("barley",      ["Rabi"],            8.0,  5.0, 5.5, 6.3, 8.4, 9.5,  1.0, 12, 28.5, 36,  10,  20, 180, 450,  85, 40,  35, 45),
+        new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.2, 9.3,  1.5, 12, 27, 35,  10,  20, 200, 500,  90, 45,  35, 35),
+        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  2.0, 14, 27, 35,  12,  25, 160, 420,  80, 40,  35, 24),
+        new("chickpea",    ["Rabi"],            1.8, 14.0, 5.5, 6.3, 7.8, 8.5,  5.5, 15, 27, 35,  15,  35, 150, 380,  30, 50,  35, 10),
+        new("lentil",      ["Rabi"],            1.7, 15.0, 5.5, 6.3, 7.8, 8.5,  4.5, 14, 26, 34,  15,  35, 140, 360,  25, 45,  30, 10),
         new("cotton",      ["Kharif"],          7.7,  5.2, 5.4, 6.2, 8.4, 9.5, 15, 22, 37, 46,  25,  60, 160, 360, 110, 50,  45, 40),
-        new("rice",        ["Kharif"],          3.0, 12.0, 4.2, 5.2, 8.2, 9.6, 14, 21, 35, 42,  90, 160, 320, 800, 110, 50,  50, 35),
+        new("rice",        ["Kharif"],          3.0, 12.0, 4.2, 5.2, 8.2, 9.6, 14, 21, 35, 42,  90, 160, 320, 800, 110, 50,  50, 25),
+        new("sorghum",     ["Kharif"],          6.8, 16.0, 5.2, 6.0, 8.2, 9.0, 15, 24, 38, 46,  10,  25, 120, 320,  80, 40,  35, 28),
+        new("millet",      ["Kharif"],          6.0, 11.0, 5.2, 6.0, 8.3, 9.1, 16, 26, 40, 47,   5,  15,  85, 250,  60, 30,  25, 25),
+        new("guar",        ["Kharif", "Zaid"],  8.8, 17.0, 5.6, 6.4, 8.4, 9.2, 18, 26, 40, 47,   5,  12,  80, 230,  20, 35,  25, 25),
         new("maize",       ["Kharif"],          1.7, 12.0, 4.6, 5.5, 7.6, 8.5, 12, 20, 32, 40,  40,  75, 165, 400, 120, 55,  45, 14),
         new("sugarcane",   ["Kharif"],          1.7,  5.9, 5.0, 5.8, 7.8, 8.7, 15, 24, 36, 43,  70, 130, 260, 600, 150, 70,  80, 18),
         new("jute",        ["Kharif"],          2.2, 11.0, 4.8, 5.6, 7.3, 8.2, 16, 24, 35, 42, 110, 165, 280, 600,  80, 40,  40, 15),
@@ -172,19 +175,58 @@ public static class EcoCropSqiEngine
         return (overall, nutrientDeficiencies.Count > 0, breakdown);
     }
 
-    public static List<AiCropCandidate> EvaluateEcoCropTop3(AnalyzeSoilRequest s, bool isProvisional)
+    public const string CropKbVersion = "TM-CROP-KB-2.3.0";
+    private static readonly string[] HumidTokens = ["bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical"];
+    private static readonly Dictionary<string, EcoCropSpec[]> BySeason = BuildSeasonBuckets();
+
+    private static Dictionary<string, EcoCropSpec[]> BuildSeasonBuckets()
+    {
+        var map = new Dictionary<string, EcoCropSpec[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var season in new[] { "Kharif", "Rabi", "Zaid", "Perennial" })
+            map[season] = Registry.Where(c => c.Seasons.Any(ss => ss.Equals(season, StringComparison.OrdinalIgnoreCase))).ToArray();
+        return map;
+    }
+
+    private static readonly Dictionary<string, int> MinRootDepthCm = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["barley"] = 35, ["wheat"] = 40, ["mustard"] = 30, ["chickpea"] = 35, ["lentil"] = 30,
+        ["cotton"] = 60, ["rice"] = 20, ["maize"] = 45, ["sugarcane"] = 65, ["jute"] = 35,
+        ["sorghum"] = 50, ["millet"] = 40, ["guar"] = 45,
+        ["pigeonpeas"] = 50, ["blackgram"] = 25, ["mungbean"] = 25, ["kidneybeans"] = 30,
+        ["mothbeans"] = 25, ["watermelon"] = 40, ["muskmelon"] = 35, ["pomegranate"] = 80,
+        ["banana"] = 60, ["mango"] = 100, ["grapes"] = 80, ["apple"] = 90, ["orange"] = 90,
+        ["papaya"] = 60, ["coconut"] = 90, ["coffee"] = 90
+    };
+
+    public static List<AiCropCandidate> EvaluateEcoCropTop3(AnalyzeSoilRequest s, bool isProvisional) =>
+        EvaluateEcoCropDetailed(s, isProvisional).TopCrops;
+
+    public static (List<AiCropCandidate> TopCrops, object EvaluationSummary) EvaluateEcoCropDetailed(AnalyzeSoilRequest s, bool isProvisional)
     {
         var reqSeason = string.IsNullOrWhiteSpace(s.Season) ? "Kharif" : s.Season.Trim();
-        var eligible = Registry.Where(c => c.Seasons.Any(ss => ss.Equals(reqSeason, StringComparison.OrdinalIgnoreCase))).ToArray();
-        if (eligible.Length == 0) eligible = Registry;
+        var eligible = BySeason.TryGetValue(reqSeason, out var bucket) && bucket.Length > 0 ? bucket : Registry;
 
-        // Agro-Ecological Zone Regional Filter: exclude non-native humid-tropical crops (jute, coffee, coconut) outside humid-tropical zones
-        var regLow = (s.Region ?? "").Trim().ToLowerInvariant();
-        string[] humidTokens = ["bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical"];
-        if (!humidTokens.Any(tok => regLow.Contains(tok, StringComparison.Ordinal)))
+        var excluded = new List<object>(4);
+
+        // Stage 1A: Agro-Ecological Zone Regional Filter (zero-LINQ hot path)
+        bool isHumidAez = false;
+        if (!string.IsNullOrWhiteSpace(s.Region))
         {
-            var filtered = eligible.Where(c => c.Crop is not ("jute" or "coffee" or "coconut")).ToArray();
-            if (filtered.Length >= 3) eligible = filtered;
+            foreach (var tok in HumidTokens)
+            {
+                if (s.Region.Contains(tok, StringComparison.OrdinalIgnoreCase)) { isHumidAez = true; break; }
+            }
+        }
+        bool filterHumidCrops = !isHumidAez;
+        int humidRemovedCount = 0;
+        if (filterHumidCrops)
+        {
+            int nonHumidCount = 0;
+            foreach (var c in eligible)
+            {
+                if (c.Crop is not ("jute" or "coffee" or "coconut")) nonHumidCount++;
+            }
+            if (nonHumidCount < 3) filterHumidCrops = false;
         }
 
         double? effEsp = s.EspPct;
@@ -199,19 +241,32 @@ public static class EcoCropSqiEngine
         }
 
         var texLow = (s.SoilTexture ?? "loamy").Trim().ToLowerInvariant();
-        var scored = new List<(string Crop, double Score, double Mech, bool Viable)>(eligible.Length);
+        var irrLow = (s.IrrigationSource ?? "").Trim().ToLowerInvariant();
+        double effEc = s.WaterEcDsM.HasValue ? Math.Max(s.Ec, 1.5 * s.WaterEcDsM.Value) : s.Ec;
+        double effRain = irrLow is "canal" or "tubewell" or "conjunctive"
+            ? Math.Max(s.Rainfall, s.Rainfall + 110.0)
+            : irrLow is "drip" or "sprinkler"
+                ? Math.Max(s.Rainfall, s.Rainfall + 95.0)
+                : s.Rainfall;
+        var scored = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(eligible.Length);
         foreach (var p in eligible)
         {
-            double sSal = s.Ec <= p.EcT
+            if (filterHumidCrops && p.Crop is ("jute" or "coffee" or "coconut"))
+            {
+                humidRemovedCount++;
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Agro-Ecological Zone", reason = $"Excluded outside humid-tropical AEZ (region='{s.Region ?? "Subtropical/Temperate"}')." });
+                continue;
+            }
+            double sSal = effEc <= p.EcT
                 ? 1.0
-                : Math.Max(0.02, 1.0 - (p.EcSlope / 100.0) * (s.Ec - p.EcT));
-            double salBuffer = s.Ec >= 4.0
+                : Math.Max(0.02, 1.0 - (p.EcSlope / 100.0) * (effEc - p.EcT));
+            double salBuffer = effEc >= 4.0
                 ? 1.0 + 0.08 * Math.Min(1.0, Math.Max(0.0, (p.EcT - 4.0) / 4.0))
                 : 1.0;
 
             double sPh = Trapezoid(s.Ph, p.PhAbsMin, p.PhOptMin, p.PhOptMax, p.PhAbsMax);
             double sTemp = Trapezoid(s.Temperature, p.TempAbsMin, p.TempOptMin, p.TempOptMax, p.TempAbsMax);
-            double sRain = Trapezoid(s.Rainfall, p.RainAbsMin, p.RainOptMin, p.RainOptMax, p.RainAbsMax);
+            double sRain = Trapezoid(effRain, p.RainAbsMin, p.RainOptMin, p.RainOptMax, p.RainAbsMax);
 
             double nFit = Trapezoid(s.Nitrogen, 0.0, p.NDem * 0.65, p.NDem * 1.45, Math.Max(p.NDem * 2.6, 85.0));
             double pFit = Math.Min(1.0, (s.Phosphorus + 10.0) / (p.PDem + 10.0));
@@ -233,32 +288,119 @@ public static class EcoCropSqiEngine
                 if (texLow.Contains("clay") && s.Rainfall >= 200.0) sTex = 0.78;
             }
 
-            double sMech = Math.Min(1.0,
+            double sDepth = 1.0;
+            bool depthHardFail = false;
+            int minRd = MinRootDepthCm.GetValueOrDefault(p.Crop, 35);
+            if (s.SoilDepthCm is < 12.0)
+            {
+                if (minRd >= 60 && s.SoilDepthCm < 10.0) { sDepth = 0.35; depthHardFail = true; }
+                else if (minRd >= 45) sDepth = 0.68;
+                else if (minRd >= 30) sDepth = 0.85;
+            }
+
+            double sMechGeom = Math.Min(1.0,
                 Math.Pow(sSal, 0.30)
                 * Math.Pow(sPh, 0.18)
                 * Math.Pow(sSod, 0.20)
                 * Math.Pow(sTemp, 0.12)
                 * Math.Pow(sRain, 0.12)
-                * Math.Pow(sNpk, 0.08) * sTex);
+                * Math.Pow(sNpk, 0.08) * sTex * sDepth);
+            double sMech = Math.Min(sMechGeom, Math.Min(sSal, sSod));
 
-            bool viable = sSal >= 0.20 && sSod >= 0.25 && sMech >= 0.22;
-            scored.Add((p.Crop, sMech * salBuffer, sMech, viable));
+            bool viable = !depthHardFail && sSal >= 0.20 && sSod >= 0.25 && sMech >= 0.22;
+            if (!viable)
+            {
+                string axis = depthHardFail ? "Rooting Depth" : (sSal < 0.20 ? "Salinity (ECe)" : (sSod < 0.25 ? "Sodicity (ESP)" : "Compound Biophysical Stress"));
+                string reason = depthHardFail
+                    ? $"Very shallow rooting depth ({s.SoilDepthCm:F0} cm) restricts deep-rooted crop (min {minRd} cm)."
+                    : sSal < 0.20
+                        ? $"Salinity ECe {s.Ec:F1} dS/m exceeds Maas-Hoffman threshold {p.EcT} dS/m (projected yield {sSal * 100:F0}% < 20% viable floor)."
+                        : sSod < 0.25
+                            ? $"Sodicity (ESP ~{effEsp:F1}%) exceeds USDA Handbook 60 tolerance ({p.EspMax}%)."
+                            : $"Compound biophysical stress (suitability {sMech * 100:F0}% < 22% viable floor).";
+                excluded.Add(new { crop = p.Crop, limiting_axis = axis, reason });
+            }
+            scored.Add((p.Crop, sMech * salBuffer, sMech, viable, sSal, sSod, sPh, sTemp, sRain, sTex, sDepth, sNpk));
         }
 
-        var ordered = scored.OrderByDescending(x => x.Score).ToList();
-        var viableList = ordered.Where(x => x.Viable).ToList();
-        var selected = viableList.Count > 0 ? viableList.Take(3).ToList() : ordered.Take(1).ToList();
-
-        double total = selected.Sum(x => x.Score);
-        if (total <= 1e-9) total = 1.0;
-        bool severeStress = s.Ec >= 12.0 || selected[0].Mech < 0.65;
-
-        return selected.Select((item, idx) => new AiCropCandidate
+        scored.Sort((a, b) => b.Score.CompareTo(a.Score));
+        var viableList = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(scored.Count);
+        foreach (var item in scored)
         {
-            Crop = item.Crop,
-            Confidence = Math.Round(severeStress ? Math.Min(item.Score / total, Math.Min(0.66, item.Mech)) : item.Score / total, 4),
-            Rank = idx + 1,
-            IsProvisional = isProvisional
-        }).ToList();
+            if (item.Viable) viableList.Add(item);
+        }
+        var selected = viableList.Count > 0 ? viableList.Take(3).ToList() : scored.Take(1).ToList();
+
+        double top1Abs = Math.Round(selected[0].Mech * 100.0, 1);
+        double top2Abs = selected.Count > 1 ? Math.Round(selected[1].Mech * 100.0, 1) : 0.0;
+        bool severeStress = effEc >= 12.0 || selected[0].Mech < 0.65;
+
+        var topCrops = new List<AiCropCandidate>(selected.Count);
+        for (int idx = 0; idx < selected.Count; idx++)
+        {
+            var item = selected[idx];
+            double absPct = Math.Round(item.Mech * 100.0, 1);
+            if (severeStress) absPct = Math.Min(absPct, 66.0);
+            string tieBand;
+            if (idx == 0)
+            {
+                tieBand = (selected.Count > 1 && Math.Abs(top1Abs - top2Abs) <= 5.0) ? "Statistical Tie (±5 pts)"
+                    : (selected.Count > 1 && Math.Abs(top1Abs - top2Abs) <= 10.0) ? "Narrow Lead"
+                    : "Clear Lead";
+            }
+            else
+            {
+                double gap = top1Abs - absPct;
+                tieBand = gap <= 5.0 ? "Statistical Tie (±5 pts)" : (gap <= 10.0 ? "Close Contender" : "Secondary Option");
+            }
+            string minName = "maas_hoffman_salinity_yield";
+            double minVal = item.SSal;
+            if (item.SSod < minVal) { minVal = item.SSod; minName = "sodicity_esp_fit"; }
+            if (item.SPh < minVal) { minVal = item.SPh; minName = "ph_niche_match"; }
+            if (item.STemp < minVal) { minVal = item.STemp; minName = "temperature_niche_match"; }
+            if (item.SRain < minVal) { minVal = item.SRain; minName = "rainfall_niche_match"; }
+            if (item.STex < minVal) { minVal = item.STex; minName = "texture_drainage_fit"; }
+            if (item.SDepth < minVal) { minVal = item.SDepth; minName = "rooting_depth_fit"; }
+            if (item.SNpk < minVal) { minVal = item.SNpk; minName = "nutrient_supply_fit"; }
+            string limFactor = minVal >= 0.85 ? "None (Within Optimal Envelope)" : $"{minName} ({minVal * 100:F0}%)";
+
+            topCrops.Add(new AiCropCandidate
+            {
+                Crop = item.Crop,
+                Confidence = Math.Round(absPct / 100.0, 4),
+                AbsoluteSuitabilityPct = absPct,
+                TieBand = tieBand,
+                Rank = idx + 1,
+                IsProvisional = isProvisional,
+                PrimaryLimitingFactor = limFactor,
+                EvidenceLevel = (item.Viable && !isProvisional) ? "Mechanistic-Verified (FAO EcoCrop + USDA)" : "Provisional-Stress-Constrained",
+                ThresholdSource = "FAO EcoCrop / Maas-Hoffman (1977) / USDA Handbook 60",
+                SuitabilityFactors = new Dictionary<string, double>(8)
+                {
+                    ["maas_hoffman_salinity_yield"] = Math.Round(item.SSal, 3),
+                    ["sodicity_esp_fit"] = Math.Round(item.SSod, 3),
+                    ["ph_niche_match"] = Math.Round(item.SPh, 3),
+                    ["temperature_niche_match"] = Math.Round(item.STemp, 3),
+                    ["rainfall_niche_match"] = Math.Round(item.SRain, 3),
+                    ["texture_drainage_fit"] = Math.Round(item.STex, 3),
+                    ["rooting_depth_fit"] = Math.Round(item.SDepth, 3),
+                    ["nutrient_supply_fit"] = Math.Round(item.SNpk, 3)
+                }
+            });
+        }
+
+        int regionalEligibleCount = eligible.Length - humidRemovedCount;
+        var summary = new
+        {
+            crop_kb_version = CropKbVersion,
+            season_evaluated = reqSeason,
+            eligible_candidates_count = regionalEligibleCount,
+            viable_candidates_count = viableList.Count,
+            excluded_crops = excluded,
+            explanation_note = excluded.Count > 0
+                ? $"Returned {topCrops.Count} viable {reqSeason} crop(s) out of {regionalEligibleCount} regional candidates; {excluded.Count} candidate(s) explicitly excluded due to hard biological/chemical limits."
+                : $"All {regionalEligibleCount} regional {reqSeason} candidates passed Stage 1 hard eligibility constraints."
+        };
+        return (topCrops, summary);
     }
 }

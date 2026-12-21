@@ -19,13 +19,13 @@ describe('LandingPage UI & Navigation Verification', () => {
     });
   });
 
-  it('renders the restored Obsidian + Crimson Hero section and live telemetry bar', async () => {
+  it('renders the Emerald + Obsidian 3-Column Spatial Hero, orbital Soil Orb, and live telemetry cards', async () => {
     const { container } = render(<LandingPage onNavigate={vi.fn()} isAuthenticated={false} />);
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/THE NEXT\s+SOIL\s+INTELLIGENCE/i);
-    expect(container.querySelector('.hero-section')).toBeInTheDocument();
-    expect(container.querySelector('.hero-bg-image')).toBeInTheDocument();
-    expect(container.querySelector('.hero-bg-vignette')).toBeInTheDocument();
+    expect(container.querySelector('.spatial-hero')).toBeInTheDocument();
+    expect(container.querySelector('.spatial-orb-ring')).toBeInTheDocument();
+    expect(screen.getByAltText(/TerraMind 3D Emerald Soil Intelligence Orb/i)).toHaveAttribute('src', '/images/hero-soil-orb.jpg');
 
     await waitFor(() => {
       expect(screen.getByText('98.4%')).toBeInTheDocument();

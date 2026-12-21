@@ -19,8 +19,9 @@ from app.services.agronomy_rules_engine import (
     classify_soil_constraints,
 )
 from app.services.ecocrop_sqi_engine import (
+    CROP_KB_VERSION,
     compute_soil_quality_index,
-    evaluate_ecocrop_suitability,
+    evaluate_ecocrop_suitability_detailed,
 )
 ARTIFACTS_DIR = Path(__file__).resolve().parent.parent.parent / "artifacts"
 class TerraMindInferenceEngine:
@@ -143,7 +144,7 @@ class TerraMindInferenceEngine:
             str(self.crop_le.inverse_transform([i])[0]): float(crop_probs[i])
             for i in range(len(crop_probs))
         }
-        top_crops = evaluate_ecocrop_suitability(
+        crop_eval = evaluate_ecocrop_suitability_detailed(
             ml_crop_probs=ml_crop_prob_map,
             season=str(payload.get("season", "Kharif")),
             ph=float(payload["ph"]),
@@ -157,7 +158,11 @@ class TerraMindInferenceEngine:
             sar=payload.get("sar"),
             region=payload.get("region"),
             soil_texture=payload.get("soil_texture"),
+            soil_depth_cm=payload.get("soil_depth_cm"),
+            irrigation_source=payload.get("irrigation_source"),
+            water_ec_ds_m=payload.get("water_ec_ds_m"),
         )
+        top_crops = crop_eval["top_crops"]
         top_crop_name = top_crops[0]["crop"]
         if top_crop_name in set(self.crop_le.classes_):
             top_crop_idx = int(self.crop_le.transform([top_crop_name])[0])
@@ -234,6 +239,11 @@ class TerraMindInferenceEngine:
             rainfall=float(payload["rainfall"]),
             ph_method=payload.get("ph_method"),
             p_method=payload.get("p_method"),
+            region=payload.get("region"),
+            irrigation_source=payload.get("irrigation_source"),
+            water_ec_ds_m=payload.get("water_ec_ds_m"),
+            water_sar=payload.get("water_sar"),
+            water_rsc_meq_l=payload.get("water_rsc_meq_l"),
         )
 
         # USDA-NRCS Nonlinear Soil Quality Index (Andrews et al., 2004) — smooth, monotonic, per-factor interpretable
@@ -275,8 +285,9 @@ class TerraMindInferenceEngine:
             }
             soil_constraints["sodicity"]["ml_triage_screening"] = ml_sodicity_triage
 
-        # Attach full dynamic SQI component breakdown into soil_constraints for UI & report transparency
+        # Attach full dynamic SQI breakdown & 3-stage Crop Evaluation Summary (with explicit excluded crops)
         soil_constraints["sqi_breakdown"] = sqi_result
+        soil_constraints["crop_evaluation_summary"] = crop_eval["crop_evaluation_summary"]
 
         # Multi-Axis Scientific Fertility Classification:
         # Lab-verified SAR/ESP/EC/plausibility ALWAYS override raw ML labels; ML only assists when no lab hazard exists.
@@ -345,6 +356,7 @@ class TerraMindInferenceEngine:
                 "crop_model": self.benchmarks.get("selected_production_models", {}).get("crop_model", "Ensemble"),
                 "fertility_model": self.benchmarks.get("selected_production_models", {}).get("fertility_model", "Ensemble"),
                 "rule_engine_version": RULE_ENGINE_VERSION,
+                "crop_kb_version": CROP_KB_VERSION,
                 "dataset_tier_note": self.benchmarks.get("dataset_tier_note", "Tier 2 ISRIC WoSIS Lab + Public Crop Benchmark"),
                 "inference_ms": latency_ms,
                 "ood_status": ood_assessment["ood_status"],

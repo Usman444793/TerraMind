@@ -24,6 +24,42 @@ from __future__ import annotations
 import math
 from typing import Any
 
+CROP_KB_VERSION = "TM-CROP-KB-2.3.0"
+CROP_KB_SOURCES = "FAO EcoCrop; Maas & Hoffman (1977); FAO Irrigation & Drainage Paper 29; USDA Handbook 60; NFDC/PARC"
+
+# Crop biological & rooting metadata (source-traceable per crop; 29 global + South Asian crops)
+CROP_BIOLOGY_METADATA: dict[str, dict[str, Any]] = {
+    "barley":      {"scientific_name": "Hordeum vulgare",       "min_root_depth_cm": 35, "drainage": "well_drained",   "growth_days": "110-140", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
+    "wheat":       {"scientific_name": "Triticum aestivum",     "min_root_depth_cm": 40, "drainage": "well_drained",   "growth_days": "120-150", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
+    "mustard":     {"scientific_name": "Brassica juncea",       "min_root_depth_cm": 30, "drainage": "well_drained",   "growth_days": "100-130", "source": "FAO EcoCrop; PARC Rabi Guide"},
+    "chickpea":    {"scientific_name": "Cicer arietinum",       "min_root_depth_cm": 35, "drainage": "strict_drained", "growth_days": "110-140", "source": "FAO-29; USDA Handbook 60"},
+    "lentil":      {"scientific_name": "Lens culinaris",        "min_root_depth_cm": 30, "drainage": "strict_drained", "growth_days": "100-130", "source": "FAO-29; USDA Handbook 60"},
+    "cotton":      {"scientific_name": "Gossypium hirsutum",    "min_root_depth_cm": 60, "drainage": "well_drained",   "growth_days": "150-180", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
+    "rice":        {"scientific_name": "Oryza sativa",          "min_root_depth_cm": 20, "drainage": "flood_tolerant", "growth_days": "110-140", "source": "Maas & Hoffman (1977); USDA Handbook 60 (Mod-Tol ESP)"},
+    "maize":       {"scientific_name": "Zea mays",              "min_root_depth_cm": 45, "drainage": "strict_drained", "growth_days": "95-120",  "source": "Maas & Hoffman (1977); FAO-29"},
+    "sugarcane":   {"scientific_name": "Saccharum officinarum", "min_root_depth_cm": 65, "drainage": "moderate",       "growth_days": "300-360", "source": "Maas & Hoffman (1977); FAO EcoCrop"},
+    "sorghum":     {"scientific_name": "Sorghum bicolor",       "min_root_depth_cm": 50, "drainage": "well_drained",   "growth_days": "95-120",  "source": "Maas & Hoffman (1977); FAO-29; PARC Kharif Guide"},
+    "millet":      {"scientific_name": "Pennisetum glaucum",    "min_root_depth_cm": 40, "drainage": "well_drained",   "growth_days": "75-95",   "source": "FAO EcoCrop; ICRISAT; PARC Arid Guide"},
+    "guar":        {"scientific_name": "Cyamopsis tetragonoloba","min_root_depth_cm": 45,"drainage": "well_drained",   "growth_days": "90-115",  "source": "Maas & Hoffman (1977); PARC Thar/Cholistan Guide"},
+    "jute":        {"scientific_name": "Corchorus olitorius",   "min_root_depth_cm": 35, "drainage": "flood_tolerant", "growth_days": "110-130", "source": "FAO EcoCrop"},
+    "pigeonpeas":  {"scientific_name": "Cajanus cajan",         "min_root_depth_cm": 50, "drainage": "strict_drained", "growth_days": "130-180", "source": "FAO EcoCrop; ICRISAT"},
+    "blackgram":   {"scientific_name": "Vigna mungo",           "min_root_depth_cm": 25, "drainage": "well_drained",   "growth_days": "70-90",   "source": "FAO EcoCrop; PARC"},
+    "mungbean":    {"scientific_name": "Vigna radiata",         "min_root_depth_cm": 25, "drainage": "well_drained",   "growth_days": "65-80",   "source": "FAO EcoCrop; PARC"},
+    "kidneybeans": {"scientific_name": "Phaseolus vulgaris",    "min_root_depth_cm": 30, "drainage": "strict_drained", "growth_days": "85-110",  "source": "Maas & Hoffman (1977); FAO-29"},
+    "mothbeans":   {"scientific_name": "Vigna aconitifolia",    "min_root_depth_cm": 25, "drainage": "well_drained",   "growth_days": "70-90",   "source": "FAO EcoCrop"},
+    "watermelon":  {"scientific_name": "Citrullus lanatus",     "min_root_depth_cm": 40, "drainage": "well_drained",   "growth_days": "80-100",  "source": "FAO EcoCrop"},
+    "muskmelon":   {"scientific_name": "Cucumis melo",          "min_root_depth_cm": 35, "drainage": "well_drained",   "growth_days": "75-95",   "source": "FAO EcoCrop"},
+    "pomegranate": {"scientific_name": "Punica granatum",       "min_root_depth_cm": 80, "drainage": "well_drained",   "growth_days": "Perennial", "source": "FAO EcoCrop"},
+    "banana":      {"scientific_name": "Musa acuminata",        "min_root_depth_cm": 60, "drainage": "well_drained",   "growth_days": "Perennial", "source": "FAO EcoCrop"},
+    "mango":       {"scientific_name": "Mangifera indica",      "min_root_depth_cm": 100,"drainage": "well_drained",   "growth_days": "Perennial", "source": "FAO EcoCrop"},
+    "grapes":      {"scientific_name": "Vitis vinifera",        "min_root_depth_cm": 80, "drainage": "well_drained",   "growth_days": "Perennial", "source": "FAO-29; FAO EcoCrop"},
+    "apple":       {"scientific_name": "Malus domestica",       "min_root_depth_cm": 90, "drainage": "well_drained",   "growth_days": "Perennial", "source": "FAO EcoCrop"},
+    "orange":      {"scientific_name": "Citrus sinensis",       "min_root_depth_cm": 90, "drainage": "well_drained",   "growth_days": "Perennial", "source": "Maas & Hoffman (1977); FAO EcoCrop"},
+    "papaya":      {"scientific_name": "Carica papaya",         "min_root_depth_cm": 60, "drainage": "strict_drained", "growth_days": "Perennial", "source": "FAO EcoCrop"},
+    "coconut":     {"scientific_name": "Cocos nucifera",        "min_root_depth_cm": 90, "drainage": "well_drained",   "growth_days": "Perennial", "source": "FAO EcoCrop"},
+    "coffee":      {"scientific_name": "Coffea arabica",        "min_root_depth_cm": 90, "drainage": "well_drained",   "growth_days": "Perennial", "source": "FAO EcoCrop"},
+}
+
 # Published FAO EcoCrop & Maas-Hoffman (1977) Crop Parameters (26 global & South Asian crops)
 # Sources: FAO EcoCrop Database, USDA Salinity Lab (Maas & Hoffman 1977; Tanji & Kielen 2002), NFDC/PARC
 ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
@@ -32,23 +68,23 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ec_t": 8.0, "ec_slope": 5.0,
         "ph_abs_min": 5.5, "ph_opt_min": 6.3, "ph_opt_max": 8.4, "ph_abs_max": 9.5,
         "temp_abs_min": 1.0, "temp_opt_min": 12.0, "temp_opt_max": 28.5, "temp_abs_max": 36.0,
-        "rain_abs_min": 25.0, "rain_opt_min": 60.0, "rain_opt_max": 180.0, "rain_abs_max": 450.0,
+        "rain_abs_min": 10.0, "rain_opt_min": 20.0, "rain_opt_max": 180.0, "rain_abs_max": 450.0,
         "n_dem": 85.0, "p_dem": 40.0, "k_dem": 35.0, "esp_max": 45.0,
     },
     "wheat": {
         "seasons": ["Rabi"],
         "ec_t": 6.0, "ec_slope": 7.1,
         "ph_abs_min": 5.0, "ph_opt_min": 6.0, "ph_opt_max": 8.2, "ph_abs_max": 9.3,
-        "temp_abs_min": 1.5, "temp_opt_min": 14.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
-        "rain_abs_min": 30.0, "rain_opt_min": 70.0, "rain_opt_max": 200.0, "rain_abs_max": 500.0,
-        "n_dem": 110.0, "p_dem": 50.0, "k_dem": 40.0, "esp_max": 35.0,
+        "temp_abs_min": 1.5, "temp_opt_min": 12.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
+        "rain_abs_min": 10.0, "rain_opt_min": 20.0, "rain_opt_max": 200.0, "rain_abs_max": 500.0,
+        "n_dem": 90.0, "p_dem": 45.0, "k_dem": 35.0, "esp_max": 35.0,
     },
     "mustard": {
         "seasons": ["Rabi"],
         "ec_t": 4.5, "ec_slope": 9.5,
         "ph_abs_min": 5.2, "ph_opt_min": 6.0, "ph_opt_max": 8.2, "ph_abs_max": 9.1,
         "temp_abs_min": 2.0, "temp_opt_min": 14.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
-        "rain_abs_min": 20.0, "rain_opt_min": 50.0, "rain_opt_max": 160.0, "rain_abs_max": 420.0,
+        "rain_abs_min": 12.0, "rain_opt_min": 25.0, "rain_opt_max": 160.0, "rain_abs_max": 420.0,
         "n_dem": 80.0, "p_dem": 40.0, "k_dem": 35.0, "esp_max": 24.0,
     },
     "chickpea": {
@@ -56,7 +92,7 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ec_t": 1.8, "ec_slope": 14.0,
         "ph_abs_min": 5.5, "ph_opt_min": 6.3, "ph_opt_max": 7.8, "ph_abs_max": 8.5,
         "temp_abs_min": 5.5, "temp_opt_min": 15.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
-        "rain_abs_min": 25.0, "rain_opt_min": 60.0, "rain_opt_max": 150.0, "rain_abs_max": 380.0,
+        "rain_abs_min": 15.0, "rain_opt_min": 35.0, "rain_opt_max": 150.0, "rain_abs_max": 380.0,
         "n_dem": 30.0, "p_dem": 50.0, "k_dem": 35.0, "esp_max": 10.0,
     },
     "lentil": {
@@ -64,7 +100,7 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ec_t": 1.7, "ec_slope": 15.0,
         "ph_abs_min": 5.5, "ph_opt_min": 6.3, "ph_opt_max": 7.8, "ph_abs_max": 8.5,
         "temp_abs_min": 4.5, "temp_opt_min": 14.0, "temp_opt_max": 26.0, "temp_abs_max": 34.0,
-        "rain_abs_min": 20.0, "rain_opt_min": 45.0, "rain_opt_max": 140.0, "rain_abs_max": 360.0,
+        "rain_abs_min": 15.0, "rain_opt_min": 35.0, "rain_opt_max": 140.0, "rain_abs_max": 360.0,
         "n_dem": 25.0, "p_dem": 45.0, "k_dem": 30.0, "esp_max": 10.0,
     },
     "cotton": {
@@ -81,7 +117,31 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ph_abs_min": 4.2, "ph_opt_min": 5.2, "ph_opt_max": 8.2, "ph_abs_max": 9.6,
         "temp_abs_min": 14.0, "temp_opt_min": 21.0, "temp_opt_max": 35.0, "temp_abs_max": 42.0,
         "rain_abs_min": 90.0, "rain_opt_min": 160.0, "rain_opt_max": 320.0, "rain_abs_max": 800.0,
-        "n_dem": 110.0, "p_dem": 50.0, "k_dem": 50.0, "esp_max": 35.0,
+        "n_dem": 110.0, "p_dem": 50.0, "k_dem": 50.0, "esp_max": 25.0,
+    },
+    "sorghum": {
+        "seasons": ["Kharif"],
+        "ec_t": 6.8, "ec_slope": 16.0,
+        "ph_abs_min": 5.2, "ph_opt_min": 6.0, "ph_opt_max": 8.2, "ph_abs_max": 9.0,
+        "temp_abs_min": 15.0, "temp_opt_min": 24.0, "temp_opt_max": 38.0, "temp_abs_max": 46.0,
+        "rain_abs_min": 10.0, "rain_opt_min": 25.0, "rain_opt_max": 120.0, "rain_abs_max": 320.0,
+        "n_dem": 80.0, "p_dem": 40.0, "k_dem": 35.0, "esp_max": 28.0,
+    },
+    "millet": {
+        "seasons": ["Kharif"],
+        "ec_t": 6.0, "ec_slope": 11.0,
+        "ph_abs_min": 5.2, "ph_opt_min": 6.0, "ph_opt_max": 8.3, "ph_abs_max": 9.1,
+        "temp_abs_min": 16.0, "temp_opt_min": 26.0, "temp_opt_max": 40.0, "temp_abs_max": 47.0,
+        "rain_abs_min": 5.0, "rain_opt_min": 15.0, "rain_opt_max": 85.0, "rain_abs_max": 250.0,
+        "n_dem": 60.0, "p_dem": 30.0, "k_dem": 25.0, "esp_max": 25.0,
+    },
+    "guar": {
+        "seasons": ["Kharif", "Zaid"],
+        "ec_t": 8.8, "ec_slope": 17.0,
+        "ph_abs_min": 5.6, "ph_opt_min": 6.4, "ph_opt_max": 8.4, "ph_abs_max": 9.2,
+        "temp_abs_min": 18.0, "temp_opt_min": 26.0, "temp_opt_max": 40.0, "temp_abs_max": 47.0,
+        "rain_abs_min": 5.0, "rain_opt_min": 12.0, "rain_opt_max": 80.0, "rain_abs_max": 230.0,
+        "n_dem": 20.0, "p_dem": 35.0, "k_dem": 25.0, "esp_max": 25.0,
     },
     "maize": {
         "seasons": ["Kharif"],
@@ -380,6 +440,264 @@ def compute_soil_quality_index(
     }
 
 
+def evaluate_ecocrop_suitability_detailed(
+    *,
+    ml_crop_probs: dict[str, float],
+    season: str,
+    ph: float,
+    ec: float,
+    nitrogen: float,
+    phosphorus: float,
+    potassium: float,
+    rainfall: float,
+    temperature: float,
+    esp_pct: float | None = None,
+    sar: float | None = None,
+    region: str | None = None,
+    soil_texture: str | None = None,
+    soil_depth_cm: float | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
+) -> dict[str, Any]:
+    """
+    TerraMind V2 3-Stage Mechanistic Crop Suitability Engine (TM-CROP-KB-2.1.0):
+      Stage 1 — Hard Eligibility Constraints (season, AEZ, lethal salinity/sodicity/pH/root-depth)
+                with explicit per-crop exclusion reasons.
+      Stage 2 — Mechanistic Multi-Factor Suitability (Maas-Hoffman ECe, USDA Handbook 60 ESP,
+                FAO EcoCrop pH/Temp/Rain, Texture/Drainage, Rooting Depth, NPK supply fit).
+      Stage 3 — Calibrated ML Refinement (refines within eligible crops without overriding physics).
+    """
+    req_season = (season or "Kharif").strip().title()
+    eligible = [c for c, p in ECOCROP_REGISTRY.items() if req_season in p["seasons"]]
+    if not eligible:
+        eligible = list(ECOCROP_REGISTRY.keys())
+
+    excluded_crops: list[dict[str, str]] = []
+
+    # Stage 1A: Agro-Ecological Zone Regional Filter
+    reg_low = (region or "").strip().lower()
+    humid_tropical_tokens = ("bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical")
+    is_humid_tropical = any(tok in reg_low for tok in humid_tropical_tokens)
+    if not is_humid_tropical:
+        aez_removed = [c for c in eligible if c in {"jute", "coffee", "coconut"}]
+        filtered = [c for c in eligible if c not in {"jute", "coffee", "coconut"}]
+        if len(filtered) >= 3:
+            eligible = filtered
+            for rc in aez_removed:
+                excluded_crops.append({
+                    "crop": rc,
+                    "limiting_axis": "Agro-Ecological Zone",
+                    "reason": f"Excluded outside humid-tropical AEZ (region='{region or 'Subtropical/Temperate'}').",
+                })
+
+    # Effective sodicity estimate (measured ESP, or Gapon-estimated from SAR, or alkaline caution proxy when pH >= 8.5 & unmeasured)
+    eff_esp = esp_pct
+    if eff_esp is None and sar is not None:
+        g = -0.0126 + 0.01475 * sar
+        eff_esp = max(0.0, min(100.0, 100.0 * g / (1.0 + g))) if g > -0.95 else 0.0
+    elif eff_esp is None and ph >= 8.5:
+        eff_esp = min(22.0, (ph - 8.0) * 16.0)
+
+    tex_low = (soil_texture or "loamy").strip().lower()
+    irr_low = (irrigation_source or "").strip().lower()
+    # FAO Irrigation & Drainage Paper 29: steady-state root-zone ECe ≈ 1.5 * ECw at 15-20% LF
+    eff_ec = max(ec, 1.5 * float(water_ec_ds_m)) if water_ec_ds_m is not None else ec
+    # Effective seasonal moisture supply when irrigation is explicitly confirmed (rainfed/unspecified keeps raw rainfall)
+    if irr_low in {"canal", "tubewell", "conjunctive"}:
+        eff_rain = max(rainfall, rainfall + 110.0)
+    elif irr_low in {"drip", "sprinkler"}:
+        eff_rain = max(rainfall, rainfall + 95.0)
+    else:
+        eff_rain = rainfall
+    ml_sum_elig = sum(ml_crop_probs.get(c, 0.0) for c in eligible)
+
+    evaluated: list[dict[str, Any]] = []
+    for crop in eligible:
+        p = ECOCROP_REGISTRY[crop]
+        bio = CROP_BIOLOGY_METADATA.get(crop, {"scientific_name": crop.title(), "min_root_depth_cm": 35, "drainage": "well_drained", "growth_days": "90-120", "source": "FAO EcoCrop"})
+
+        # 1. Exact Maas & Hoffman (1977) Salinity Relative Yield Equation (uses effective ECe including ECw)
+        if eff_ec <= p["ec_t"]:
+            s_sal = 1.0
+        else:
+            s_sal = max(0.02, 1.0 - (p["ec_slope"] / 100.0) * (eff_ec - p["ec_t"]))
+
+        sal_buffer = (1.0 + 0.08 * min(1.0, max(0.0, (p["ec_t"] - 4.0) / 4.0))) if eff_ec >= 4.0 else 1.0
+
+        # 2. FAO EcoCrop Trapezoidal Niche Functions (with smooth exponential tails outside abs bounds)
+        s_ph = _trapezoid(ph, p["ph_abs_min"], p["ph_opt_min"], p["ph_opt_max"], p["ph_abs_max"])
+        s_temp = _trapezoid(temperature, p["temp_abs_min"], p["temp_opt_min"], p["temp_opt_max"], p["temp_abs_max"])
+        s_rain = _trapezoid(eff_rain, p["rain_abs_min"], p["rain_opt_min"], p["rain_opt_max"], p["rain_abs_max"])
+
+        # 3. Nutrient Supply vs Crop Demand Fit
+        n_fit = _trapezoid(nitrogen, 0.0, p["n_dem"] * 0.65, p["n_dem"] * 1.45, max(p["n_dem"] * 2.6, 85.0))
+        p_fit = min(1.0, (phosphorus + 10.0) / (p["p_dem"] + 10.0))
+        k_fit = min(1.0, (potassium + 10.0) / (p["k_dem"] + 10.0))
+        s_npk = 0.50 * n_fit + 0.28 * p_fit + 0.22 * k_fit
+
+        # 4. USDA Handbook 60 Sodicity Tolerance
+        if eff_esp is not None and eff_esp > p["esp_max"]:
+            s_sod = max(0.01, math.exp(-0.14 * (eff_esp - p["esp_max"])))
+        else:
+            s_sod = 1.0
+
+        # 5. Soil Texture & Drainage / Puddling Affinity (FAO-56)
+        s_tex = 1.0
+        if crop == "rice":
+            if "clay" in tex_low or "alluvial" in tex_low:
+                s_tex = 1.06
+            elif "sand" in tex_low:
+                s_tex = 0.56
+            else:
+                s_tex = 0.94
+        elif bio["drainage"] in ("strict_drained", "well_drained") and "clay" in tex_low and rainfall >= 200.0:
+            s_tex = 0.78
+
+        # 6. Effective Rooting Depth Fit (only evaluated when soil_depth_cm < 12 cm hardpan restriction;
+        #    standard 0-15 cm topsoil lab sampling is NOT misread as a 15 cm bedrock limit!)
+        s_depth = 1.0
+        depth_hard_fail = False
+        if soil_depth_cm is not None and soil_depth_cm < 12.0:
+            min_rd = float(bio["min_root_depth_cm"])
+            if min_rd >= 60.0 and soil_depth_cm < 10.0:
+                s_depth = 0.35
+                depth_hard_fail = True
+            elif min_rd >= 45.0:
+                s_depth = 0.68
+            elif min_rd >= 30.0:
+                s_depth = 0.85
+
+        # Mechanistic Geometric Composite (Stage 2) + Liebig Salinity & Sodicity Yield Ceiling
+        # Biophysical guarantee: a crop's suitability can NEVER exceed its Maas-Hoffman salinity yield or USDA sodicity survival factor!
+        s_mech_geom = min(1.0, (
+            (s_sal ** 0.30)
+            * (s_ph ** 0.18)
+            * (s_sod ** 0.20)
+            * (s_temp ** 0.12)
+            * (s_rain ** 0.12)
+            * (s_npk ** 0.08)
+        ) * s_tex * s_depth)
+        s_mech = min(s_mech_geom, s_sal, s_sod)
+
+        # Stage 3: Bayesian-style multiplicative fusion with regularized ML probability
+        ml_raw = float(ml_crop_probs.get(crop, 0.0))
+        ml_rel = (ml_raw / ml_sum_elig) if ml_sum_elig > 0.05 else 0.0
+        fused_score = s_mech * sal_buffer * (0.85 + 0.15 * ml_rel)
+
+        # Identify primary limiting factor for this crop
+        factor_map = {
+            "Salinity (Maas-Hoffman ECe)": s_sal,
+            "Sodicity (USDA ESP)": s_sod,
+            "Soil Reaction (pH)": s_ph,
+            "Temperature Niche": s_temp,
+            "Rainfall / Moisture": s_rain,
+            "Nutrient Supply (NPK)": s_npk,
+            "Texture / Drainage": min(1.0, s_tex),
+            "Rooting Depth": s_depth,
+        }
+        lim_axis, lim_score = min(factor_map.items(), key=lambda kv: kv[1])
+
+        # Stage 1B: Hard biological viability check with explicit exclusion reason
+        is_viable = bool((not depth_hard_fail) and s_sal >= 0.20 and s_sod >= 0.25 and s_mech >= 0.22)
+        if not is_viable:
+            if depth_hard_fail:
+                reason = f"Very shallow rooting depth ({soil_depth_cm:.0f} cm) restricts deep-rooted crop (min {bio['min_root_depth_cm']} cm)."
+                axis = "Rooting Depth"
+            elif s_sal < 0.20:
+                reason = f"Salinity ECe {ec:.1f} dS/m exceeds Maas-Hoffman threshold {p['ec_t']} dS/m (projected relative yield {s_sal*100:.0f}% < 20% viable floor)."
+                axis = "Salinity (ECe)"
+            elif s_sod < 0.25:
+                reason = f"Sodicity (ESP ~{eff_esp:.1f}%) exceeds USDA Handbook 60 tolerance ({p['esp_max']}%) causing severe Na+ toxicity/dispersion."
+                axis = "Sodicity (ESP)"
+            else:
+                reason = f"Compound biophysical stress ({lim_axis} score {lim_score:.2f}; overall suitability {s_mech*100:.0f}% < 22% viable floor)."
+                axis = lim_axis
+            excluded_crops.append({"crop": crop, "limiting_axis": axis, "reason": reason})
+
+        evaluated.append({
+            "crop": crop,
+            "scientific_name": bio["scientific_name"],
+            "growth_days": bio["growth_days"],
+            "threshold_source": bio["source"],
+            "raw_score": fused_score,
+            "mechanistic_suitability": round(s_mech, 4),
+            "ml_signal": round(ml_raw, 4),
+            "is_viable": is_viable,
+            "primary_limiting_factor": lim_axis if lim_score < 0.92 else "None (Within Optimal Niche)",
+            "evidence_level": "Measured Soil + Mechanistic + ML" if (esp_pct is not None or sar is not None) else "Mechanistic + ML (SAR/ESP Unmeasured)",
+            "suitability_factors": {
+                "maas_hoffman_salinity_yield": round(s_sal, 3),
+                "ph_niche_match": round(s_ph, 3),
+                "temperature_niche_match": round(s_temp, 3),
+                "rainfall_niche_match": round(s_rain, 3),
+                "nutrient_supply_fit": round(s_npk, 3),
+                "sodicity_tolerance": round(s_sod, 3),
+                "texture_affinity": round(s_tex, 3),
+                "rooting_depth_fit": round(s_depth, 3),
+            },
+        })
+
+    evaluated.sort(key=lambda x: x["raw_score"], reverse=True)
+    viable = [item for item in evaluated if item["is_viable"]]
+    selected = viable[:3] if viable else evaluated[:1]
+
+    # Honest ABSOLUTE biophysical suitability (0-100%) + explicit tie-band classification!
+    # Never normalize top-3 shares to sum to 100%, which misleads farmers into reading relative shares as harvest probability.
+    top1_abs = round(selected[0]["mechanistic_suitability"] * 100.0, 1)
+    top2_abs = round(selected[1]["mechanistic_suitability"] * 100.0, 1) if len(selected) > 1 else 0.0
+    severe_stress = (eff_ec >= 12.0) or (selected[0]["mechanistic_suitability"] < 0.65)
+    top_crops = []
+    for idx, item in enumerate(selected):
+        abs_pct = round(item["mechanistic_suitability"] * 100.0, 1)
+        if severe_stress:
+            abs_pct = min(abs_pct, 66.0)
+        if idx == 0:
+            if len(selected) > 1 and abs(top1_abs - top2_abs) <= 5.0:
+                tie_band = "Statistical Tie (±5 pts)"
+            elif len(selected) > 1 and abs(top1_abs - top2_abs) <= 10.0:
+                tie_band = "Narrow Lead"
+            else:
+                tie_band = "Clear Lead"
+        else:
+            gap = top1_abs - abs_pct
+            tie_band = "Statistical Tie (±5 pts)" if gap <= 5.0 else ("Close Contender" if gap <= 10.0 else "Secondary Option")
+
+        top_crops.append({
+            "crop": item["crop"],
+            "confidence": round(abs_pct / 100.0, 4),
+            "absolute_suitability_pct": abs_pct,
+            "tie_band": tie_band,
+            "rank": idx + 1,
+            "scientific_name": item["scientific_name"],
+            "primary_limiting_factor": item["primary_limiting_factor"],
+            "evidence_level": item["evidence_level"],
+            "threshold_source": item["threshold_source"],
+            "mechanistic_suitability": item["mechanistic_suitability"],
+            "ml_signal": item["ml_signal"],
+            "suitability_factors": item["suitability_factors"],
+        })
+
+    note = (
+        f"Returned {len(top_crops)} viable {req_season} crop(s) out of {len(eligible)} regional candidates; "
+        f"{len(excluded_crops)} candidate(s) explicitly excluded due to hard salinity, sodicity, depth, or AEZ limits."
+        if excluded_crops
+        else f"All {len(eligible)} regional {req_season} candidates passed Stage 1 hard eligibility constraints; ranked by Stage 2 physics + Stage 3 ML."
+    )
+
+    return {
+        "top_crops": top_crops,
+        "crop_evaluation_summary": {
+            "crop_kb_version": CROP_KB_VERSION,
+            "crop_kb_sources": CROP_KB_SOURCES,
+            "season_evaluated": req_season,
+            "eligible_candidates_count": len(eligible),
+            "viable_candidates_count": len(viable),
+            "excluded_crops": excluded_crops,
+            "explanation_note": note,
+        },
+    }
+
+
 def evaluate_ecocrop_suitability(
     *,
     ml_crop_probs: dict[str, float],
@@ -395,137 +713,26 @@ def evaluate_ecocrop_suitability(
     sar: float | None = None,
     region: str | None = None,
     soil_texture: str | None = None,
+    soil_depth_cm: float | None = None,
+    irrigation_source: str | None = None,
+    water_ec_ds_m: float | None = None,
 ) -> list[dict[str, Any]]:
-    """
-    Mechanistic FAO EcoCrop + Maas-Hoffman (1977) + USDA Handbook 60 Sodicity crop ranking
-    fused dynamically with regularized ML probabilities and an Agro-Ecological Zone (AEZ) filter.
-    """
-    req_season = (season or "Kharif").strip().title()
-    eligible = [c for c, p in ECOCROP_REGISTRY.items() if req_season in p["seasons"]]
-    if not eligible:
-        eligible = list(ECOCROP_REGISTRY.keys())
-
-    # Agro-Ecological Zone Regional & Climate Filter: exclude non-native humid-tropical crops
-    # (jute, coffee, coconut) outside explicit humid-tropical zones / climates.
-    reg_low = (region or "").strip().lower()
-    humid_tropical_tokens = ("bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical")
-    is_humid_tropical = any(tok in reg_low for tok in humid_tropical_tokens)
-    if not is_humid_tropical:
-        filtered = [c for c in eligible if c not in {"jute", "coffee", "coconut"}]
-        if len(filtered) >= 3:
-            eligible = filtered
-
-    # Effective sodicity estimate (measured ESP, or Gapon-estimated from SAR, or alkaline caution proxy when pH >= 8.5 & unmeasured)
-    eff_esp = esp_pct
-    if eff_esp is None and sar is not None:
-        g = -0.0126 + 0.01475 * sar
-        eff_esp = max(0.0, min(100.0, 100.0 * g / (1.0 + g))) if g > -0.95 else 0.0
-    elif eff_esp is None and ph >= 8.5:
-        eff_esp = min(22.0, (ph - 8.0) * 16.0)
-
-    tex_low = (soil_texture or "loamy").strip().lower()
-
-    # Normalize ML probabilities across the eligible crops that exist in the ML model
-    ml_sum_elig = sum(ml_crop_probs.get(c, 0.0) for c in eligible)
-
-    evaluated: list[dict[str, Any]] = []
-    for crop in eligible:
-        p = ECOCROP_REGISTRY[crop]
-
-        # 1. Exact Maas & Hoffman (1977) Salinity Relative Yield Equation
-        if ec <= p["ec_t"]:
-            s_sal = 1.0
-        else:
-            s_sal = max(0.02, 1.0 - (p["ec_slope"] / 100.0) * (ec - p["ec_t"]))
-
-        # Gentle physiological salinity safety-margin buffer when soil is already saline (EC >= 4.0 dS/m)
-        sal_buffer = (1.0 + 0.08 * min(1.0, max(0.0, (p["ec_t"] - 4.0) / 4.0))) if ec >= 4.0 else 1.0
-
-        # 2. FAO EcoCrop Trapezoidal Niche Functions (with smooth exponential tails outside abs bounds)
-        s_ph = _trapezoid(ph, p["ph_abs_min"], p["ph_opt_min"], p["ph_opt_max"], p["ph_abs_max"])
-        s_temp = _trapezoid(temperature, p["temp_abs_min"], p["temp_opt_min"], p["temp_opt_max"], p["temp_abs_max"])
-        s_rain = _trapezoid(rainfall, p["rain_abs_min"], p["rain_opt_min"], p["rain_opt_max"], p["rain_abs_max"])
-
-        # 3. Nutrient Supply vs Crop Demand Fit
-        n_fit = _trapezoid(nitrogen, 0.0, p["n_dem"] * 0.65, p["n_dem"] * 1.45, max(p["n_dem"] * 2.6, 85.0))
-        p_fit = min(1.0, (phosphorus + 10.0) / (p["p_dem"] + 10.0))
-        k_fit = min(1.0, (potassium + 10.0) / (p["k_dem"] + 10.0))
-        s_npk = 0.50 * n_fit + 0.28 * p_fit + 0.22 * k_fit
-
-        # 4. USDA Handbook 60 Sodicity Tolerance (ESP tolerance curve — pulses sensitive, cereals/cotton/rice tolerant)
-        if eff_esp is not None and eff_esp > p["esp_max"]:
-            s_sod = max(0.01, math.exp(-0.14 * (eff_esp - p["esp_max"])))
-        else:
-            s_sod = 1.0
-
-        # 5. Soil Texture & Drainage / Puddling Affinity (FAO-56)
-        s_tex = 1.0
-        if crop == "rice":
-            if "clay" in tex_low or "alluvial" in tex_low:
-                s_tex = 1.06
-            elif "sand" in tex_low:
-                s_tex = 0.56
-            else:
-                s_tex = 0.94
-        elif crop in {"cotton", "chickpea", "lentil", "mungbean", "blackgram", "pigeonpeas", "maize"}:
-            if "clay" in tex_low and rainfall >= 200.0:
-                s_tex = 0.78
-
-        # Mechanistic Geometric Composite (Liebig-consistent across Salinity, Sodicity, pH, Climate & Nutrients)
-        s_mech = min(1.0, (
-            (s_sal ** 0.30)
-            * (s_ph ** 0.18)
-            * (s_sod ** 0.20)
-            * (s_temp ** 0.12)
-            * (s_rain ** 0.12)
-            * (s_npk ** 0.08)
-        ) * s_tex)
-
-        # Bayesian-style multiplicative fusion with noise-regularized ML probability when available
-        ml_raw = float(ml_crop_probs.get(crop, 0.0))
-        ml_rel = (ml_raw / ml_sum_elig) if ml_sum_elig > 0.05 else 0.0
-        fused_score = s_mech * sal_buffer * (0.85 + 0.15 * ml_rel)
-
-        # Agronomic viability flag: never recommend dead/unviable crops (<20% salinity yield or severe sodicity collapse)
-        is_viable = bool(s_sal >= 0.20 and s_sod >= 0.25 and s_mech >= 0.22)
-
-        evaluated.append({
-            "crop": crop,
-            "raw_score": fused_score,
-            "mechanistic_suitability": round(s_mech, 4),
-            "ml_signal": round(ml_raw, 4),
-            "is_viable": is_viable,
-            "suitability_factors": {
-                "maas_hoffman_salinity_yield": round(s_sal, 3),
-                "ph_niche_match": round(s_ph, 3),
-                "temperature_niche_match": round(s_temp, 3),
-                "rainfall_niche_match": round(s_rain, 3),
-                "nutrient_supply_fit": round(s_npk, 3),
-                "sodicity_tolerance": round(s_sod, 3),
-                "texture_affinity": round(s_tex, 3),
-            },
-        })
-
-    evaluated.sort(key=lambda x: x["raw_score"], reverse=True)
-    viable = [item for item in evaluated if item["is_viable"]]
-    selected = viable[:3] if viable else evaluated[:1]
-
-    # Honest confidence scaling: never inflate a severely stressed reclamation crop above 70% suitability!
-    total = sum(item["raw_score"] for item in selected) or 1.0
-    severe_stress = (ec >= 12.0) or (selected[0]["mechanistic_suitability"] < 0.65)
-    return [
-        {
-            "crop": item["crop"],
-            "confidence": round(
-                min(item["raw_score"] / total, min(0.66, item["mechanistic_suitability"]))
-                if severe_stress
-                else (item["raw_score"] / total),
-                4,
-            ),
-            "rank": idx + 1,
-            "mechanistic_suitability": item["mechanistic_suitability"],
-            "ml_signal": item["ml_signal"],
-            "suitability_factors": item["suitability_factors"],
-        }
-        for idx, item in enumerate(selected)
-    ]
+    """Backward-compatible wrapper returning Top viable crop candidates from the V2 3-stage engine."""
+    return evaluate_ecocrop_suitability_detailed(
+        ml_crop_probs=ml_crop_probs,
+        season=season,
+        ph=ph,
+        ec=ec,
+        nitrogen=nitrogen,
+        phosphorus=phosphorus,
+        potassium=potassium,
+        rainfall=rainfall,
+        temperature=temperature,
+        esp_pct=esp_pct,
+        sar=sar,
+        region=region,
+        soil_texture=soil_texture,
+        soil_depth_cm=soil_depth_cm,
+        irrigation_source=irrigation_source,
+        water_ec_ds_m=water_ec_ds_m,
+    )["top_crops"]

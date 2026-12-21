@@ -49,7 +49,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--obsidian)', color: 'var(--platinum)' }}>
-      {/* Minimal Luxury Obsidian Navigation */}
+      {/* Futuristic Emerald + Obsidian Floating Pill Navigation */}
       <header className="nav-bar">
         <div
           className="container"
@@ -58,32 +58,23 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
           <a href="#top" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <TerraMindLogo size={36} />
             <div>
-              <div className="font-display" style={{ fontWeight: 800, fontSize: '1.15rem', letterSpacing: '0.12em', color: 'var(--text-strong)' }}>
+              <div className="font-display" style={{ fontWeight: 800, fontSize: '1.12rem', letterSpacing: '0.1em', color: 'var(--text-strong)' }}>
                 TERRAMIND
               </div>
               <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)', letterSpacing: '0.14em' }}>
-                SOIL INTELLIGENCE OS
+                GLOBAL SOIL INTELLIGENCE OS
               </div>
             </div>
           </a>
 
           <nav
             aria-label="Main navigation"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 28,
-              fontSize: '0.78rem',
-              letterSpacing: '0.12em',
-              textTransform: 'uppercase',
-              color: 'var(--chrome)',
-              flexWrap: 'wrap'
-            }}
+            className="portal-pill-nav portal-desktop-nav"
           >
-            <a href="#how-it-works" style={{ opacity: 0.85 }}>How It Works</a>
-            <a href="#crop-profits" style={{ opacity: 0.85 }}>Crop Profits</a>
-            <a href="#farmer-tools" style={{ opacity: 0.85 }}>Farmer Tools</a>
-            <a href="#community" style={{ opacity: 0.85 }}>Research</a>
+            <a href="#how-it-works" className="portal-pill-tab">How It Works</a>
+            <a href="#crop-profits" className="portal-pill-tab">Crop Profits</a>
+            <a href="#farmer-tools" className="portal-pill-tab">Farmer Tools</a>
+            <a href="#community" className="portal-pill-tab">Research</a>
           </nav>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -92,21 +83,20 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="btn btn-chrome"
-              style={{ padding: '8px 11px' }}
+              className="portal-icon-btn"
             >
-              {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
+              {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
             </button>
             {isAuthenticated ? (
-              <button type="button" className="btn btn-crimson" onClick={() => navigateTo('dashboard')}>
+              <button type="button" className="btn btn-crimson" style={{ height: 36, padding: '0 18px', fontSize: '0.82rem' }} onClick={() => navigateTo('dashboard')}>
                 Open Workbench <IconArrowRight />
               </button>
             ) : (
               <>
-                <button type="button" className="btn btn-ghost" onClick={() => navigateTo('login')}>
+                <button type="button" className="btn btn-ghost" style={{ height: 36, padding: '0 14px', fontSize: '0.82rem' }} onClick={() => navigateTo('login')}>
                   Sign In
                 </button>
-                <button type="button" className="btn btn-crimson" onClick={() => navigateTo('register')}>
+                <button type="button" className="btn btn-crimson" style={{ height: 36, padding: '0 18px', fontSize: '0.82rem' }} onClick={() => navigateTo('register')}>
                   Get Early Access <IconArrowRight />
                 </button>
               </>
@@ -116,78 +106,106 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
       </header>
 
       <main id="top" style={{ flex: 1 }}>
-        {/* Restored Full-Bleed Obsidian + Crimson Editorial Hero */}
-        <section className="hero-section" aria-label="Hero">
-          <div className="hero-bg-image" />
-          <div className="hero-bg-vignette" />
+        {/* 3-Column Atmospheric Spatial Emerald + Obsidian Hero */}
+        <section className="spatial-hero" aria-label="Hero">
           <div className="container" style={{ position: 'relative', zIndex: 2 }}>
-            <div style={{ maxWidth: 680 }}>
-              <div className="micro-eyebrow" style={{ marginBottom: 20 }}>
-                PRECISION AGRONOMY • EXPLAINABLE ML • GEMINI + MCP
-              </div>
-              <h1 className="hero-headline" style={{ marginBottom: 22 }}>
-                THE NEXT <br />
-                <span className="accent">SOIL</span> <br />
-                INTELLIGENCE
-              </h1>
-              <p style={{ color: 'var(--chrome)', fontSize: '1.05rem', maxWidth: 560, marginBottom: 34, lineHeight: 1.75 }}>
-                Enterprise-grade soil fertility classification, Top-3 crop recommendation, real-time SHAP attribution,
-                128-dimensional PostgreSQL <code className="font-mono" style={{ color: 'var(--accent-crimson-text)' }}>pgvector</code> similarity search,
-                and Google Gemini grounded via Agronomy MCP tools — built in plain English &amp; اردو.
-              </p>
+            <div className="spatial-hero-grid">
+              {/* Left Column: Headline & Primary Farmer Actions */}
+              <div className="spatial-col-left">
+                <div className="micro-eyebrow" style={{ marginBottom: 18 }}>
+                  PRECISION AGRONOMY • EXPLAINABLE ML • GEMINI + MCP
+                </div>
+                <h1 className="hero-headline" style={{ marginBottom: 20 }}>
+                  THE NEXT <br />
+                  <span style={{ color: 'var(--secondary)' }}>SOIL</span> <br />
+                  INTELLIGENCE
+                </h1>
+                <p style={{ color: 'var(--chrome)', fontSize: '0.98rem', maxWidth: 500, marginBottom: 28, lineHeight: 1.72 }}>
+                  Biophysical Maas-Hoffman &amp; USDA Handbook 60 soil diagnostics, absolute crop suitability with tie bands,
+                  real-time SHAP attribution, 128-dimensional PostgreSQL <code className="font-mono" style={{ color: 'var(--accent-emerald-text)' }}>pgvector</code> twin search,
+                  and Google Gemini MCP advisory — in plain English &amp; اردو.
+                </p>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 52 }}>
-                <button
-                  type="button"
-                  className="btn btn-crimson"
-                  style={{ padding: '14px 28px', fontSize: '0.92rem' }}
-                  onClick={() => goPortal('workbench')}
-                >
-                  {isAuthenticated ? 'Launch Soil Workbench' : 'Launch Enterprise Portal'} <IconArrowRight />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-chrome"
-                  style={{ padding: '14px 26px', fontSize: '0.92rem' }}
-                  onClick={() => goPortal('vision')}
-                >
-                  <IconCamera size={17} />
-                  <span>Check with a Photo</span>
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-crimson"
+                    style={{ padding: '13px 26px', fontSize: '0.9rem' }}
+                    onClick={() => goPortal('workbench')}
+                  >
+                    {isAuthenticated ? 'Launch Soil Workbench' : 'Launch Enterprise Portal'} <IconArrowRight />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-chrome"
+                    style={{ padding: '13px 22px', fontSize: '0.9rem' }}
+                    onClick={() => goPortal('vision')}
+                  >
+                    <IconCamera size={17} />
+                    <span>Check with a Photo</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Live Hero Telemetry Bar */}
-              <div className="hero-telemetry-bar">
-                <div>
-                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-strong)' }}>
-                    {topCropBench ? `${(topCropBench.test_top3_accuracy * 100).toFixed(1)}%` : '269,656'}
+              {/* Center Column: Orbital 3D Emerald Soil Orb Showcase */}
+              <div className="spatial-col-center">
+                <div className="spatial-orb-ring">
+                  <div className="spatial-orb-inner">
+                    <img
+                      src="/images/hero-soil-orb.jpg"
+                      alt="TerraMind 3D Emerald Soil Intelligence Orb"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
                   </div>
-                  <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
+                  <div className="spatial-orb-pill">
+                    <span className="status-dot" style={{ background: 'var(--secondary)' }} />
+                    <span>NASA POWER • SOILGRIDS • TM-CROP-KB-2.2</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Live Vertical Bento Telemetry Cards */}
+              <div className="spatial-col-right">
+                <div className="glass-panel" style={{ padding: '16px 18px', borderColor: 'rgba(52, 211, 153, 0.28)' }}>
+                  <div className="font-mono" style={{ fontSize: '0.64rem', color: 'var(--muted)', letterSpacing: '0.1em' }}>
                     {topCropBench ? 'TOP-3 CROP BENCH' : 'GLOBAL LAB PROFILES'}
                   </div>
-                </div>
-                <div>
-                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--accent-crimson-text)' }}>
-                    {topFertBench ? `${(topFertBench.test_f1_macro * 100).toFixed(1)}%` : '156'}
+                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-strong)', marginTop: 2 }}>
+                    {topCropBench ? `${(topCropBench.test_top3_accuracy * 100).toFixed(1)}%` : '269,656'}
                   </div>
-                  <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--accent-emerald-text)', marginTop: 2 }}>
+                    ISRIC WoSIS • USDA SSURGO • EU LUCAS
+                  </div>
+                </div>
+
+                <div className="glass-panel" style={{ padding: '16px 18px' }}>
+                  <div className="font-mono" style={{ fontSize: '0.64rem', color: 'var(--muted)', letterSpacing: '0.1em' }}>
                     {topFertBench ? 'FERTILITY F1-MACRO' : 'COUNTRIES (WOSIS)'}
                   </div>
-                </div>
-                <div>
-                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-strong)' }}>
-                    128D
+                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--accent-emerald-text)', marginTop: 2 }}>
+                    {topFertBench ? `${(topFertBench.test_f1_macro * 100).toFixed(1)}%` : '156'}
                   </div>
-                  <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
-                    PGVECTOR HNSW
+                  <div style={{ fontSize: '0.72rem', color: 'var(--chrome)', marginTop: 2 }}>
+                    Spatial-CV &amp; Conformal Abstention Guard
                   </div>
                 </div>
-                <div>
-                  <div className="font-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-strong)' }}>
-                    AES-256
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div className="glass-panel" style={{ padding: '14px 16px' }}>
+                    <div className="font-display" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-strong)' }}>
+                      128D
+                    </div>
+                    <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
+                      PGVECTOR HNSW
+                    </div>
                   </div>
-                  <div className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
-                    GCM AT-REST VAULT
+                  <div className="glass-panel" style={{ padding: '14px 16px' }}>
+                    <div className="font-display" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-strong)' }}>
+                      AES-256
+                    </div>
+                    <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)', letterSpacing: '0.08em' }}>
+                      GCM AT-REST VAULT
+                    </div>
                   </div>
                 </div>
               </div>
@@ -201,7 +219,6 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
           style={{
             background: 'var(--surface-warm)',
             padding: '64px 0',
-            borderTop: '1px solid var(--border)',
             borderBottom: '1px solid var(--border)'
           }}
         >
@@ -216,7 +233,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
               </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 32 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 24 }}>
               {[
                 {
                   step: '1',
@@ -226,12 +243,12 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                 {
                   step: '2',
                   title: 'Compare crops & expected profit',
-                  body: 'See your top three crops ranked by soil suitability and full cost-accounted harvest income in PKR or USD with risk scenarios.'
+                  body: 'See your top crops ranked by absolute biophysical suitability (with honest tie bands) and full cost-accounted harvest income in PKR or USD.'
                 },
                 {
                   step: '3',
                   title: 'Follow a simple fertilizer guide',
-                  body: 'Get exact Urea, DAP, MOP, and lime/gypsum amounts per hectare, plus a printable English & Urdu PDF report.'
+                  body: 'Get exact Urea, DAP, MOP, Zinc, Iron, Boron, and lime/gypsum amounts per hectare, plus a tamper-evident QR English & Urdu PDF report.'
                 }
               ].map((s) => (
                 <div key={s.step} className="glass-panel" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -241,7 +258,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                       width: 40,
                       height: 40,
                       borderRadius: '9999px',
-                      background: 'var(--crimson)',
+                      background: 'var(--primary)',
                       color: '#fff',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -278,14 +295,14 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
               <button
                 type="button"
                 onClick={() => goPortal('pgvector')}
-                style={{ fontSize: 13, fontWeight: 600, color: 'var(--on-primary-container)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-emerald-text)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
               >
                 <span>Explore similar farms nearby</span>
                 <IconArrowRight size={16} />
               </button>
             </div>
 
-            <div style={{ background: 'var(--surface-container)', border: '1px solid var(--border)', borderRadius: 12, overflowX: 'auto' }}>
+            <div style={{ background: 'var(--surface-container)', border: '1px solid var(--border)', borderRadius: 16, overflowX: 'auto' }}>
               <table className="tm-table">
                 <thead>
                   <tr>
@@ -309,7 +326,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                     <td><span className="pill pill-emerald">Strong Match</span></td>
                   </tr>
                   <tr>
-                    <td style={{ fontWeight: 600 }}>Chickpea</td>
+                    <td style={{ fontWeight: 600 }}>Chickpea / Guar</td>
                     <td style={{ color: 'var(--chrome)' }}>Dry / Low-Water Soil</td>
                     <td className="font-mono">PKR 96,400</td>
                     <td><span className="pill pill-amber">Good Backup</span></td>
@@ -333,25 +350,23 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
               {
                 title: 'Voice & Urdu Guides',
                 sub: 'Easy to read or listen',
-                body: 'Listen to your soil results read aloud or download a clear Urdu and English PDF for your family or farm team.'
+                body: 'Listen to your soil results read aloud or download a clear Urdu and English PDF with QR verification for your family or farm team.'
               },
               {
                 title: 'Local Weather Included',
                 sub: 'Automatic rainfall & heat check',
-                body: 'Every recommendation checks live NASA POWER solar radiation, root-zone soil moisture, rainfall, and temperature in your area.'
+                body: 'Every recommendation checks live NASA POWER solar radiation, root-zone soil moisture, 7-day spray windows, rainfall, and temperature.'
               },
               {
                 title: 'Upload Lab Spreadsheets',
                 sub: 'For cooperatives & advisors',
-                body: 'Checking many plots at once? Upload a lab CSV spreadsheet, preview row-level validation, and generate reports for every field.'
+                body: 'Checking many plots at once? Upload a lab CSV spreadsheet, preview row-level plausibility checks, and generate reports for every field.'
               }
             ].map((card) => (
               <article
                 key={card.title}
+                className="glass-panel"
                 style={{
-                  background: 'var(--surface-container-low)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 12,
                   padding: 24,
                   display: 'flex',
                   flexDirection: 'column',
@@ -359,7 +374,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                 }}
               >
                 <h3 className="font-display" style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-strong)' }}>{card.title}</h3>
-                <p style={{ fontSize: 12, color: 'var(--chrome)' }}>{card.sub}</p>
+                <p className="font-mono" style={{ fontSize: 11, color: 'var(--accent-emerald-text)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{card.sub}</p>
                 <p style={{ fontSize: 14, color: 'var(--chrome)', marginTop: 4 }}>{card.body}</p>
               </article>
             ))}
@@ -398,7 +413,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
 
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, fontSize: 12, color: 'var(--muted)' }}>
             <span>© {new Date().getFullYear()} TerraMind Global Soil Intelligence. ASP.NET Core + PostgreSQL pgvector + FastAPI + Gemini MCP.</span>
-            <span className="font-mono">TM-AGRO-2.0.0 · GROUP 7</span>
+            <span className="font-mono">TM-AGRO-2.2.0 · TM-CROP-KB-2.2.0 · GROUP 7</span>
           </div>
         </div>
       </footer>

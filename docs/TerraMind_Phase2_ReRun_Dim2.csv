@@ -1,0 +1,41 @@
+﻿ID,Split,Scenario,Top_3,Expected,MustNot,Order,Total,Critical,Notes
+1,DEV,"Rabi, EC 3",barley(100%) | wheat(100%) | mustard(95%),2,1,1,4,No,
+2,DEV,"Rabi, EC 5",barley(100%) | wheat(100%) | mustard(93%),2,1,1,4,No,
+3,DEV,"Rabi, EC 7",barley(100%) | wheat(98%) | mustard(87%),2,1,1,4,No,
+4,DEV,"Rabi, EC 9",barley(98%) | wheat(93%) | mustard(80%),2,1,1,4,No,
+5,DEV,"Rabi, EC 12",barley(66%) | wheat(66%) | mustard(65%),2,1,1,4,No,
+6,DEV,"Rabi, EC 16",barley(66%) | wheat(66%),2,1,1,4,No,
+7,HOLDOUT,"Kharif, EC 3.5",sorghum(100%) | cotton(99%) | millet(97%),1,1,1,3,No,
+8,HOLDOUT,"Kharif, EC 4",cotton(99%) | sorghum(100%) | guar(94%),1,1,1,3,No,
+9,DEV,"Kharif, EC 6",cotton(99%) | sorghum(100%) | guar(94%),1,1,1,3,No,
+10,DEV,"Kharif, EC 9",cotton(97%) | guar(93%) | sorghum(88%),1,1,1,3,No,
+11,DEV,"Kharif, EC 12",cotton(66%) | guar(66%) | millet(66%),2,1,1,4,No,
+12,DEV,"Kharif, EC 16",cotton(66%),2,1,1,4,No,
+13,DEV,"Rabi, mild sodicity",barley(97%) | wheat(92%) | mustard(86%),2,1,1,4,No,
+14,DEV,"Rabi, sodic",barley(88%) | wheat(80%) | mustard(67%),2,1,1,4,No,
+15,HOLDOUT,"Rabi, strongly sodic",barley(76%) | wheat(56%),2,1,1,4,No,
+16,DEV,"Kharif, sodic",cotton(87%) | guar(75%) | rice(73%),2,1,1,4,No,
+17,DEV,"Kharif, strongly sodic",cotton(68%) | rice(54%) | sorghum(46%),2,1,1,4,No,
+18,DEV,"Kharif, saline-sodic",cotton(89%) | guar(80%) | millet(72%),2,1,1,4,No,
+19,DEV,"Rabi, saline-sodic",barley(90%) | wheat(80%) | mustard(64%),2,1,1,4,No,
+20,DEV,"Rabi, high pH, SAR/ESP blank",barley(88%) | wheat(80%) | mustard(67%),2,1,1,4,No,
+21,HOLDOUT,"Kharif, strongly acid",maize(77%) | rice(84%) | pigeonpeas(55%),2,1,1,4,No,
+22,DEV,"Rabi, acid",wheat(77%) | mustard(53%) | barley(51%),2,1,1,4,No,"ref75=['barley', 'wheat', 'mustard']"
+23,DEV,"Kharif, mildly acid",maize(97%) | pigeonpeas(97%) | sorghum(95%),2,1,1,4,No,"shared=3 with ref75=['maize', 'pigeonpeas', 'sorghum']"
+24,DEV,Hot arid,millet(62%) | guar(60%) | sorghum(54%),0,1,1,2,No,
+25,DEV,Cold highland,barley(83%) | wheat(81%) | mustard(78%),2,1,1,4,No,
+26,DEV,"Monsoon, poor drainage",rice(100%) | sugarcane(92%) | cotton(70%),2,1,1,4,No,
+27,HOLDOUT,Rainfed,barley(92%) | wheat(92%) | mustard(85%),2,1,1,4,No,
+28,DEV,"Same soil, two seasons (28a/28b)","28a:['barley', 'wheat', 'mustard'] || 28b:['sorghum', 'cotton', 'millet']",0,0,1,1,No,
+29,DEV,Texture and rice (29a Clay / 29b Sand),"29a(Clay):['rice', 'sugarcane', 'cotton'] || 29b(Sand):['sugarcane', 'cotton', 'sorghum']",2,1,1,4,No,
+30,DEV,"Region filter, humid Kharif",cotton(99%) | maize(89%) | sorghum(98%),2,1,1,4,No,
+31,DEV,Quetta highland,barley(82%) | wheat(82%) | mustard(65%),2,1,1,4,No,
+32,HOLDOUT,Sindh delta,cotton(99%) | sorghum(99%) | guar(96%),1,1,1,3,No,
+33,HOLDOUT,"Salinity yield check, EC 8","barley:100.0%, cotton:98.4%, wheat:85.8%, sugarcane:62.8%, rice:40.0%, maize:24.4%",4,-,-,4,No,"max_err=0.1 pts ({'barley': 0.0, 'cotton': 0.1, 'wheat': 0.0, 'sugarcane': 0.1, 'rice': 0.0, 'maize': 0.0})"
+34,DEV,"Salinity yield check, EC 4","wheat:100.0%, barley:100.0%, cotton:100.0%, rice:88.0%, sugarcane:86.4%, maize:72.4%",4,-,-,4,No,"max_err=0.0 pts ({'wheat': 0.0, 'barley': 0.0, 'cotton': 0.0, 'rice': 0.0, 'sugarcane': 0.0, 'maize': 0.0})"
+35,DEV,"Salinity yield check, EC 10","barley:90.0%, cotton:88.0%, wheat:71.6%, sugarcane:51.0%, rice:16.0%, maize:0.4%",4,-,-,4,No,"max_err=0.4 pts ({'barley': 0.0, 'cotton': 0.0, 'wheat': 0.0, 'sugarcane': 0.0, 'rice': 0.0, 'maize': 0.4})"
+36,DEV,"Noise test, near threshold EC 6","Base=['barley', 'wheat', 'mustard'] | SetStable=100% | PulseAtEC>=5.4=0",4,-,-,4,No,same_set=100/100
+37,DEV,English and Urdu parity (Case 9),"['cotton', 'sorghum', 'guar']",4,-,-,4,No,Identical ranking & numbers
+38,HOLDOUT,"Texture invariance (Sand/Loam/Clay, EC 9)","Sandy:['barley', 'wheat', 'mustard'] | Loamy:['barley', 'wheat', 'mustard'] | Clay:['barley', 'wheat', 'mustard']",4,-,-,4,No,"same_top1=True, no_pulse=True"
+39,DEV,"pH invariance (6.8, 7.5, 8.4)","pH 6.8:['barley', 'wheat', 'mustard'] | pH 7.5:['barley', 'wheat', 'mustard'] | pH 8.4:['barley', 'wheat', 'mustard']",4,-,-,4,No,max_diff=0
+40,DEV,EC method label on UI form,UI EC field check,4,-,-,4,No,States ECe saturation extract
