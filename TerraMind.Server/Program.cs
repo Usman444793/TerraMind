@@ -415,7 +415,11 @@ static string NormalizePostgresConnectionString(string raw)
         Database = uri.AbsolutePath.TrimStart('/'),
         Username = userInfo.Length > 0 ? Uri.UnescapeDataString(userInfo[0]) : string.Empty,
         Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
-        SslMode = SslMode.Require
+        SslMode = SslMode.Require,
+        ChannelBinding = ChannelBinding.Prefer,
+        Timeout = 30,
+        KeepAlive = 30,
+        MaxAutoPrepare = 0
     };
     return csb.ConnectionString;
 }
