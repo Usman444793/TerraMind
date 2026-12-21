@@ -179,7 +179,7 @@ export function AuthPage({ mode = 'login', onSwitchMode, onSuccess, onBackHome }
               type="button"
               onClick={onBackHome}
               className="btn btn-chrome"
-              style={{ padding: '7px 14px', fontSize: '0.78rem' }}
+              style={{ height: 34, padding: '0 14px', fontSize: '0.78rem' }}
             >
               Back to Home
             </button>
@@ -187,8 +187,7 @@ export function AuthPage({ mode = 'login', onSwitchMode, onSuccess, onBackHome }
               type="button"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="btn btn-chrome"
-              style={{ padding: '7px 10px' }}
+              className="portal-icon-btn"
             >
               {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
             </button>

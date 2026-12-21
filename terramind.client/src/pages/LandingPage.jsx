@@ -83,21 +83,20 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="btn btn-chrome"
-              style={{ padding: '8px 11px' }}
+              className="portal-icon-btn"
             >
-              {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
+              {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
             </button>
             {isAuthenticated ? (
-              <button type="button" className="btn btn-crimson" onClick={() => navigateTo('dashboard')}>
+              <button type="button" className="btn btn-crimson" style={{ height: 36, padding: '0 18px', fontSize: '0.82rem' }} onClick={() => navigateTo('dashboard')}>
                 Open Workbench <IconArrowRight />
               </button>
             ) : (
               <>
-                <button type="button" className="btn btn-ghost" onClick={() => navigateTo('login')}>
+                <button type="button" className="btn btn-ghost" style={{ height: 36, padding: '0 14px', fontSize: '0.82rem' }} onClick={() => navigateTo('login')}>
                   Sign In
                 </button>
-                <button type="button" className="btn btn-crimson" onClick={() => navigateTo('register')}>
+                <button type="button" className="btn btn-crimson" style={{ height: 36, padding: '0 18px', fontSize: '0.82rem' }} onClick={() => navigateTo('register')}>
                   Get Early Access <IconArrowRight />
                 </button>
               </>

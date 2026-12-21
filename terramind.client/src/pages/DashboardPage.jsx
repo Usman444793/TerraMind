@@ -766,21 +766,10 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
         </div>
       )}
 
-      {/* Futuristic Sticky Top Floating Pill Navigation Bar (Full-Width Bento Shell) */}
+      {/* Clean 2-Tier Sticky Emerald + Obsidian Portal Header (Zero Wrapping, Consistent Height Controls) */}
       <header className="portal-header">
-        <div
-          style={{
-            maxWidth: 1440,
-            margin: '0 auto',
-            padding: '10px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap'
-          }}
-        >
-          {/* Left: Mobile Drawer Toggle + Brand */}
+        {/* Tier 1: Brand + Global Controls */}
+        <div className="portal-top-row">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button
               type="button"
@@ -794,48 +783,31 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
             <button
               type="button"
               onClick={onBackHome}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
             >
-              <TerraMindLogo size={34} />
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span className="font-display" style={{ fontWeight: 800, fontSize: 17, color: 'var(--text-strong)', lineHeight: 1.15 }}>
-                  TerraMind
-                </span>
-                <span className="font-mono" style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '0.08em' }}>
-                  FARMER PORTAL
-                </span>
-              </div>
+              <TerraMindLogo size={32} />
+              <span className="font-display" style={{ fontWeight: 800, fontSize: 17, letterSpacing: '0.06em', color: 'var(--text-strong)' }}>
+                TerraMind
+              </span>
             </button>
+            <span
+              className="font-mono portal-desktop-nav"
+              style={{
+                fontSize: 10.5,
+                padding: '3px 10px',
+                borderRadius: 9999,
+                background: 'var(--primary-container)',
+                color: 'var(--on-primary-container)',
+                letterSpacing: '0.08em',
+                fontWeight: 600
+              }}
+            >
+              FARMER PORTAL
+            </span>
           </div>
 
-          {/* Center: Floating Pill Navigation Tabs (Desktop) */}
-          <nav aria-label="Farmer Portal" className="portal-pill-nav portal-desktop-nav">
-            {NAV_TABS.map((tab) => {
-              const TabIcon = tab.Icon;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-label={tab.label}
-                  title={tab.label}
-                  onClick={() => {
-                    handleTabSwitch(tab.id);
-                    setMobileNavOpen(false);
-                  }}
-                  className={`portal-pill-tab ${activeTab === tab.id ? 'active' : ''}`}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }} aria-hidden="true">
-                    <TabIcon size={15} />
-                  </span>
-                  <span>{tab.shortLabel}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right: Language, Currency, Theme, User & Sign Out */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div className="seg-pill" role="group" aria-label="Language" style={{ minWidth: 88 }}>
+          <div className="portal-utility-group">
+            <div className="seg-pill" role="group" aria-label="Language">
               <button
                 type="button"
                 className={language === 'en' ? 'active' : ''}
@@ -858,7 +830,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
               </button>
             </div>
 
-            <div className="seg-pill" role="group" aria-label="Currency" style={{ minWidth: 96 }}>
+            <div className="seg-pill" role="group" aria-label="Currency">
               <button
                 type="button"
                 className={currency === 'PKR' ? 'active' : ''}
@@ -886,24 +858,25 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="btn btn-chrome"
-              style={{ padding: '7px 10px' }}
+              className="portal-icon-btn"
             >
               {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
             </button>
 
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '4px 10px 4px 12px',
-                borderRadius: 9999,
-                background: 'var(--surface-container)',
-                border: '1px solid var(--border)'
-              }}
-            >
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-strong)', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span className="portal-divider portal-desktop-nav" aria-hidden="true" />
+
+            <div className="portal-user-pill">
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 9999,
+                  background: 'var(--secondary)',
+                  flexShrink: 0
+                }}
+                aria-hidden="true"
+              />
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-strong)', maxWidth: 165, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user?.fullName || 'Farmer & Advisor'}
               </span>
               <button
@@ -911,20 +884,47 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                 onClick={logout}
                 aria-label="Sign Out"
                 title="Sign Out"
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 9999,
-                  background: 'var(--surface-container-high)',
-                  color: 'var(--chrome)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
+                className="portal-signout-btn"
               >
-                <IconLogOut size={14} />
+                <IconLogOut size={13} />
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Tier 2: Full-Width Clean Single-Row Module Pill Navigation Bar (Desktop) */}
+        <div className="portal-nav-strip">
+          <div className="portal-nav-strip-inner">
+            <nav aria-label="Farmer Portal" className="portal-pill-nav">
+              {NAV_TABS.map((tab) => {
+                const TabIcon = tab.Icon;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-label={tab.label}
+                    title={tab.label}
+                    onClick={() => {
+                      handleTabSwitch(tab.id);
+                      setMobileNavOpen(false);
+                    }}
+                    className={`portal-pill-tab ${activeTab === tab.id ? 'active' : ''}`}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }} aria-hidden="true">
+                      <TabIcon size={14} />
+                    </span>
+                    <span>{tab.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <span className={`pill ${NAV_TABS.find((t) => t.id === activeTab)?.badgeTone || 'pill-emerald'}`} style={{ flexShrink: 0 }}>
+              <span className="status-dot" style={{ background: 'currentColor' }} />
+              {activeTab === 'workbench' && geoTelemetry
+                ? `Weather Live: ${geoTelemetry.resolved_location || 'Synced'}`
+                : NAV_TABS.find((t) => t.id === activeTab)?.badge}
+            </span>
           </div>
         </div>
 
@@ -942,7 +942,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                     setMobileNavOpen(false);
                   }}
                   className={`portal-pill-tab ${activeTab === tab.id ? 'active' : ''}`}
-                  style={{ justifyContent: 'flex-start', padding: '10px 14px' }}
+                  style={{ justifyContent: 'flex-start', padding: '10px 14px', height: 'auto' }}
                 >
                   <TabIcon size={16} />
                   <span>{tab.label}</span>
@@ -965,7 +965,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
               flexWrap: 'wrap',
               gap: 14,
               marginBottom: 20,
-              paddingBottom: 16,
+              paddingBottom: 14,
               borderBottom: '1px solid var(--border)'
             }}
           >
@@ -973,30 +973,22 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
               <span className="micro-eyebrow">
                 {NAV_TABS.find((t) => t.id === activeTab)?.eyebrow || 'Farmer Portal'}
               </span>
-              <h1 className="font-display" style={{ fontSize: 'clamp(22px, 2.5vw, 28px)', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.2, marginTop: 4 }}>
+              <h1 className="font-display" style={{ fontSize: 'clamp(22px, 2.4vw, 27px)', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.2, marginTop: 4 }}>
                 {NAV_TABS.find((t) => t.id === activeTab)?.label || 'Soil Health Check'}
               </h1>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              {activeTab === 'workbench' && (
-                <button
-                  type="button"
-                  className="btn btn-crimson"
-                  style={{ padding: '9px 18px', fontSize: 13 }}
-                  onClick={() => setShowInputModal(true)}
-                >
-                  <IconPlus size={15} />
-                  <span>{result ? 'Edit / New Soil Test' : 'Enter Soil Test'}</span>
-                </button>
-              )}
-              <span className={`pill ${NAV_TABS.find((t) => t.id === activeTab)?.badgeTone || 'pill-emerald'}`}>
-                <span className="status-dot" style={{ background: 'currentColor' }} />
-                {activeTab === 'workbench' && geoTelemetry
-                  ? `Weather Live: ${geoTelemetry.resolved_location || 'Synced'}`
-                  : NAV_TABS.find((t) => t.id === activeTab)?.badge}
-              </span>
-            </div>
+            {activeTab === 'workbench' && (
+              <button
+                type="button"
+                className="btn btn-crimson"
+                style={{ padding: '9px 18px', fontSize: 13 }}
+                onClick={() => setShowInputModal(true)}
+              >
+                <IconPlus size={15} />
+                <span>{result ? 'Edit / New Soil Test' : 'Enter Soil Test'}</span>
+              </button>
+            )}
           </div>
         {/* ==================== TAB 1: SOIL WORKBENCH ==================== */}
         {activeTab === 'workbench' && (
