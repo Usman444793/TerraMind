@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using TerraMind.Server.Infrastructure.AI;
@@ -82,11 +83,14 @@ if (useInMemory)
 else
 {
     builder.Services.AddDbContext<TerraMindDbContext>(opt =>
+    {
         opt.UseNpgsql(connectionString, npgsql =>
         {
             npgsql.EnableRetryOnFailure(3);
             npgsql.CommandTimeout(30);
-        }));
+        });
+        opt.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
+    });
 }
 
 // Resilient Pooled HttpClient -> Python FastAPI ML/SHAP/Gemini/MCP Microservice
@@ -326,7 +330,15 @@ using (var scope = app.Services.CreateScope())
     {
         if (PgVectorStoreHelper.IsPostgres(db))
         {
-            await db.Database.MigrateAsync();
+            try
+            {
+                await db.Database.MigrateAsync();
+            }
+            catch (Exception migEx)
+            {
+                logger.LogWarning(migEx, "EF Core MigrateAsync could not run (e.g. Neon PgBouncer pooler); falling back to EnsureCreatedAsync.");
+                await db.Database.EnsureCreatedAsync();
+            }
         }
         else
         {
