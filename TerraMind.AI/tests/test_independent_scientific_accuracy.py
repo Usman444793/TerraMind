@@ -32,8 +32,8 @@ from app.services.gemini_mcp_service import generate_advisory
 from app.services.inference_service import TerraMindInferenceEngine
 
 RABI_CROPS = {"wheat", "barley", "chickpea", "mustard", "lentil"}
-KHARIF_CROPS = {"rice", "maize", "cotton", "sugarcane", "mungbean", "blackgram", "pigeonpeas", "jute"}
-SALT_TOLERANT_CROPS = {"barley", "cotton", "wheat", "mustard", "pomegranate"}
+KHARIF_CROPS = {"rice", "maize", "cotton", "sugarcane", "mungbean", "blackgram", "pigeonpeas", "jute", "sorghum", "millet", "guar"}
+SALT_TOLERANT_CROPS = {"barley", "cotton", "wheat", "mustard", "pomegranate", "sorghum", "guar"}
 
 BASE_SAMPLE: dict[str, Any] = {
     "nitrogen": 90.0,

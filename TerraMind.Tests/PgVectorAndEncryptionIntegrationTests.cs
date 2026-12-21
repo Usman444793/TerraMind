@@ -230,7 +230,7 @@ public sealed class PgVectorAndEncryptionIntegrationTests
             Ph = 7.5, Ec = 1.0, OrganicCarbon = 1.0, Sar = 3, EspPct = 4, SoilTexture = "Loamy", Season = "Kharif"
         });
         Assert.That(new[] { "wheat", "barley", "chickpea", "mustard", "lentil" }, Does.Contain(rabi.TopCrops[0].Crop));
-        Assert.That(new[] { "maize", "rice", "cotton", "sugarcane" }, Does.Contain(kharif.TopCrops[0].Crop));
+        Assert.That(new[] { "maize", "rice", "cotton", "sugarcane", "sorghum", "millet", "guar" }, Does.Contain(kharif.TopCrops[0].Crop));
     }
 
     [Test]
@@ -297,10 +297,29 @@ public sealed class PgVectorAndEncryptionIntegrationTests
             OrganicCarbon = 0.7, SoilTexture = "Loamy", Season = "Rabi", Sar = 6, EspPct = 7
         });
         var salJson = System.Text.Json.JsonSerializer.Serialize(salPred.SoilConstraints);
-        Assert.That(salJson, Does.Contain("TM-CROP-KB-2.1.0"));
+        Assert.That(salJson, Does.Contain("TM-CROP-KB-2.2.0"));
         Assert.That(salJson, Does.Contain("excluded_crops"));
         Assert.That(salJson, Does.Contain("chickpea"));
         Assert.That(salPred.TopCrops[0].PrimaryLimitingFactor, Is.Not.Null.And.Not.Empty);
+        Assert.That(salPred.TopCrops[0].AbsoluteSuitabilityPct, Is.Not.Null.And.InRange(1.0, 100.0));
+        Assert.That(salPred.TopCrops[0].TieBand, Is.Not.Null.And.Not.Empty);
+
+        // Normal Rabi loam must include Wheat in Top-3 & hot arid Kharif must surface Pakistan arid crops (sorghum/millet/guar)
+        var rabiNorm = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Region = "Faisalabad, Punjab, Pakistan", Nitrogen = 65, Phosphorus = 38, Potassium = 60,
+            Temperature = 16, Humidity = 55, Ph = 7.2, Rainfall = 25, Ec = 0.9,
+            OrganicCarbon = 0.85, SoilTexture = "Loamy", Season = "Rabi", Sar = 2, EspPct = 2
+        });
+        Assert.That(rabiNorm.TopCrops.Select(c => c.Crop), Does.Contain("wheat"));
+
+        var aridKharif = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
+        {
+            Region = "Bahawalpur, Punjab, Pakistan", Nitrogen = 28, Phosphorus = 18, Potassium = 45,
+            Temperature = 39, Humidity = 32, Ph = 8.1, Rainfall = 14, Ec = 4.2,
+            OrganicCarbon = 0.25, SoilTexture = "Sandy", Season = "Kharif", Sar = 4, EspPct = 4.5
+        });
+        Assert.That(aridKharif.TopCrops.Select(c => c.Crop).Any(c => c is "guar" or "millet" or "sorghum"), Is.True);
 
         var shallowPred = PythonAiClient.BuildFallbackPrediction(new AnalyzeSoilRequest
         {
@@ -342,5 +361,94 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         Assert.That(microJson, Does.Contain("AMEND-B-NFDC"));
         Assert.That(microJson, Does.Contain("formula_transparency"));
         Assert.That(microJson, Does.Contain("Ca-phosphate fixation"));
+    }
+
+    [Test]
+    public void DifferentialParity_500RandomSoils_PythonAndDotNetEnginesMatchWithin1Pct()
+    {
+        var fixturePath = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "differential_500_soils_fixture.json"));
+        Assert.That(File.Exists(fixturePath), Is.True, $"Differential fixture missing: {fixturePath}");
+
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(fixturePath));
+        int total = 0;
+        int stateMismatches = 0;
+        int classMismatches = 0;
+        int doseMismatches = 0;
+        int sqiMismatches = 0;
+        var sampleDiffs = new List<string>();
+
+        foreach (var row in doc.RootElement.EnumerateArray())
+        {
+            total++;
+            var inp = row.GetProperty("input");
+            var req = new AnalyzeSoilRequest
+            {
+                Nitrogen = inp.GetProperty("Nitrogen").GetDouble(),
+                Phosphorus = inp.GetProperty("Phosphorus").GetDouble(),
+                Potassium = inp.GetProperty("Potassium").GetDouble(),
+                Temperature = inp.GetProperty("Temperature").GetDouble(),
+                Humidity = inp.GetProperty("Humidity").GetDouble(),
+                Ph = inp.GetProperty("Ph").GetDouble(),
+                Rainfall = inp.GetProperty("Rainfall").GetDouble(),
+                Ec = inp.GetProperty("Ec").GetDouble(),
+                OrganicCarbon = inp.GetProperty("OrganicCarbon").GetDouble(),
+                SoilTexture = inp.GetProperty("SoilTexture").GetString() ?? "Loamy",
+                Season = inp.GetProperty("Season").GetString() ?? "Kharif",
+                Region = inp.GetProperty("Region").GetString(),
+                Sar = inp.GetProperty("Sar").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("Sar").GetDouble() : null,
+                EspPct = inp.GetProperty("EspPct").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("EspPct").GetDouble() : null,
+                CecCmolKg = inp.GetProperty("CecCmolKg").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("CecCmolKg").GetDouble() : null,
+                ZincMgKg = inp.GetProperty("ZincMgKg").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("ZincMgKg").GetDouble() : null,
+                IronMgKg = inp.GetProperty("IronMgKg").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("IronMgKg").GetDouble() : null,
+                BoronMgKg = inp.GetProperty("BoronMgKg").ValueKind == System.Text.Json.JsonValueKind.Number ? inp.GetProperty("BoronMgKg").GetDouble() : null,
+                SoilDepthCm = inp.GetProperty("SoilDepthCm").GetDouble(),
+                BulkDensityGCm3 = inp.GetProperty("BulkDensityGCm3").GetDouble()
+            };
+            var targetCrop = inp.GetProperty("TargetCrop").GetString() ?? "wheat";
+
+            var diag = ScientificAgronomyEngine.ClassifySoilConstraints(req);
+            var rx = ScientificAgronomyEngine.CalculatePrescription(req, targetCrop, diag, includeTracePayload: false);
+            var (csSqi, _, _) = EcoCropSqiEngine.ComputeSoilQualityIndex(req);
+
+            var pyState = row.GetProperty("py_diag_state").GetString();
+            var csState = diag.Payload["diagnostic_state"]?.ToString();
+            if (pyState != csState)
+            {
+                stateMismatches++;
+                if (sampleDiffs.Count < 8) sampleDiffs.Add($"#{total} state py={pyState} vs cs={csState} (pH={req.Ph}, EC={req.Ec}, OC={req.OrganicCarbon})");
+            }
+
+            var pyClass = row.GetProperty("py_primary_class").GetString();
+            if (pyClass != diag.PrimaryConstraintClass)
+            {
+                classMismatches++;
+                if (sampleDiffs.Count < 8) sampleDiffs.Add($"#{total} class py={pyClass} vs cs={diag.PrimaryConstraintClass}");
+            }
+
+            double pySqi = row.GetProperty("py_sqi").GetDouble();
+            if (Math.Abs(pySqi - csSqi) > 0.15)
+            {
+                sqiMismatches++;
+                if (sampleDiffs.Count < 8) sampleDiffs.Add($"#{total} sqi py={pySqi} vs cs={csSqi}");
+            }
+
+            double pyUrea = row.GetProperty("py_urea").GetDouble();
+            double pyDap = row.GetProperty("py_dap").GetDouble();
+            double pyMop = row.GetProperty("py_mop").GetDouble();
+            if (Math.Abs(pyUrea - rx.UreaKgHa) > Math.Max(0.2, pyUrea * 0.01)
+                || Math.Abs(pyDap - rx.DapKgHa) > Math.Max(0.2, pyDap * 0.01)
+                || Math.Abs(pyMop - rx.MopKgHa) > Math.Max(0.2, pyMop * 0.01))
+            {
+                doseMismatches++;
+                if (sampleDiffs.Count < 8) sampleDiffs.Add($"#{total} dose ({targetCrop}) py=({pyUrea},{pyDap},{pyMop}) vs cs=({rx.UreaKgHa},{rx.DapKgHa},{rx.MopKgHa})");
+            }
+        }
+
+        TestContext.Out.WriteLine($"Differential Parity ({total} random soils): stateMismatches={stateMismatches}, classMismatches={classMismatches}, sqiMismatches={sqiMismatches}, doseMismatches={doseMismatches}");
+        Assert.That(total, Is.EqualTo(500));
+        Assert.That(stateMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
+        Assert.That(classMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
+        Assert.That(sqiMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
+        Assert.That(doseMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
     }
 }

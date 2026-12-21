@@ -204,6 +204,8 @@ public sealed class AiCropCandidate
 {
     [JsonPropertyName("crop")] public string Crop { get; set; } = string.Empty;
     [JsonPropertyName("confidence")] public double Confidence { get; set; }
+    [JsonPropertyName("absolute_suitability_pct")] public double? AbsoluteSuitabilityPct { get; set; }
+    [JsonPropertyName("tie_band")] public string? TieBand { get; set; }
     [JsonPropertyName("rank")] public int Rank { get; set; }
     [JsonPropertyName("is_provisional")] public bool IsProvisional { get; set; }
     [JsonPropertyName("scientific_name")] public string? ScientificName { get; set; }

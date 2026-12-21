@@ -83,6 +83,27 @@ CROP_BENCHMARKS: dict[str, dict[str, Any]] = {
         "seed_usd_ha": 55, "irrigation_usd_ha": 145, "labour_machinery_usd_ha": 310, "prep_transport_usd_ha": 95,
         "seasons": ["Kharif"],
     },
+    "sorghum": {
+        "n_req": 85, "p2o5_req": 40, "k2o_req": 35,
+        "ph_min": 6.0, "ph_max": 8.2, "ec_max": 6.8,
+        "yield_t_ha": 3.2, "price_usd_t": 230,
+        "seed_usd_ha": 32, "irrigation_usd_ha": 70, "labour_machinery_usd_ha": 145, "prep_transport_usd_ha": 55,
+        "seasons": ["Kharif"],
+    },
+    "millet": {
+        "n_req": 65, "p2o5_req": 35, "k2o_req": 25,
+        "ph_min": 6.0, "ph_max": 8.3, "ec_max": 6.0,
+        "yield_t_ha": 2.4, "price_usd_t": 255,
+        "seed_usd_ha": 26, "irrigation_usd_ha": 55, "labour_machinery_usd_ha": 125, "prep_transport_usd_ha": 48,
+        "seasons": ["Kharif"],
+    },
+    "guar": {
+        "n_req": 25, "p2o5_req": 40, "k2o_req": 25,
+        "ph_min": 6.4, "ph_max": 8.4, "ec_max": 8.8,
+        "yield_t_ha": 1.3, "price_usd_t": 620,
+        "seed_usd_ha": 36, "irrigation_usd_ha": 45, "labour_machinery_usd_ha": 115, "prep_transport_usd_ha": 45,
+        "seasons": ["Kharif", "Zaid"],
+    },
     "chickpea": {
         "n_req": 25, "p2o5_req": 55, "k2o_req": 35,
         "ph_min": 6.0, "ph_max": 8.0, "ec_max": 2.0,

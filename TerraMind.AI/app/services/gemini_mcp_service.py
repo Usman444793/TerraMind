@@ -37,6 +37,9 @@ CROP_URDU_NAMES: dict[str, str] = {
     "barley": "جو",
     "mustard": "سرسوں",
     "sugarcane": "گنا",
+    "sorghum": "جوار",
+    "millet": "باجرہ",
+    "guar": "گوارا",
     "coffee": "کافی",
 }
 FERTILITY_URDU: dict[str, str] = {

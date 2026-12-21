@@ -74,6 +74,8 @@ class DriftEvaluateRequest(BaseModel):
 class CropCandidate(BaseModel):
     crop: str
     confidence: float
+    absolute_suitability_pct: float | None = None
+    tie_band: str | None = None
     rank: int
     is_provisional: bool = False
     scientific_name: str | None = None

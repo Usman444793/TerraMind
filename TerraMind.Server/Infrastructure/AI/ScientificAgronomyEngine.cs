@@ -33,6 +33,9 @@ public static class ScientificAgronomyEngine
         ["mustard"]     = new(85,  45, 35, 6.0, 8.2, 4.5, 1.6, 680, 32, 65,  145, 55),
         ["sugarcane"]   = new(175, 85, 95, 5.8, 8.0, 1.7, 72.0, 38, 240, 295, 420, 260),
         ["cotton"]      = new(115, 55, 50, 6.0, 8.3, 7.7, 2.4, 780, 55, 145, 310, 95),
+        ["sorghum"]     = new(85,  40, 35, 6.0, 8.2, 6.8, 3.2, 230, 32,  70, 145, 55),
+        ["millet"]      = new(65,  35, 25, 6.0, 8.3, 6.0, 2.4, 255, 26,  55, 125, 48),
+        ["guar"]        = new(25,  40, 25, 6.4, 8.4, 8.8, 1.3, 620, 36,  45, 115, 45),
         ["chickpea"]    = new(25,  55, 35, 6.0, 8.0, 2.0, 1.4, 780, 68, 55,  145, 55),
         ["lentil"]      = new(25,  50, 30, 6.0, 8.0, 2.0, 1.2, 840, 64, 50,  140, 50),
         ["mungbean"]    = new(25,  45, 30, 6.2, 7.8, 1.8, 1.1, 880, 50, 65,  135, 50),
@@ -362,10 +365,11 @@ public static class ScientificAgronomyEngine
             constraints.Add(new { axis = "Rooting Depth", severity = "Moderate", rule_id = "FAO-DEPTH-SHALLOW", diagnosis = $"Very shallow effective soil depth ({s.SoilDepthCm:F0} cm < 10 cm): deep-rooted crops restricted." });
         }
 
+        bool highClimateOrDrain = s.Temperature >= 40.0 || (s.Rainfall >= 200.0 && texLow.Contains("clay"));
         string overallRisk =
             (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical") ? "Critical" :
-            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent || s.BoronMgKg is > 2.0) ? "High" :
-            (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40 || s.BulkDensityGCm3 is >= 1.60 || s.SoilDepthCm is < 10.0) ? "Moderate" : "Low";
+            (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent || s.BoronMgKg is > 2.0 || highClimateOrDrain || s.Phosphorus < 20.0) ? "High" :
+            (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40 || s.BulkDensityGCm3 is >= 1.60 || s.SoilDepthCm is < 10.0 || s.Temperature <= 5.0 || s.Rainfall <= 25.0 || s.Nitrogen < 40.0 || s.Potassium < 30.0) ? "Moderate" : "Low";
 
         bool anyNutrientDef =
             s.Phosphorus < 20.0

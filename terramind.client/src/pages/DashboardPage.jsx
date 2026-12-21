@@ -90,13 +90,13 @@ const SOIL_PRESETS = [
 ];
 
 const NAV_TABS = [
-  { id: 'workbench', label: 'Soil Health Check', Icon: IconLeaf, eyebrow: 'Step-by-Step Farm Guide', badge: 'Local Weather Connected', badgeTone: 'pill-emerald' },
-  { id: 'vision', label: 'Photo Soil Check', Icon: IconCamera, eyebrow: 'Camera Screening (Experimental)', badge: 'Daylight Photo Assist', badgeTone: 'pill-amber' },
-  { id: 'pgvector', label: 'Similar Farms Nearby', Icon: IconMapPin, eyebrow: 'Your Personal Soil Twins', badge: 'Account-Isolated Vector Index', badgeTone: 'pill-emerald' },
-  { id: 'batch', label: 'Lab Sheet Upload', Icon: IconUpload, eyebrow: 'Multi-Field Spreadsheets', badge: 'Ready for Spreadsheet', badgeTone: 'pill-emerald' },
-  { id: 'history', label: 'Past Farm Reports', Icon: IconFileText, eyebrow: 'Saved Records & Trend Charts', badge: 'Encrypted Private Archive', badgeTone: 'pill-info' },
-  { id: 'benchmarks', label: 'Forecast Accuracy', Icon: IconBadgeCheck, eyebrow: 'How Reliable Are Our Tips?', badge: '156 Countries Verified', badgeTone: 'pill-emerald' },
-  { id: 'security', label: 'Account & Safety', Icon: IconLock, eyebrow: 'QR MFA & Privacy Console', badge: 'Account Isolated', badgeTone: 'pill-emerald' }
+  { id: 'workbench', label: 'Soil Health Check', shortLabel: 'Soil Health', Icon: IconLeaf, eyebrow: 'Step-by-Step Farm Guide', badge: 'Local Weather Connected', badgeTone: 'pill-emerald' },
+  { id: 'vision', label: 'Photo Soil Check', shortLabel: 'Photo Check', Icon: IconCamera, eyebrow: 'Camera Screening (Experimental)', badge: 'Daylight Photo Assist', badgeTone: 'pill-amber' },
+  { id: 'pgvector', label: 'Similar Farms Nearby', shortLabel: 'Nearby Farms', Icon: IconMapPin, eyebrow: 'Your Personal Soil Twins', badge: 'Account-Isolated Vector Index', badgeTone: 'pill-emerald' },
+  { id: 'batch', label: 'Lab Sheet Upload', shortLabel: 'Lab Sheet', Icon: IconUpload, eyebrow: 'Multi-Field Spreadsheets', badge: 'Ready for Spreadsheet', badgeTone: 'pill-emerald' },
+  { id: 'history', label: 'Past Farm Reports', shortLabel: 'Past Reports', Icon: IconFileText, eyebrow: 'Saved Records & Trend Charts', badge: 'Encrypted Private Archive', badgeTone: 'pill-info' },
+  { id: 'benchmarks', label: 'Forecast Accuracy', shortLabel: 'Accuracy', Icon: IconBadgeCheck, eyebrow: 'How Reliable Are Our Tips?', badge: '156 Countries Verified', badgeTone: 'pill-emerald' },
+  { id: 'security', label: 'Account & Safety', shortLabel: 'Safety', Icon: IconLock, eyebrow: 'QR MFA & Privacy Console', badge: 'Account Isolated', badgeTone: 'pill-emerald' }
 ];
 
 export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
@@ -758,45 +758,76 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
         </div>
       )}
 
-      {/* Mobile Drawer Backdrop */}
-      {mobileNavOpen && (
+      {/* Futuristic Sticky Top Floating Pill Navigation Bar (Full-Width Bento Shell) */}
+      <header className="portal-header">
         <div
-          className="sidebar-backdrop"
-          onClick={() => setMobileNavOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Fixed Full-Height Left Sidebar (Desktop) & Accessible Slide-Over Drawer (Mobile) */}
-      <aside className={`dash-sidebar ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Sidebar navigation">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          style={{
+            maxWidth: 1440,
+            margin: '0 auto',
+            padding: '10px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap'
+          }}
+        >
+          {/* Left: Mobile Drawer Toggle + Brand */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+            >
+              {mobileNavOpen ? <IconX size={18} /> : <IconMenu size={18} />}
+            </button>
             <button
               type="button"
               onClick={onBackHome}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 6px', textAlign: 'left' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
             >
-              <TerraMindLogo size={36} />
+              <TerraMindLogo size={34} />
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span className="font-display" style={{ fontWeight: 800, fontSize: 18, color: 'var(--text-strong)', lineHeight: 1.2 }}>
+                <span className="font-display" style={{ fontWeight: 800, fontSize: 17, color: 'var(--text-strong)', lineHeight: 1.15 }}>
                   TerraMind
                 </span>
-                <span style={{ fontSize: 11.5, color: 'var(--chrome)' }}>Farmer Portal</span>
+                <span className="font-mono" style={{ fontSize: 10, color: 'var(--muted)', letterSpacing: '0.08em' }}>
+                  FARMER PORTAL
+                </span>
               </div>
-            </button>
-            <button
-              type="button"
-              className="sidebar-close-btn"
-              aria-label="Close navigation menu"
-              onClick={() => setMobileNavOpen(false)}
-            >
-              <IconX size={16} />
             </button>
           </div>
 
-          {/* Dual Pill Toggles: EN/اردو & PKR/USD */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: '0 4px' }}>
-            <div className="seg-pill" role="group" aria-label="Language">
+          {/* Center: Floating Pill Navigation Tabs (Desktop) */}
+          <nav aria-label="Farmer Portal" className="portal-pill-nav portal-desktop-nav">
+            {NAV_TABS.map((tab) => {
+              const TabIcon = tab.Icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-label={tab.label}
+                  title={tab.label}
+                  onClick={() => {
+                    handleTabSwitch(tab.id);
+                    setMobileNavOpen(false);
+                  }}
+                  className={`portal-pill-tab ${activeTab === tab.id ? 'active' : ''}`}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }} aria-hidden="true">
+                    <TabIcon size={15} />
+                  </span>
+                  <span>{tab.shortLabel}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Language, Currency, Theme, User & Sign Out */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="seg-pill" role="group" aria-label="Language" style={{ minWidth: 88 }}>
               <button
                 type="button"
                 className={language === 'en' ? 'active' : ''}
@@ -819,7 +850,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
               </button>
             </div>
 
-            <div className="seg-pill" role="group" aria-label="Currency">
+            <div className="seg-pill" role="group" aria-label="Currency" style={{ minWidth: 96 }}>
               <button
                 type="button"
                 className={currency === 'PKR' ? 'active' : ''}
@@ -841,107 +872,124 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                 USD
               </button>
             </div>
-          </div>
 
-          <nav aria-label="Farmer Portal" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {NAV_TABS.map((tab) => {
-              const TabIcon = tab.Icon;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    handleTabSwitch(tab.id);
-                    setMobileNavOpen(false);
-                  }}
-                  className={`nav-item ${activeTab === tab.id ? 'active' : ''}`}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }} aria-hidden="true">
-                    <TabIcon size={17} />
-                  </span>
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ padding: '0 8px' }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-strong)' }}>
-              {user?.fullName || 'Farmer & Advisor'}
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--chrome)', wordBreak: 'break-all' }}>
-              {user?.email || user?.role || 'Farmer & Advisor'}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={logout}
-            className="btn btn-chrome"
-            style={{ width: '100%', padding: '8px 14px', fontSize: 12 }}
-          >
-            <IconLogOut size={15} />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Workspace Column with Sticky Accessible Header (Independently Scrollable!) */}
-      <div className="dash-content-wrap">
-        <header className="dash-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              aria-label="Open navigation menu"
-              aria-expanded={mobileNavOpen}
-              onClick={() => setMobileNavOpen(true)}
-            >
-              <IconMenu size={20} />
-            </button>
-            <div>
-              <span className="micro-eyebrow">
-                {NAV_TABS.find((t) => t.id === activeTab)?.eyebrow || 'Farmer Portal'}
-              </span>
-              <h1 className="font-display" style={{ fontSize: 'clamp(20px, 2.5vw, 26px)', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.2 }}>
-                {NAV_TABS.find((t) => t.id === activeTab)?.label || 'Soil Health Check'}
-              </h1>
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            {activeTab === 'workbench' && (
-              <button
-                type="button"
-                className="btn btn-crimson"
-                style={{ padding: '8px 16px', fontSize: 12.5 }}
-                onClick={() => setShowInputModal(true)}
-              >
-                <IconPlus size={15} />
-                <span>{result ? 'Edit / New Soil Test' : 'Enter Soil Test'}</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               className="btn btn-chrome"
-              style={{ padding: '8px 11px' }}
+              style={{ padding: '7px 10px' }}
             >
-              {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
+              {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
             </button>
-            <span className={`pill ${NAV_TABS.find((t) => t.id === activeTab)?.badgeTone || 'pill-emerald'}`}>
-              <span className="status-dot" style={{ background: 'currentColor' }} />
-              {activeTab === 'workbench' && geoTelemetry
-                ? `Live Weather: ${geoTelemetry.resolved_location || 'Synced'}`
-                : NAV_TABS.find((t) => t.id === activeTab)?.badge}
-            </span>
-          </div>
-        </header>
 
-      {/* Main Workspace Canvas */}
-      <main className="dash-main">
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '4px 10px 4px 12px',
+                borderRadius: 9999,
+                background: 'var(--surface-container)',
+                border: '1px solid var(--border)'
+              }}
+            >
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-strong)', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.fullName || 'Farmer & Advisor'}
+              </span>
+              <button
+                type="button"
+                onClick={logout}
+                aria-label="Sign Out"
+                title="Sign Out"
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 9999,
+                  background: 'var(--surface-container-high)',
+                  color: 'var(--chrome)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <IconLogOut size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Collapsible Mobile Navigation Drawer */}
+        {mobileNavOpen && (
+          <nav aria-label="Mobile navigation" className="portal-mobile-drawer">
+            {NAV_TABS.map((tab) => {
+              const TabIcon = tab.Icon;
+              return (
+                <button
+                  key={`mob-${tab.id}`}
+                  type="button"
+                  onClick={() => {
+                    handleTabSwitch(tab.id);
+                    setMobileNavOpen(false);
+                  }}
+                  className={`portal-pill-tab ${activeTab === tab.id ? 'active' : ''}`}
+                  style={{ justifyContent: 'flex-start', padding: '10px 14px' }}
+                >
+                  <TabIcon size={16} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
+      </header>
+
+      {/* Main Full-Width Bento Workspace */}
+      <div className="dash-content-wrap">
+        <main className="dash-main">
+          {/* Active Module Context Banner */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 14,
+              marginBottom: 20,
+              paddingBottom: 16,
+              borderBottom: '1px solid var(--border)'
+            }}
+          >
+            <div>
+              <span className="micro-eyebrow">
+                {NAV_TABS.find((t) => t.id === activeTab)?.eyebrow || 'Farmer Portal'}
+              </span>
+              <h1 className="font-display" style={{ fontSize: 'clamp(22px, 2.5vw, 28px)', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.2, marginTop: 4 }}>
+                {NAV_TABS.find((t) => t.id === activeTab)?.label || 'Soil Health Check'}
+              </h1>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {activeTab === 'workbench' && (
+                <button
+                  type="button"
+                  className="btn btn-crimson"
+                  style={{ padding: '9px 18px', fontSize: 13 }}
+                  onClick={() => setShowInputModal(true)}
+                >
+                  <IconPlus size={15} />
+                  <span>{result ? 'Edit / New Soil Test' : 'Enter Soil Test'}</span>
+                </button>
+              )}
+              <span className={`pill ${NAV_TABS.find((t) => t.id === activeTab)?.badgeTone || 'pill-emerald'}`}>
+                <span className="status-dot" style={{ background: 'currentColor' }} />
+                {activeTab === 'workbench' && geoTelemetry
+                  ? `Weather Live: ${geoTelemetry.resolved_location || 'Synced'}`
+                  : NAV_TABS.find((t) => t.id === activeTab)?.badge}
+              </span>
+            </div>
+          </div>
         {/* ==================== TAB 1: SOIL WORKBENCH ==================== */}
         {activeTab === 'workbench' && (
           <div>

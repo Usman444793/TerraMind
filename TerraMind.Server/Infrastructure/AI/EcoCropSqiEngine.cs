@@ -20,13 +20,16 @@ public static class EcoCropSqiEngine
 
     private static readonly EcoCropSpec[] Registry =
     [
-        new("barley",      ["Rabi"],            8.0,  5.0, 5.5, 6.3, 8.4, 9.5,  1.0, 12, 28.5, 36,  25,  60, 180, 450,  85, 40,  35, 45),
-        new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.2, 9.3,  1.5, 14, 27, 35,  30,  70, 200, 500, 110, 50,  40, 35),
-        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  2.0, 14, 27, 35,  20,  50, 160, 420,  80, 40,  35, 24),
-        new("chickpea",    ["Rabi"],            1.8, 14.0, 5.5, 6.3, 7.8, 8.5,  5.5, 15, 27, 35,  25,  60, 150, 380,  30, 50,  35, 10),
-        new("lentil",      ["Rabi"],            1.7, 15.0, 5.5, 6.3, 7.8, 8.5,  4.5, 14, 26, 34,  20,  45, 140, 360,  25, 45,  30, 10),
+        new("barley",      ["Rabi"],            8.0,  5.0, 5.5, 6.3, 8.4, 9.5,  1.0, 12, 28.5, 36,  10,  20, 180, 450,  85, 40,  35, 45),
+        new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.2, 9.3,  1.5, 12, 27, 35,  10,  20, 200, 500,  90, 45,  35, 35),
+        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  2.0, 14, 27, 35,  12,  25, 160, 420,  80, 40,  35, 24),
+        new("chickpea",    ["Rabi"],            1.8, 14.0, 5.5, 6.3, 7.8, 8.5,  5.5, 15, 27, 35,  15,  35, 150, 380,  30, 50,  35, 10),
+        new("lentil",      ["Rabi"],            1.7, 15.0, 5.5, 6.3, 7.8, 8.5,  4.5, 14, 26, 34,  15,  35, 140, 360,  25, 45,  30, 10),
         new("cotton",      ["Kharif"],          7.7,  5.2, 5.4, 6.2, 8.4, 9.5, 15, 22, 37, 46,  25,  60, 160, 360, 110, 50,  45, 40),
-        new("rice",        ["Kharif"],          3.0, 12.0, 4.2, 5.2, 8.2, 9.6, 14, 21, 35, 42,  90, 160, 320, 800, 110, 50,  50, 35),
+        new("rice",        ["Kharif"],          3.0, 12.0, 4.2, 5.2, 8.2, 9.6, 14, 21, 35, 42,  90, 160, 320, 800, 110, 50,  50, 25),
+        new("sorghum",     ["Kharif"],          6.8, 16.0, 5.2, 6.0, 8.2, 9.0, 15, 24, 38, 46,  10,  25, 120, 320,  80, 40,  35, 28),
+        new("millet",      ["Kharif"],          6.0, 11.0, 5.2, 6.0, 8.3, 9.1, 16, 26, 40, 47,   5,  15,  85, 250,  60, 30,  25, 25),
+        new("guar",        ["Kharif", "Zaid"],  8.8, 17.0, 5.6, 6.4, 8.4, 9.2, 18, 26, 40, 47,   5,  12,  80, 230,  20, 35,  25, 25),
         new("maize",       ["Kharif"],          1.7, 12.0, 4.6, 5.5, 7.6, 8.5, 12, 20, 32, 40,  40,  75, 165, 400, 120, 55,  45, 14),
         new("sugarcane",   ["Kharif"],          1.7,  5.9, 5.0, 5.8, 7.8, 8.7, 15, 24, 36, 43,  70, 130, 260, 600, 150, 70,  80, 18),
         new("jute",        ["Kharif"],          2.2, 11.0, 4.8, 5.6, 7.3, 8.2, 16, 24, 35, 42, 110, 165, 280, 600,  80, 40,  40, 15),
@@ -172,7 +175,7 @@ public static class EcoCropSqiEngine
         return (overall, nutrientDeficiencies.Count > 0, breakdown);
     }
 
-    public const string CropKbVersion = "TM-CROP-KB-2.1.0";
+    public const string CropKbVersion = "TM-CROP-KB-2.2.0";
     private static readonly string[] HumidTokens = ["bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical"];
     private static readonly Dictionary<string, EcoCropSpec[]> BySeason = BuildSeasonBuckets();
 
@@ -188,6 +191,7 @@ public static class EcoCropSqiEngine
     {
         ["barley"] = 35, ["wheat"] = 40, ["mustard"] = 30, ["chickpea"] = 35, ["lentil"] = 30,
         ["cotton"] = 60, ["rice"] = 20, ["maize"] = 45, ["sugarcane"] = 65, ["jute"] = 35,
+        ["sorghum"] = 50, ["millet"] = 40, ["guar"] = 45,
         ["pigeonpeas"] = 50, ["blackgram"] = 25, ["mungbean"] = 25, ["kidneybeans"] = 30,
         ["mothbeans"] = 25, ["watermelon"] = 40, ["muskmelon"] = 35, ["pomegranate"] = 80,
         ["banana"] = 60, ["mango"] = 100, ["grapes"] = 80, ["apple"] = 90, ["orange"] = 90,
@@ -319,15 +323,28 @@ public static class EcoCropSqiEngine
         }
         var selected = viableList.Count > 0 ? viableList.Take(3).ToList() : scored.Take(1).ToList();
 
-        double total = 0.0;
-        foreach (var item in selected) total += item.Score;
-        if (total <= 1e-9) total = 1.0;
+        double top1Abs = Math.Round(selected[0].Mech * 100.0, 1);
+        double top2Abs = selected.Count > 1 ? Math.Round(selected[1].Mech * 100.0, 1) : 0.0;
         bool severeStress = s.Ec >= 12.0 || selected[0].Mech < 0.65;
 
         var topCrops = new List<AiCropCandidate>(selected.Count);
         for (int idx = 0; idx < selected.Count; idx++)
         {
             var item = selected[idx];
+            double absPct = Math.Round(item.Mech * 100.0, 1);
+            if (severeStress) absPct = Math.Min(absPct, 66.0);
+            string tieBand;
+            if (idx == 0)
+            {
+                tieBand = (selected.Count > 1 && Math.Abs(top1Abs - top2Abs) <= 5.0) ? "Statistical Tie (±5 pts)"
+                    : (selected.Count > 1 && Math.Abs(top1Abs - top2Abs) <= 10.0) ? "Narrow Lead"
+                    : "Clear Lead";
+            }
+            else
+            {
+                double gap = top1Abs - absPct;
+                tieBand = gap <= 5.0 ? "Statistical Tie (±5 pts)" : (gap <= 10.0 ? "Close Contender" : "Secondary Option");
+            }
             string minName = "maas_hoffman_salinity_yield";
             double minVal = item.SSal;
             if (item.SSod < minVal) { minVal = item.SSod; minName = "sodicity_esp_fit"; }
@@ -342,7 +359,9 @@ public static class EcoCropSqiEngine
             topCrops.Add(new AiCropCandidate
             {
                 Crop = item.Crop,
-                Confidence = Math.Round(severeStress ? Math.Min(item.Score / total, Math.Min(0.66, item.Mech)) : item.Score / total, 4),
+                Confidence = Math.Round(absPct / 100.0, 4),
+                AbsoluteSuitabilityPct = absPct,
+                TieBand = tieBand,
                 Rank = idx + 1,
                 IsProvisional = isProvisional,
                 PrimaryLimitingFactor = limFactor,

@@ -24,10 +24,10 @@ from __future__ import annotations
 import math
 from typing import Any
 
-CROP_KB_VERSION = "TM-CROP-KB-2.1.0"
+CROP_KB_VERSION = "TM-CROP-KB-2.2.0"
 CROP_KB_SOURCES = "FAO EcoCrop; Maas & Hoffman (1977); FAO Irrigation & Drainage Paper 29; USDA Handbook 60; NFDC/PARC"
 
-# Crop biological & rooting metadata (source-traceable per crop; zero invented thresholds)
+# Crop biological & rooting metadata (source-traceable per crop; 29 global + South Asian crops)
 CROP_BIOLOGY_METADATA: dict[str, dict[str, Any]] = {
     "barley":      {"scientific_name": "Hordeum vulgare",       "min_root_depth_cm": 35, "drainage": "well_drained",   "growth_days": "110-140", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
     "wheat":       {"scientific_name": "Triticum aestivum",     "min_root_depth_cm": 40, "drainage": "well_drained",   "growth_days": "120-150", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
@@ -35,9 +35,12 @@ CROP_BIOLOGY_METADATA: dict[str, dict[str, Any]] = {
     "chickpea":    {"scientific_name": "Cicer arietinum",       "min_root_depth_cm": 35, "drainage": "strict_drained", "growth_days": "110-140", "source": "FAO-29; USDA Handbook 60"},
     "lentil":      {"scientific_name": "Lens culinaris",        "min_root_depth_cm": 30, "drainage": "strict_drained", "growth_days": "100-130", "source": "FAO-29; USDA Handbook 60"},
     "cotton":      {"scientific_name": "Gossypium hirsutum",    "min_root_depth_cm": 60, "drainage": "well_drained",   "growth_days": "150-180", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
-    "rice":        {"scientific_name": "Oryza sativa",          "min_root_depth_cm": 20, "drainage": "flood_tolerant", "growth_days": "110-140", "source": "Maas & Hoffman (1977); FAO-56 Paddy"},
+    "rice":        {"scientific_name": "Oryza sativa",          "min_root_depth_cm": 20, "drainage": "flood_tolerant", "growth_days": "110-140", "source": "Maas & Hoffman (1977); USDA Handbook 60 (Mod-Tol ESP)"},
     "maize":       {"scientific_name": "Zea mays",              "min_root_depth_cm": 45, "drainage": "strict_drained", "growth_days": "95-120",  "source": "Maas & Hoffman (1977); FAO-29"},
     "sugarcane":   {"scientific_name": "Saccharum officinarum", "min_root_depth_cm": 65, "drainage": "moderate",       "growth_days": "300-360", "source": "Maas & Hoffman (1977); FAO EcoCrop"},
+    "sorghum":     {"scientific_name": "Sorghum bicolor",       "min_root_depth_cm": 50, "drainage": "well_drained",   "growth_days": "95-120",  "source": "Maas & Hoffman (1977); FAO-29; PARC Kharif Guide"},
+    "millet":      {"scientific_name": "Pennisetum glaucum",    "min_root_depth_cm": 40, "drainage": "well_drained",   "growth_days": "75-95",   "source": "FAO EcoCrop; ICRISAT; PARC Arid Guide"},
+    "guar":        {"scientific_name": "Cyamopsis tetragonoloba","min_root_depth_cm": 45,"drainage": "well_drained",   "growth_days": "90-115",  "source": "Maas & Hoffman (1977); PARC Thar/Cholistan Guide"},
     "jute":        {"scientific_name": "Corchorus olitorius",   "min_root_depth_cm": 35, "drainage": "flood_tolerant", "growth_days": "110-130", "source": "FAO EcoCrop"},
     "pigeonpeas":  {"scientific_name": "Cajanus cajan",         "min_root_depth_cm": 50, "drainage": "strict_drained", "growth_days": "130-180", "source": "FAO EcoCrop; ICRISAT"},
     "blackgram":   {"scientific_name": "Vigna mungo",           "min_root_depth_cm": 25, "drainage": "well_drained",   "growth_days": "70-90",   "source": "FAO EcoCrop; PARC"},
@@ -65,23 +68,23 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ec_t": 8.0, "ec_slope": 5.0,
         "ph_abs_min": 5.5, "ph_opt_min": 6.3, "ph_opt_max": 8.4, "ph_abs_max": 9.5,
         "temp_abs_min": 1.0, "temp_opt_min": 12.0, "temp_opt_max": 28.5, "temp_abs_max": 36.0,
-        "rain_abs_min": 25.0, "rain_opt_min": 60.0, "rain_opt_max": 180.0, "rain_abs_max": 450.0,
+        "rain_abs_min": 10.0, "rain_opt_min": 20.0, "rain_opt_max": 180.0, "rain_abs_max": 450.0,
         "n_dem": 85.0, "p_dem": 40.0, "k_dem": 35.0, "esp_max": 45.0,
     },
     "wheat": {
         "seasons": ["Rabi"],
         "ec_t": 6.0, "ec_slope": 7.1,
         "ph_abs_min": 5.0, "ph_opt_min": 6.0, "ph_opt_max": 8.2, "ph_abs_max": 9.3,
-        "temp_abs_min": 1.5, "temp_opt_min": 14.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
-        "rain_abs_min": 30.0, "rain_opt_min": 70.0, "rain_opt_max": 200.0, "rain_abs_max": 500.0,
-        "n_dem": 110.0, "p_dem": 50.0, "k_dem": 40.0, "esp_max": 35.0,
+        "temp_abs_min": 1.5, "temp_opt_min": 12.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
+        "rain_abs_min": 10.0, "rain_opt_min": 20.0, "rain_opt_max": 200.0, "rain_abs_max": 500.0,
+        "n_dem": 90.0, "p_dem": 45.0, "k_dem": 35.0, "esp_max": 35.0,
     },
     "mustard": {
         "seasons": ["Rabi"],
         "ec_t": 4.5, "ec_slope": 9.5,
         "ph_abs_min": 5.2, "ph_opt_min": 6.0, "ph_opt_max": 8.2, "ph_abs_max": 9.1,
         "temp_abs_min": 2.0, "temp_opt_min": 14.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
-        "rain_abs_min": 20.0, "rain_opt_min": 50.0, "rain_opt_max": 160.0, "rain_abs_max": 420.0,
+        "rain_abs_min": 12.0, "rain_opt_min": 25.0, "rain_opt_max": 160.0, "rain_abs_max": 420.0,
         "n_dem": 80.0, "p_dem": 40.0, "k_dem": 35.0, "esp_max": 24.0,
     },
     "chickpea": {
@@ -89,7 +92,7 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ec_t": 1.8, "ec_slope": 14.0,
         "ph_abs_min": 5.5, "ph_opt_min": 6.3, "ph_opt_max": 7.8, "ph_abs_max": 8.5,
         "temp_abs_min": 5.5, "temp_opt_min": 15.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
-        "rain_abs_min": 25.0, "rain_opt_min": 60.0, "rain_opt_max": 150.0, "rain_abs_max": 380.0,
+        "rain_abs_min": 15.0, "rain_opt_min": 35.0, "rain_opt_max": 150.0, "rain_abs_max": 380.0,
         "n_dem": 30.0, "p_dem": 50.0, "k_dem": 35.0, "esp_max": 10.0,
     },
     "lentil": {
@@ -97,7 +100,7 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ec_t": 1.7, "ec_slope": 15.0,
         "ph_abs_min": 5.5, "ph_opt_min": 6.3, "ph_opt_max": 7.8, "ph_abs_max": 8.5,
         "temp_abs_min": 4.5, "temp_opt_min": 14.0, "temp_opt_max": 26.0, "temp_abs_max": 34.0,
-        "rain_abs_min": 20.0, "rain_opt_min": 45.0, "rain_opt_max": 140.0, "rain_abs_max": 360.0,
+        "rain_abs_min": 15.0, "rain_opt_min": 35.0, "rain_opt_max": 140.0, "rain_abs_max": 360.0,
         "n_dem": 25.0, "p_dem": 45.0, "k_dem": 30.0, "esp_max": 10.0,
     },
     "cotton": {
@@ -114,7 +117,31 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ph_abs_min": 4.2, "ph_opt_min": 5.2, "ph_opt_max": 8.2, "ph_abs_max": 9.6,
         "temp_abs_min": 14.0, "temp_opt_min": 21.0, "temp_opt_max": 35.0, "temp_abs_max": 42.0,
         "rain_abs_min": 90.0, "rain_opt_min": 160.0, "rain_opt_max": 320.0, "rain_abs_max": 800.0,
-        "n_dem": 110.0, "p_dem": 50.0, "k_dem": 50.0, "esp_max": 35.0,
+        "n_dem": 110.0, "p_dem": 50.0, "k_dem": 50.0, "esp_max": 25.0,
+    },
+    "sorghum": {
+        "seasons": ["Kharif"],
+        "ec_t": 6.8, "ec_slope": 16.0,
+        "ph_abs_min": 5.2, "ph_opt_min": 6.0, "ph_opt_max": 8.2, "ph_abs_max": 9.0,
+        "temp_abs_min": 15.0, "temp_opt_min": 24.0, "temp_opt_max": 38.0, "temp_abs_max": 46.0,
+        "rain_abs_min": 10.0, "rain_opt_min": 25.0, "rain_opt_max": 120.0, "rain_abs_max": 320.0,
+        "n_dem": 80.0, "p_dem": 40.0, "k_dem": 35.0, "esp_max": 28.0,
+    },
+    "millet": {
+        "seasons": ["Kharif"],
+        "ec_t": 6.0, "ec_slope": 11.0,
+        "ph_abs_min": 5.2, "ph_opt_min": 6.0, "ph_opt_max": 8.3, "ph_abs_max": 9.1,
+        "temp_abs_min": 16.0, "temp_opt_min": 26.0, "temp_opt_max": 40.0, "temp_abs_max": 47.0,
+        "rain_abs_min": 5.0, "rain_opt_min": 15.0, "rain_opt_max": 85.0, "rain_abs_max": 250.0,
+        "n_dem": 60.0, "p_dem": 30.0, "k_dem": 25.0, "esp_max": 25.0,
+    },
+    "guar": {
+        "seasons": ["Kharif", "Zaid"],
+        "ec_t": 8.8, "ec_slope": 17.0,
+        "ph_abs_min": 5.6, "ph_opt_min": 6.4, "ph_opt_max": 8.4, "ph_abs_max": 9.2,
+        "temp_abs_min": 18.0, "temp_opt_min": 26.0, "temp_opt_max": 40.0, "temp_abs_max": 47.0,
+        "rain_abs_min": 5.0, "rain_opt_min": 12.0, "rain_opt_max": 80.0, "rain_abs_max": 230.0,
+        "n_dem": 20.0, "p_dem": 35.0, "k_dem": 25.0, "esp_max": 25.0,
     },
     "maize": {
         "seasons": ["Kharif"],
@@ -600,18 +627,32 @@ def evaluate_ecocrop_suitability_detailed(
     viable = [item for item in evaluated if item["is_viable"]]
     selected = viable[:3] if viable else evaluated[:1]
 
-    # Honest confidence scaling: never inflate a severely stressed reclamation crop above 70% suitability!
-    total = sum(item["raw_score"] for item in selected) or 1.0
+    # Honest ABSOLUTE biophysical suitability (0-100%) + explicit tie-band classification!
+    # Never normalize top-3 shares to sum to 100%, which misleads farmers into reading relative shares as harvest probability.
+    top1_abs = round(selected[0]["mechanistic_suitability"] * 100.0, 1)
+    top2_abs = round(selected[1]["mechanistic_suitability"] * 100.0, 1) if len(selected) > 1 else 0.0
     severe_stress = (ec >= 12.0) or (selected[0]["mechanistic_suitability"] < 0.65)
-    top_crops = [
-        {
+    top_crops = []
+    for idx, item in enumerate(selected):
+        abs_pct = round(item["mechanistic_suitability"] * 100.0, 1)
+        if severe_stress:
+            abs_pct = min(abs_pct, 66.0)
+        if idx == 0:
+            if len(selected) > 1 and abs(top1_abs - top2_abs) <= 5.0:
+                tie_band = "Statistical Tie (±5 pts)"
+            elif len(selected) > 1 and abs(top1_abs - top2_abs) <= 10.0:
+                tie_band = "Narrow Lead"
+            else:
+                tie_band = "Clear Lead"
+        else:
+            gap = top1_abs - abs_pct
+            tie_band = "Statistical Tie (±5 pts)" if gap <= 5.0 else ("Close Contender" if gap <= 10.0 else "Secondary Option")
+
+        top_crops.append({
             "crop": item["crop"],
-            "confidence": round(
-                min(item["raw_score"] / total, min(0.66, item["mechanistic_suitability"]))
-                if severe_stress
-                else (item["raw_score"] / total),
-                4,
-            ),
+            "confidence": round(abs_pct / 100.0, 4),
+            "absolute_suitability_pct": abs_pct,
+            "tie_band": tie_band,
             "rank": idx + 1,
             "scientific_name": item["scientific_name"],
             "primary_limiting_factor": item["primary_limiting_factor"],
@@ -620,9 +661,7 @@ def evaluate_ecocrop_suitability_detailed(
             "mechanistic_suitability": item["mechanistic_suitability"],
             "ml_signal": item["ml_signal"],
             "suitability_factors": item["suitability_factors"],
-        }
-        for idx, item in enumerate(selected)
-    ]
+        })
 
     note = (
         f"Returned {len(top_crops)} viable {req_season} crop(s) out of {len(eligible)} regional candidates; "

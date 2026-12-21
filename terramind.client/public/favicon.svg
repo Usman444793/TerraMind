@@ -1,13 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="crimsonGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FF2B2A" />
-      <stop offset="100%" stop-color="#9A0D0C" />
+    <linearGradient id="tmEmeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#047857" />
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="14" fill="#080808" />
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#CDCBCA" stroke-opacity="0.22" stroke-width="2" />
-  <rect x="14" y="15" width="36" height="9" rx="3" fill="url(#crimsonGlow)" />
-  <rect x="27" y="21" width="10" height="29" rx="3" fill="#F4F3F2" />
-  <circle cx="48" cy="46" r="4" fill="#D41514" />
+  <circle cx="32" cy="32" r="30" fill="url(#tmEmeraldGrad)" />
+  <circle cx="32" cy="32" r="29" fill="none" stroke="#34D399" stroke-opacity="0.45" stroke-width="2" />
+  <path d="M30 47C22 47 17 40 19 31C21 21 31 15 46 15C46 30 41 47 30 47Z" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M18 47C22 40 28 33 38 25" fill="none" stroke="#A7F3D0" stroke-width="3.2" stroke-linecap="round" />
 </svg>

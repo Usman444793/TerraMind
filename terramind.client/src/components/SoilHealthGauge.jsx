@@ -170,20 +170,36 @@ export function SoilHealthGauge({ sample }) {
         {/* Top-3 Recommended Crops */}
         <div>
           <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--chrome)', marginBottom: 12, fontWeight: 600 }}>
-            Top-3 Crop Suitability Rankings {isProvisional ? '(Provisional Only)' : '(3-Stage EcoCrop + ML)'}
+            Top-3 Crop Suitability {isProvisional ? '(Provisional Only)' : '(Absolute Biophysical Score)'}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {topCrops.map((c, idx) => {
-              const pct = Math.min(100, Math.max(2, Number(c.confidence || 0) * 100));
+              const absSuit = c.absolute_suitability_pct != null ? Number(c.absolute_suitability_pct) : Number(c.confidence || 0) * 100;
+              const pct = Math.min(100, Math.max(2, absSuit));
               const isPrimary = idx === 0;
               return (
                 <div key={c.crop}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: '0.88rem' }}>
-                    <span style={{ fontWeight: isPrimary ? 700 : 500, color: isPrimary ? 'var(--text-strong)' : 'var(--chrome)', textTransform: 'capitalize' }}>
-                      #{c.rank || idx + 1} {c.crop} {c.is_provisional ? '• Provisional' : ''}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 5, fontSize: '0.88rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: isPrimary ? 700 : 500, color: isPrimary ? 'var(--text-strong)' : 'var(--chrome)', textTransform: 'capitalize', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span>#{c.rank || idx + 1} {c.crop} {c.is_provisional ? '• Provisional' : ''}</span>
+                      {c.tie_band && (
+                        <span
+                          className="font-mono"
+                          style={{
+                            fontSize: '0.6rem',
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: c.tie_band.includes('Tie') ? 'var(--amber-soft)' : 'var(--primary-container)',
+                            color: c.tie_band.includes('Tie') ? 'var(--on-warning-container)' : 'var(--on-primary-container)',
+                            textTransform: 'none'
+                          }}
+                        >
+                          {c.tie_band}
+                        </span>
+                      )}
                     </span>
-                    <span className="font-mono" style={{ color: isPrimary ? 'var(--accent-crimson-text)' : 'var(--chrome)', fontWeight: 600 }}>
-                      {pct.toFixed(1)}%
+                    <span className="font-mono" style={{ color: isPrimary ? 'var(--accent-emerald-text)' : 'var(--chrome)', fontWeight: 600 }}>
+                      {pct.toFixed(1)}% suit.
                     </span>
                   </div>
                   <div style={{ height: 8, background: 'var(--track-bg)', borderRadius: 99, overflow: 'hidden', border: '1px solid var(--border)' }}>
@@ -193,8 +209,8 @@ export function SoilHealthGauge({ sample }) {
                         height: '100%',
                         borderRadius: 99,
                         background: isPrimary
-                          ? 'linear-gradient(90deg, #D41514, #ff4745)'
-                          : 'linear-gradient(90deg, #52525b, #a1a1aa)',
+                          ? 'linear-gradient(90deg, #047857, #34D399)'
+                          : 'linear-gradient(90deg, #334155, #64748B)',
                         transition: 'width 0.6s ease'
                       }}
                     />
@@ -229,7 +245,7 @@ export function SoilHealthGauge({ sample }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
             <span className="font-mono" style={{ fontSize: '0.63rem', color: 'var(--accent-amber-text)', fontWeight: 700 }}>
-              EXCLUDED CROPS &amp; WHY ({excludedCrops.length}) • {cropSummary?.crop_kb_version || 'TM-CROP-KB-2.1.0'}
+              EXCLUDED CROPS &amp; WHY ({excludedCrops.length}) • {cropSummary?.crop_kb_version || 'TM-CROP-KB-2.2.0'}
             </span>
             {excludedCrops.length > 3 && (
               <button

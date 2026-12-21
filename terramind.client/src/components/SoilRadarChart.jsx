@@ -46,8 +46,8 @@ export function SoilRadarChart({ form }) {
           <h4 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-strong)' }}>Soil Equilibrium Radar vs. FAO Ideal</h4>
         </div>
         <div style={{ display: 'flex', gap: 10, fontSize: '0.68rem', color: 'var(--muted)' }}>
-          <span style={{ color: 'var(--accent-crimson-text)' }}>● Current</span>
-          <span style={{ color: 'var(--accent-emerald-text)' }}>┄ FAO Target</span>
+          <span style={{ color: 'var(--accent-emerald-text)' }}>● Current</span>
+          <span style={{ color: '#38BDF8' }}>┄ FAO Target</span>
         </div>
       </div>
 
@@ -65,8 +65,8 @@ export function SoilRadarChart({ form }) {
           {/* FAO Optimal Target Reference Band */}
           <polygon
             points={ringPoints(0.8)}
-            fill="rgba(16,185,129,0.08)"
-            stroke="rgba(16,185,129,0.55)"
+            fill="rgba(56,189,248,0.08)"
+            stroke="rgba(56,189,248,0.65)"
             strokeWidth="1.2"
             strokeDasharray="4 3"
           />
@@ -96,8 +96,8 @@ export function SoilRadarChart({ form }) {
           {/* Live User Soil Polygon */}
           <polygon
             points={userPolygon}
-            fill="rgba(212,21,20,0.22)"
-            stroke="#DC2626"
+            fill="rgba(52,211,153,0.22)"
+            stroke="#34D399"
             strokeWidth="2"
           />
           {axes.map((a, i) => {
