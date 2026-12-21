@@ -1070,30 +1070,29 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                 <div className="soil-modal-panel">
                   <div className="soil-modal-header">
                     <div>
-                      <span className="micro-eyebrow" style={{ marginBottom: 4 }}>SOIL LABORATORY SLIP INPUT</span>
-                      <h2 className="font-display" style={{ fontSize: 21, fontWeight: 800, color: 'var(--text-strong)' }}>
+                      <span className="micro-eyebrow" style={{ marginBottom: 2 }}>SOIL LABORATORY SLIP INPUT</span>
+                      <h2 className="font-display" style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.2 }}>
                         Your Soil Test Numbers
                       </h2>
                     </div>
                     <button
                       type="button"
-                      className="btn btn-chrome"
-                      style={{ padding: '7px 10px' }}
+                      className="portal-icon-btn"
                       aria-label="Close soil input drawer"
                       onClick={() => setShowInputModal(false)}
                     >
-                      <IconX size={17} />
+                      <IconX size={16} />
                     </button>
                   </div>
 
                   <div className="soil-modal-body">
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                       {SOIL_PRESETS.map((preset) => (
                         <button
                           key={preset.name}
                           type="button"
                           className="btn btn-chrome"
-                          style={{ padding: '6px 12px', fontSize: '0.72rem' }}
+                          style={{ padding: '5px 10px', fontSize: '0.7rem' }}
                           onClick={() => setForm(preset.values)}
                         >
                           {preset.name}
@@ -1101,7 +1100,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                       ))}
                     </div>
 
-                    <form id="soil-input-form" onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <form id="soil-input-form" onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                     <div>
