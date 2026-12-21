@@ -46,6 +46,38 @@ public sealed class SecurityAndCryptoTests
     }
 
     [Test]
+    public void AesGcmEncryption_SupportsKeyRotation_DecryptsPreviousKeyAndRejectsUnknownKey()
+    {
+        const string oldKey = "Legacy-Key-Before-Rotation-2026!";
+        const string newKey = "Rotated-New-Enterprise-Master-Key-2026!!";
+        const string unknownKey = "Unrelated-Third-Party-Key-2026!";
+
+        var oldSvc = new AesGcmEncryptionService(oldKey);
+        var oldCipher = oldSvc.Encrypt("Existing user TOTP secret + phone")!;
+
+        var rotatedConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Security:EncryptionKey"] = newKey,
+                ["Security:PreviousEncryptionKeys:0"] = oldKey
+            })
+            .Build();
+        var rotatedSvc = new AesGcmEncryptionService(rotatedConfig);
+
+        // Must seamlessly decrypt data encrypted under the previous key
+        Assert.That(rotatedSvc.Decrypt(oldCipher), Is.EqualTo("Existing user TOTP secret + phone"));
+
+        // New writes must use the new primary key (old key cannot decrypt them)
+        var newCipher = rotatedSvc.Encrypt("Fresh encrypted record")!;
+        Assert.That(rotatedSvc.Decrypt(newCipher), Is.EqualTo("Fresh encrypted record"));
+        Assert.Throws<AuthenticationTagMismatchException>(() => oldSvc.Decrypt(newCipher));
+
+        // Unknown/unregistered keys must still fail authentication
+        var unknownCipher = new AesGcmEncryptionService(unknownKey).Encrypt("Unknown origin")!;
+        Assert.Throws<AuthenticationTagMismatchException>(() => rotatedSvc.Decrypt(unknownCipher));
+    }
+
+    [Test]
     public void PasswordHashing_Pbkdf2Sha512_SaltsAndVerifiesCorrectly()
     {
         var hasher = new PasswordHashingService();
