@@ -959,18 +959,25 @@ button {
 }
 .leaflet-container {
   overflow: hidden;
-  background: #0e1726;
+  background: var(--surface-container-low, #0e1726);
   outline-offset: 1px;
   font-family: var(--font-body);
   font-size: 12px;
   position: relative;
+}
+.leaflet-container img.leaflet-tile,
+.leaflet-container img.leaflet-image-layer {
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0;
+  margin: 0;
 }
 .leaflet-tile {
   filter: inherit;
   visibility: hidden;
 }
 .leaflet-tile-loaded {
-  visibility: inherit;
+  visibility: visible !important;
 }
 .leaflet-zoom-box {
   width: 0;

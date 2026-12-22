@@ -1,4 +1,4 @@
-const CACHE_NAME = 'terramind-pwa-v3';
+const CACHE_NAME = 'terramind-pwa-v4';
 const SHELL_ASSETS = ['/favicon.svg', '/manifest.webmanifest', '/images/hero-obsidian.jpg'];
 
 self.addEventListener('install', (event) => {
@@ -19,7 +19,14 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = event.request.url;
-  if (event.request.method !== 'GET' || url.includes('/api/') || url.includes('/metrics')) return;
+  let sameOrigin;
+  try {
+    sameOrigin = new URL(url).origin === self.location.origin;
+  } catch {
+    return;
+  }
+  // Never intercept cross-origin requests (map tiles, fonts, external CDNs) or API/metrics endpoints
+  if (!sameOrigin || event.request.method !== 'GET' || url.includes('/api/') || url.includes('/metrics')) return;
 
   // Network-first for HTML documents so users always receive latest compiled bundle immediately
   if (event.request.mode === 'navigate' || url.endsWith('/index.html')) {
