@@ -42,6 +42,23 @@ import {
 import { getFertilityPillClass } from '../utils/fertilityStyle';
 import { MarkdownBlock } from '../components/MarkdownBlock';
 
+const EMPTY_SOIL_FORM = {
+  region: '',
+  plotIdentifier: '',
+  nitrogen: '',
+  phosphorus: '',
+  potassium: '',
+  temperature: '',
+  humidity: '',
+  ph: '',
+  rainfall: '',
+  ec: '',
+  organicCarbon: '',
+  soilTexture: 'Loamy',
+  season: 'Kharif',
+  fieldNotes: ''
+};
+
 const SOIL_PRESETS = [
   {
     name: 'Optimal Alluvial Paddy',
@@ -111,8 +128,8 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
   const [currency, setCurrency] = useState('PKR');
   const [speaking, setSpeaking] = useState(false);
 
-  // Workbench State
-  const [form, setForm] = useState(SOIL_PRESETS[0].values);
+  // Workbench State (empty by default with realistic placeholders; Quick Presets fill on demand)
+  const [form, setForm] = useState(EMPTY_SOIL_FORM);
   const [showExtendedLab, setShowExtendedLab] = useState(false);
   const [extendedLab, setExtendedLab] = useState({
     sar: '',
@@ -1086,214 +1103,238 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                   </div>
 
                   <div className="soil-modal-body">
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                      {SOIL_PRESETS.map((preset) => (
-                        <button
-                          key={preset.name}
-                          type="button"
-                          className="btn btn-chrome"
-                          style={{ padding: '5px 10px', fontSize: '0.7rem' }}
-                          onClick={() => setForm(preset.values)}
-                        >
-                          {preset.name}
-                        </button>
-                      ))}
-                    </div>
-
-                    <form id="soil-input-form" onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label className="field-label">Region / Weather Zone</label>
-                      <input className="input-dark" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} />
-                    </div>
-                    <div>
-                      <label className="field-label">Field / Plot Name (Private)</label>
-                      <input className="input-dark" value={form.plotIdentifier} onChange={(e) => setForm({ ...form, plotIdentifier: e.target.value })} />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label className="field-label">Nitrogen (N kg/ha)</label>
-                      <input type="number" step="0.1" min="0" max="400" className="input-dark font-mono" value={form.nitrogen} onChange={(e) => setForm({ ...form, nitrogen: e.target.value })} required />
-                    </div>
-                    <div>
-                      <label className="field-label">Phosphorus (P kg/ha)</label>
-                      <input type="number" step="0.1" min="0" max="300" className="input-dark font-mono" value={form.phosphorus} onChange={(e) => setForm({ ...form, phosphorus: e.target.value })} required />
-                    </div>
-                    <div>
-                      <label className="field-label">Potassium (K kg/ha)</label>
-                      <input type="number" step="0.1" min="0" max="400" className="input-dark font-mono" value={form.potassium} onChange={(e) => setForm({ ...form, potassium: e.target.value })} required />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label className="field-label">Soil Acidity (pH)</label>
-                      <input type="number" step="0.05" min="2.5" max="11.5" className="input-dark font-mono" value={form.ph} onChange={(e) => setForm({ ...form, ph: e.target.value })} required />
-                    </div>
-                    <div>
-                      <label className="field-label" title="USDA saturation-paste extract ECe (dS/m) used for Maas-Hoffman salinity yield thresholds. If your lab reports 1:5 soil:water EC, multiply by ~5–7 before entry.">
-                        Salinity — Saturation Extract ECe (dS/m)
-                      </label>
-                      <input type="number" step="0.05" min="0" max="25" className="input-dark font-mono" value={form.ec} onChange={(e) => setForm({ ...form, ec: e.target.value })} required />
-                    </div>
-                    <div>
-                      <label className="field-label">Organic Carbon (%)</label>
-                      <input type="number" step="0.01" min="0" max="45" className="input-dark font-mono" value={form.organicCarbon} onChange={(e) => setForm({ ...form, organicCarbon: e.target.value })} required />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label className="field-label">Temp (°C) {geoTelemetry ? '• NASA' : ''}</label>
-                      <input type="number" step="0.1" min="-10" max="60" className="input-dark font-mono" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} required />
-                    </div>
-                    <div>
-                      <label className="field-label">Humidity (%) {geoTelemetry ? '• NASA' : ''}</label>
-                      <input type="number" step="0.1" min="0" max="100" className="input-dark font-mono" value={form.humidity} onChange={(e) => setForm({ ...form, humidity: e.target.value })} required />
-                    </div>
-                    <div>
-                      <label className="field-label">Rainfall (mm) {geoTelemetry ? '• NASA' : ''}</label>
-                      <input type="number" step="0.5" min="0" max="5000" className="input-dark font-mono" value={form.rainfall} onChange={(e) => setForm({ ...form, rainfall: e.target.value })} required />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label className="field-label">Soil Texture</label>
-                      <select className="select-dark" value={form.soilTexture} onChange={(e) => setForm({ ...form, soilTexture: e.target.value })}>
-                        {['Loamy', 'Clay', 'Sandy', 'Silty', 'Alluvial'].map((t) => <option key={t} value={t}>{t}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="field-label">Cropping Season</label>
-                      <select className="select-dark" value={form.season} onChange={(e) => setForm({ ...form, season: e.target.value })}>
-                        {['Kharif', 'Rabi', 'Zaid', 'Perennial'].map((s) => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="field-label">Irrigation Source</label>
-                      <select className="select-dark" value={extendedLab.irrigationSource} onChange={(e) => setExtendedLab({ ...extendedLab, irrigationSource: e.target.value })}>
-                        <option value="">Unspecified</option>
-                        <option value="canal">Canal Irrigated</option>
-                        <option value="tubewell">Tubewell</option>
-                        <option value="conjunctive">Canal + Tubewell</option>
-                        <option value="drip">Drip</option>
-                        <option value="sprinkler">Sprinkler</option>
-                        <option value="rainfed">Rainfed (Barani)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setShowExtendedLab((v) => !v)}
-                      className="btn btn-chrome"
-                      style={{
-                        width: '100%',
-                        justifyContent: 'space-between',
-                        padding: '10px 14px',
-                        fontSize: '0.76rem',
-                        borderRadius: 10,
-                        whiteSpace: 'normal',
-                        textAlign: 'left',
-                        gap: 10
-                      }}
-                    >
-                      <span>Extended Lab Chemistry &amp; LIMS Methods (SAR, ESP, CEC, Zn, CaCO₃)</span>
-                      <span className="font-mono" style={{ flexShrink: 0 }}>{showExtendedLab ? 'Hide ▲' : 'Optional ▼'}</span>
-                    </button>
-
-                    {showExtendedLab && (
-                      <div
-                        style={{
-                          marginTop: 10,
-                          padding: 14,
-                          borderRadius: 12,
-                          background: 'var(--card-inner)',
-                          border: '1px solid var(--border)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 10
-                        }}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {SOIL_PRESETS.map((preset) => (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            className="btn btn-chrome"
+                            style={{ padding: '5px 10px', fontSize: '0.7rem' }}
+                            onClick={() => setForm(preset.values)}
+                          >
+                            {preset.name}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        style={{ padding: '4px 10px', fontSize: '0.7rem', color: 'var(--muted)' }}
+                        onClick={() => setForm(EMPTY_SOIL_FORM)}
                       >
-                        <div className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--accent-amber-text)' }}>
-                          Leave blank if unmeasured — absent parameters remain explicit NULL (never treated as 0).
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                        Clear
+                      </button>
+                    </div>
+
+                    <form id="soil-input-form" onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      {/* Section 1: Field & Location */}
+                      <div className="soil-modal-section">
+                        <div className="soil-modal-section-title">1. Field &amp; Location Identification</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                           <div>
-                            <label className="field-label">SAR</label>
-                            <input type="number" step="0.1" min="0" max="150" placeholder="N/M" className="input-dark font-mono" value={extendedLab.sar} onChange={(e) => setExtendedLab({ ...extendedLab, sar: e.target.value })} />
+                            <label className="field-label">Region / Weather Zone</label>
+                            <input className="input-dark" placeholder="e.g. Faisalabad, Punjab" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} />
                           </div>
                           <div>
-                            <label className="field-label">ESP (%)</label>
-                            <input type="number" step="0.1" min="0" max="100" placeholder="N/M" className="input-dark font-mono" value={extendedLab.espPct} onChange={(e) => setExtendedLab({ ...extendedLab, espPct: e.target.value })} />
-                          </div>
-                          <div>
-                            <label className="field-label">CEC (cmol+/kg)</label>
-                            <input type="number" step="0.1" min="0" max="120" placeholder="N/M" className="input-dark font-mono" value={extendedLab.cecCmolKg} onChange={(e) => setExtendedLab({ ...extendedLab, cecCmolKg: e.target.value })} />
-                          </div>
-                          <div>
-                            <label className="field-label">CaCO₃ (%)</label>
-                            <input type="number" step="0.1" min="0" max="80" placeholder="N/M" className="input-dark font-mono" value={extendedLab.caCo3Pct} onChange={(e) => setExtendedLab({ ...extendedLab, caCo3Pct: e.target.value })} />
-                          </div>
-                          <div>
-                            <label className="field-label">Zn (mg/kg)</label>
-                            <input type="number" step="0.05" min="0" max="100" placeholder="N/M" className="input-dark font-mono" value={extendedLab.zincMgKg} onChange={(e) => setExtendedLab({ ...extendedLab, zincMgKg: e.target.value })} />
-                          </div>
-                          <div>
-                            <label className="field-label">Fe / B (mg/kg)</label>
-                            <input type="number" step="0.1" min="0" max="500" placeholder="Fe N/M" className="input-dark font-mono" value={extendedLab.ironMgKg} onChange={(e) => setExtendedLab({ ...extendedLab, ironMgKg: e.target.value })} />
-                          </div>
-                          <div>
-                            <label className="field-label">pH Method</label>
-                            <select className="select-dark" value={extendedLab.phMethod} onChange={(e) => setExtendedLab({ ...extendedLab, phMethod: e.target.value })}>
-                              <option value="">Unspecified</option>
-                              <option value="H2O 1:1">H2O (1:1)</option>
-                              <option value="Saturated Paste">Saturated Paste</option>
-                              <option value="CaCl2 1:5">CaCl2 (1:5)</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="field-label">P Extraction</label>
-                            <select className="select-dark" value={extendedLab.phosphorusMethod} onChange={(e) => setExtendedLab({ ...extendedLab, phosphorusMethod: e.target.value })}>
-                              <option value="">Unspecified</option>
-                              <option value="Olsen">Olsen (NaHCO₃ — Alkaline)</option>
-                              <option value="AB-DTPA">AB-DTPA (Calcareous)</option>
-                              <option value="Bray-1">Bray-1 (Acidic)</option>
-                              <option value="Mehlich-3">Mehlich-3</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="field-label">Depth (cm)</label>
-                            <input type="number" step="1" min="5" max="300" placeholder="0–30" className="input-dark font-mono" value={extendedLab.soilDepthCm} onChange={(e) => setExtendedLab({ ...extendedLab, soilDepthCm: e.target.value })} />
-                          </div>
-                          <div>
-                            <label className="field-label">Water ECw (dS/m)</label>
-                            <input type="number" step="0.1" min="0" max="20" placeholder="FAO-29 N/M" className="input-dark font-mono" value={extendedLab.waterEcDsM} onChange={(e) => setExtendedLab({ ...extendedLab, waterEcDsM: e.target.value })} />
-                          </div>
-                          <div>
-                            <label className="field-label">Water SARw</label>
-                            <input type="number" step="0.1" min="0" max="60" placeholder="N/M" className="input-dark font-mono" value={extendedLab.waterSar} onChange={(e) => setExtendedLab({ ...extendedLab, waterSar: e.target.value })} />
-                          </div>
-                          <div>
-                            <label className="field-label">Water RSC (meq/L)</label>
-                            <input type="number" step="0.1" min="0" max="25" placeholder="WAPDA N/M" className="input-dark font-mono" value={extendedLab.waterRscMeqL} onChange={(e) => setExtendedLab({ ...extendedLab, waterRscMeqL: e.target.value })} />
+                            <label className="field-label">Field / Plot Name (Private)</label>
+                            <input className="input-dark" placeholder="e.g. PLOT-IND-401A" value={form.plotIdentifier} onChange={(e) => setForm({ ...form, plotIdentifier: e.target.value })} />
                           </div>
                         </div>
                       </div>
-                    )}
-                  </div>
 
-                  <div>
-                    <label className="field-label">Field Notes (Encrypted at Rest with AES-256-GCM)</label>
-                    <textarea className="textarea-dark" style={{ minHeight: 68 }} value={form.fieldNotes} onChange={(e) => setForm({ ...form, fieldNotes: e.target.value })} />
-                  </div>
+                      {/* Section 2: Soil Chemistry & Nutrients */}
+                      <div className="soil-modal-section">
+                        <div className="soil-modal-section-title">2. Core Soil Lab Chemistry</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                          <div>
+                            <label className="field-label">Nitrogen (N kg/ha)</label>
+                            <input type="number" step="0.1" min="0" max="400" placeholder="e.g. 60" className="input-dark font-mono" value={form.nitrogen} onChange={(e) => setForm({ ...form, nitrogen: e.target.value })} required />
+                          </div>
+                          <div>
+                            <label className="field-label">Phosphorus (P kg/ha)</label>
+                            <input type="number" step="0.1" min="0" max="300" placeholder="e.g. 35" className="input-dark font-mono" value={form.phosphorus} onChange={(e) => setForm({ ...form, phosphorus: e.target.value })} required />
+                          </div>
+                          <div>
+                            <label className="field-label">Potassium (K kg/ha)</label>
+                            <input type="number" step="0.1" min="0" max="400" placeholder="e.g. 55" className="input-dark font-mono" value={form.potassium} onChange={(e) => setForm({ ...form, potassium: e.target.value })} required />
+                          </div>
+                        </div>
 
-                  </form>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                          <div>
+                            <label className="field-label">Soil Acidity (pH)</label>
+                            <input type="number" step="0.05" min="2.5" max="11.5" placeholder="e.g. 7.6" className="input-dark font-mono" value={form.ph} onChange={(e) => setForm({ ...form, ph: e.target.value })} required />
+                          </div>
+                          <div>
+                            <label className="field-label" title="USDA saturation-paste extract ECe (dS/m) used for Maas-Hoffman salinity yield thresholds. If your lab reports 1:5 soil:water EC, multiply by ~5–7 before entry.">
+                              Salinity ECe (dS/m)
+                            </label>
+                            <input type="number" step="0.05" min="0" max="25" placeholder="e.g. 1.2" className="input-dark font-mono" value={form.ec} onChange={(e) => setForm({ ...form, ec: e.target.value })} required />
+                          </div>
+                          <div>
+                            <label className="field-label">Organic Carbon (%)</label>
+                            <input type="number" step="0.01" min="0" max="45" placeholder="e.g. 0.75" className="input-dark font-mono" value={form.organicCarbon} onChange={(e) => setForm({ ...form, organicCarbon: e.target.value })} required />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Section 3: Climate, Texture & Irrigation */}
+                      <div className="soil-modal-section">
+                        <div className="soil-modal-section-title">3. Climate, Texture &amp; Irrigation</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                          <div>
+                            <label className="field-label">Temp (°C) {geoTelemetry ? '• NASA' : ''}</label>
+                            <input type="number" step="0.1" min="-10" max="60" placeholder="e.g. 24.5" className="input-dark font-mono" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} required />
+                          </div>
+                          <div>
+                            <label className="field-label">Humidity (%) {geoTelemetry ? '• NASA' : ''}</label>
+                            <input type="number" step="0.1" min="0" max="100" placeholder="e.g. 65" className="input-dark font-mono" value={form.humidity} onChange={(e) => setForm({ ...form, humidity: e.target.value })} required />
+                          </div>
+                          <div>
+                            <label className="field-label">Rainfall (mm) {geoTelemetry ? '• NASA' : ''}</label>
+                            <input type="number" step="0.5" min="0" max="5000" placeholder="e.g. 120" className="input-dark font-mono" value={form.rainfall} onChange={(e) => setForm({ ...form, rainfall: e.target.value })} required />
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                          <div>
+                            <label className="field-label">Soil Texture</label>
+                            <select className="select-dark" value={form.soilTexture} onChange={(e) => setForm({ ...form, soilTexture: e.target.value })}>
+                              {['Loamy', 'Clay', 'Sandy', 'Silty', 'Alluvial'].map((t) => <option key={t} value={t}>{t}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="field-label">Cropping Season</label>
+                            <select className="select-dark" value={form.season} onChange={(e) => setForm({ ...form, season: e.target.value })}>
+                              {['Kharif', 'Rabi', 'Zaid', 'Perennial'].map((s) => <option key={s} value={s}>{s}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="field-label">Irrigation Source</label>
+                            <select className="select-dark" value={extendedLab.irrigationSource} onChange={(e) => setExtendedLab({ ...extendedLab, irrigationSource: e.target.value })}>
+                              <option value="">Unspecified</option>
+                              <option value="canal">Canal Irrigated</option>
+                              <option value="tubewell">Tubewell</option>
+                              <option value="conjunctive">Canal + Tubewell</option>
+                              <option value="drip">Drip</option>
+                              <option value="sprinkler">Sprinkler</option>
+                              <option value="rainfed">Rainfed (Barani)</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setShowExtendedLab((v) => !v)}
+                          className="btn btn-chrome"
+                          style={{
+                            width: '100%',
+                            justifyContent: 'space-between',
+                            padding: '10px 14px',
+                            fontSize: '0.76rem',
+                            borderRadius: 12,
+                            whiteSpace: 'normal',
+                            textAlign: 'left',
+                            gap: 10
+                          }}
+                        >
+                          <span>Extended Lab Chemistry &amp; LIMS Methods (SAR, ESP, CEC, Zn, Fe, B, ECw/RSC)</span>
+                          <span className="font-mono" style={{ flexShrink: 0 }}>{showExtendedLab ? 'Hide ▲' : 'Optional ▼'}</span>
+                        </button>
+
+                        {showExtendedLab && (
+                          <div
+                            style={{
+                              marginTop: 10,
+                              padding: 14,
+                              borderRadius: 12,
+                              background: 'var(--card-inner)',
+                              border: '1px solid var(--border)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 10
+                            }}
+                          >
+                            <div className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--accent-amber-text)' }}>
+                              Leave blank if unmeasured — absent parameters remain explicit NULL (never treated as 0).
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                              <div>
+                                <label className="field-label">SAR</label>
+                                <input type="number" step="0.1" min="0" max="150" placeholder="e.g. 3.0" className="input-dark font-mono" value={extendedLab.sar} onChange={(e) => setExtendedLab({ ...extendedLab, sar: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">ESP (%)</label>
+                                <input type="number" step="0.1" min="0" max="100" placeholder="e.g. 4.0" className="input-dark font-mono" value={extendedLab.espPct} onChange={(e) => setExtendedLab({ ...extendedLab, espPct: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">CEC (cmol+/kg)</label>
+                                <input type="number" step="0.1" min="0" max="120" placeholder="e.g. 12.0" className="input-dark font-mono" value={extendedLab.cecCmolKg} onChange={(e) => setExtendedLab({ ...extendedLab, cecCmolKg: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">CaCO₃ (%)</label>
+                                <input type="number" step="0.1" min="0" max="80" placeholder="e.g. 8.0" className="input-dark font-mono" value={extendedLab.caCo3Pct} onChange={(e) => setExtendedLab({ ...extendedLab, caCo3Pct: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">Zn (DTPA mg/kg)</label>
+                                <input type="number" step="0.05" min="0" max="100" placeholder="e.g. 0.8" className="input-dark font-mono" value={extendedLab.zincMgKg} onChange={(e) => setExtendedLab({ ...extendedLab, zincMgKg: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">Fe (DTPA mg/kg)</label>
+                                <input type="number" step="0.1" min="0" max="500" placeholder="e.g. 5.5" className="input-dark font-mono" value={extendedLab.ironMgKg} onChange={(e) => setExtendedLab({ ...extendedLab, ironMgKg: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">Boron (mg/kg)</label>
+                                <input type="number" step="0.05" min="0" max="30" placeholder="e.g. 0.6" className="input-dark font-mono" value={extendedLab.boronMgKg} onChange={(e) => setExtendedLab({ ...extendedLab, boronMgKg: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">pH Method</label>
+                                <select className="select-dark" value={extendedLab.phMethod} onChange={(e) => setExtendedLab({ ...extendedLab, phMethod: e.target.value })}>
+                                  <option value="">Unspecified</option>
+                                  <option value="H2O 1:1">H2O (1:1)</option>
+                                  <option value="Saturated Paste">Saturated Paste</option>
+                                  <option value="CaCl2 1:5">CaCl2 (1:5)</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="field-label">P Extraction</label>
+                                <select className="select-dark" value={extendedLab.phosphorusMethod} onChange={(e) => setExtendedLab({ ...extendedLab, phosphorusMethod: e.target.value })}>
+                                  <option value="">Unspecified</option>
+                                  <option value="Olsen">Olsen (NaHCO₃ — Alkaline)</option>
+                                  <option value="AB-DTPA">AB-DTPA (Calcareous)</option>
+                                  <option value="Bray-1">Bray-1 (Acidic)</option>
+                                  <option value="Mehlich-3">Mehlich-3</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="field-label">Depth (cm)</label>
+                                <input type="number" step="1" min="5" max="300" placeholder="e.g. 15" className="input-dark font-mono" value={extendedLab.soilDepthCm} onChange={(e) => setExtendedLab({ ...extendedLab, soilDepthCm: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">Water ECw (dS/m)</label>
+                                <input type="number" step="0.1" min="0" max="20" placeholder="e.g. 1.0" className="input-dark font-mono" value={extendedLab.waterEcDsM} onChange={(e) => setExtendedLab({ ...extendedLab, waterEcDsM: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">Water SARw</label>
+                                <input type="number" step="0.1" min="0" max="60" placeholder="e.g. 4.0" className="input-dark font-mono" value={extendedLab.waterSar} onChange={(e) => setExtendedLab({ ...extendedLab, waterSar: e.target.value })} />
+                              </div>
+                              <div>
+                                <label className="field-label">Water RSC (meq/L)</label>
+                                <input type="number" step="0.1" min="0" max="25" placeholder="e.g. 1.2" className="input-dark font-mono" value={extendedLab.waterRscMeqL} onChange={(e) => setExtendedLab({ ...extendedLab, waterRscMeqL: e.target.value })} />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="field-label">Field Notes (Encrypted at Rest with AES-256-GCM)</label>
+                        <textarea className="textarea-dark" style={{ minHeight: 68 }} placeholder="Optional notes: canal-irrigated block, topsoil 0–15 cm, prior crop history..." value={form.fieldNotes} onChange={(e) => setForm({ ...form, fieldNotes: e.target.value })} />
+                      </div>
+                    </form>
                   </div>
                   <div className="soil-modal-footer">
                     <button type="submit" form="soil-input-form" disabled={analyzing} className="btn btn-crimson" style={{ width: '100%', padding: '12px 20px' }}>
@@ -1568,6 +1609,71 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                               </div>
                             ))}
                           </div>
+                          {result.latestAdvisory.fertilizerPrescription.nutrient_balance_kg_ha && (
+                            <div
+                              className="font-mono"
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: 10,
+                                padding: '8px 12px',
+                                borderRadius: 10,
+                                background: 'var(--card-inner)',
+                                border: '1px solid var(--border)',
+                                fontSize: '0.7rem',
+                                color: 'var(--chrome)',
+                                marginBottom: 12
+                              }}
+                            >
+                              <span>
+                                Crop Nutrient Targets: <strong style={{ color: 'var(--text-strong)' }}>{result.latestAdvisory.fertilizerPrescription.nutrient_balance_kg_ha.crop_target_n}</strong> kg N ·{' '}
+                                <strong style={{ color: 'var(--text-strong)' }}>{result.latestAdvisory.fertilizerPrescription.nutrient_balance_kg_ha.crop_target_p2o5}</strong> kg P₂O₅ ·{' '}
+                                <strong style={{ color: 'var(--text-strong)' }}>{result.latestAdvisory.fertilizerPrescription.nutrient_balance_kg_ha.crop_target_k2o}</strong> kg K₂O / ha
+                              </span>
+                              <span style={{ color: 'var(--accent-emerald-text)' }}>
+                                (DAP 18% N credit: {result.latestAdvisory.fertilizerPrescription.nutrient_balance_kg_ha.n_credited_from_dap_18pct ?? 0} kg N/ha)
+                              </span>
+                            </div>
+                          )}
+
+                          {Array.isArray(result.latestAdvisory.fertilizerPrescription.soil_amendments) &&
+                            result.latestAdvisory.fertilizerPrescription.soil_amendments.length > 0 && (
+                              <div style={{ marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <div className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--accent-amber-text)', letterSpacing: '0.08em' }}>
+                                  SOIL &amp; WATER AMENDMENTS ({result.latestAdvisory.fertilizerPrescription.soil_amendments.length})
+                                </div>
+                                {result.latestAdvisory.fertilizerPrescription.soil_amendments.map((am, idx) => (
+                                  <div
+                                    key={am.rule_id || idx}
+                                    style={{
+                                      background: 'var(--card-inner)',
+                                      border: '1px solid var(--border)',
+                                      borderLeft: '3px solid var(--primary)',
+                                      borderRadius: 10,
+                                      padding: '10px 12px'
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                      <strong style={{ fontSize: '0.82rem', color: 'var(--text-strong)' }}>{am.material}</strong>
+                                      {am.rule_id && (
+                                        <span className="pill pill-chrome font-mono" style={{ fontSize: '0.62rem' }}>
+                                          {am.rule_id}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="font-mono" style={{ fontSize: '0.75rem', color: 'var(--accent-emerald-text)', marginTop: 4 }}>
+                                      {am.dosage}
+                                    </div>
+                                    {am.rationale && (
+                                      <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginTop: 3 }}>
+                                        {am.rationale}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
                           {Array.isArray(result.latestAdvisory.fertilizerPrescription.application_schedule) && (
                             <ol style={{ marginLeft: 18, fontSize: '0.83rem', color: 'var(--chrome)', lineHeight: 1.65 }}>
                               {result.latestAdvisory.fertilizerPrescription.application_schedule.map((step, i) => (

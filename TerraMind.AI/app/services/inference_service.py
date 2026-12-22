@@ -161,6 +161,7 @@ class TerraMindInferenceEngine:
             soil_depth_cm=payload.get("soil_depth_cm"),
             irrigation_source=payload.get("irrigation_source"),
             water_ec_ds_m=payload.get("water_ec_ds_m"),
+            boron_mg_kg=payload.get("boron_mg_kg"),
         )
         top_crops = crop_eval["top_crops"]
         top_crop_name = top_crops[0]["crop"]

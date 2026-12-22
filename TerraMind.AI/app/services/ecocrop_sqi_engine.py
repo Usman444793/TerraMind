@@ -24,8 +24,19 @@ from __future__ import annotations
 import math
 from typing import Any
 
-CROP_KB_VERSION = "TM-CROP-KB-2.3.0"
-CROP_KB_SOURCES = "FAO EcoCrop; Maas & Hoffman (1977); FAO Irrigation & Drainage Paper 29; USDA Handbook 60; NFDC/PARC"
+CROP_KB_VERSION = "TM-CROP-KB-2.4.0"
+CROP_KB_SOURCES = "FAO EcoCrop; Maas & Hoffman (1977); FAO Irrigation & Drainage Paper 29 (Table 16 Boron); USDA Handbook 60; NFDC/PARC"
+
+# FAO Irrigation & Drainage Paper 29 (Table 16, Ayers & Westcot 1985) Boron Toxicity Thresholds (mg/kg hot-water/soil extract)
+CROP_BORON_TOLERANCE_MG_KG: dict[str, float] = {
+    "barley": 6.0, "cotton": 6.0,
+    "wheat": 4.0, "sorghum": 4.0, "millet": 4.0, "guar": 4.0, "sugarcane": 4.0,
+    "maize": 2.0, "rice": 2.0, "mustard": 2.0, "watermelon": 2.0, "muskmelon": 2.0,
+    "mothbeans": 2.0, "pomegranate": 2.0, "jute": 2.0, "coconut": 2.0,
+    "chickpea": 1.0, "lentil": 1.0, "mungbean": 1.0, "blackgram": 1.0,
+    "pigeonpeas": 1.0, "kidneybeans": 0.75, "orange": 0.75, "apple": 0.75,
+    "grapes": 0.75, "banana": 1.0, "mango": 1.0, "papaya": 1.0, "coffee": 1.0,
+}
 
 # Crop biological & rooting metadata (source-traceable per crop; 29 global + South Asian crops)
 CROP_BIOLOGY_METADATA: dict[str, dict[str, Any]] = {
@@ -83,7 +94,7 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "seasons": ["Rabi"],
         "ec_t": 4.5, "ec_slope": 9.5,
         "ph_abs_min": 5.2, "ph_opt_min": 6.0, "ph_opt_max": 8.2, "ph_abs_max": 9.1,
-        "temp_abs_min": 2.0, "temp_opt_min": 14.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
+        "temp_abs_min": 1.5, "temp_opt_min": 14.0, "temp_opt_max": 27.0, "temp_abs_max": 35.0,
         "rain_abs_min": 12.0, "rain_opt_min": 25.0, "rain_opt_max": 160.0, "rain_abs_max": 420.0,
         "n_dem": 80.0, "p_dem": 40.0, "k_dem": 35.0, "esp_max": 24.0,
     },
@@ -458,6 +469,7 @@ def evaluate_ecocrop_suitability_detailed(
     soil_depth_cm: float | None = None,
     irrigation_source: str | None = None,
     water_ec_ds_m: float | None = None,
+    boron_mg_kg: float | None = None,
 ) -> dict[str, Any]:
     """
     TerraMind V2 3-Stage Mechanistic Crop Suitability Engine (TM-CROP-KB-2.1.0):
@@ -567,8 +579,15 @@ def evaluate_ecocrop_suitability_detailed(
             elif min_rd >= 30.0:
                 s_depth = 0.85
 
-        # Mechanistic Geometric Composite (Stage 2) + Liebig Salinity & Sodicity Yield Ceiling
-        # Biophysical guarantee: a crop's suitability can NEVER exceed its Maas-Hoffman salinity yield or USDA sodicity survival factor!
+        # 7. FAO-29 Table 16 Boron Toxicity Tolerance (protects B-sensitive pulses & orchards)
+        b_tol = CROP_BORON_TOLERANCE_MG_KG.get(crop, 2.0)
+        if boron_mg_kg is not None and boron_mg_kg > b_tol:
+            s_boron = max(0.04, math.exp(-0.55 * (float(boron_mg_kg) - b_tol)))
+        else:
+            s_boron = 1.0
+
+        # Mechanistic Geometric Composite (Stage 2) + Liebig Salinity, Sodicity, Boron & Frost Survival Ceilings
+        # Biophysical guarantee: a crop's suitability can NEVER exceed lethal salinity, sodicity, boron, or frost survival limits!
         s_mech_geom = min(1.0, (
             (s_sal ** 0.30)
             * (s_ph ** 0.18)
@@ -577,17 +596,22 @@ def evaluate_ecocrop_suitability_detailed(
             * (s_rain ** 0.12)
             * (s_npk ** 0.08)
         ) * s_tex * s_depth)
-        s_mech = min(s_mech_geom, s_sal, s_sod)
+        thermal_ceiling = (s_temp * 2.5) if s_temp < 0.04 else 1.0
+        s_mech = min(s_mech_geom, s_sal, s_sod, s_boron, thermal_ceiling)
 
-        # Stage 3: Bayesian-style multiplicative fusion with regularized ML probability
+        # Stage 3: Neutral-prior Bayesian fusion with regularized ML probability
+        # (Crops outside the 22-class ML catalog like wheat/barley/mustard/sorghum/millet/guar get a neutral 0.96 prior,
+        #  eliminating catalog-coverage bias against regional staple cereals!)
         ml_raw = float(ml_crop_probs.get(crop, 0.0))
         ml_rel = (ml_raw / ml_sum_elig) if ml_sum_elig > 0.05 else 0.0
-        fused_score = s_mech * sal_buffer * (0.85 + 0.15 * ml_rel)
+        ml_factor = (0.92 + 0.08 * ml_rel) if crop in ml_crop_probs else 0.96
+        fused_score = s_mech * sal_buffer * ml_factor
 
         # Identify primary limiting factor for this crop
         factor_map = {
             "Salinity (Maas-Hoffman ECe)": s_sal,
             "Sodicity (USDA ESP)": s_sod,
+            "Boron Toxicity (FAO-29)": s_boron,
             "Soil Reaction (pH)": s_ph,
             "Temperature Niche": s_temp,
             "Rainfall / Moisture": s_rain,
@@ -598,11 +622,19 @@ def evaluate_ecocrop_suitability_detailed(
         lim_axis, lim_score = min(factor_map.items(), key=lambda kv: kv[1])
 
         # Stage 1B: Hard biological viability check with explicit exclusion reason
-        is_viable = bool((not depth_hard_fail) and s_sal >= 0.20 and s_sod >= 0.25 and s_mech >= 0.22)
+        frost_or_heat_fail = (s_temp < 0.039)
+        boron_hard_fail = (s_boron < 0.25)
+        is_viable = bool((not depth_hard_fail) and (not frost_or_heat_fail) and (not boron_hard_fail) and s_sal >= 0.20 and s_sod >= 0.25 and s_mech >= 0.22)
         if not is_viable:
             if depth_hard_fail:
                 reason = f"Very shallow rooting depth ({soil_depth_cm:.0f} cm) restricts deep-rooted crop (min {bio['min_root_depth_cm']} cm)."
                 axis = "Rooting Depth"
+            elif frost_or_heat_fail:
+                reason = f"Extreme temperature ({temperature:.1f}°C) falls outside FAO EcoCrop survival envelope ({p['temp_abs_min']}–{p['temp_abs_max']}°C)."
+                axis = "Thermal / Frost Stress"
+            elif boron_hard_fail:
+                reason = f"Soil Boron ({boron_mg_kg:.2f} mg/kg) exceeds FAO-29 Table 16 tolerance ({b_tol} mg/kg) for {crop}."
+                axis = "Boron Toxicity (FAO-29)"
             elif s_sal < 0.20:
                 reason = f"Salinity ECe {ec:.1f} dS/m exceeds Maas-Hoffman threshold {p['ec_t']} dS/m (projected relative yield {s_sal*100:.0f}% < 20% viable floor)."
                 axis = "Salinity (ECe)"
@@ -632,6 +664,7 @@ def evaluate_ecocrop_suitability_detailed(
                 "rainfall_niche_match": round(s_rain, 3),
                 "nutrient_supply_fit": round(s_npk, 3),
                 "sodicity_tolerance": round(s_sod, 3),
+                "boron_tolerance": round(s_boron, 3),
                 "texture_affinity": round(s_tex, 3),
                 "rooting_depth_fit": round(s_depth, 3),
             },
@@ -716,6 +749,7 @@ def evaluate_ecocrop_suitability(
     soil_depth_cm: float | None = None,
     irrigation_source: str | None = None,
     water_ec_ds_m: float | None = None,
+    boron_mg_kg: float | None = None,
 ) -> list[dict[str, Any]]:
     """Backward-compatible wrapper returning Top viable crop candidates from the V2 3-stage engine."""
     return evaluate_ecocrop_suitability_detailed(
@@ -735,4 +769,5 @@ def evaluate_ecocrop_suitability(
         soil_depth_cm=soil_depth_cm,
         irrigation_source=irrigation_source,
         water_ec_ds_m=water_ec_ds_m,
+        boron_mg_kg=boron_mg_kg,
     )["top_crops"]

@@ -337,3 +337,70 @@ def test_independent_fao_ecocrop_and_parc_expert_rank_reference(engine: TerraMin
         if expected_top_tier & set(top_names[:2]):
             hits += 1
     assert hits == len(independent_expert_benchmarks)
+
+
+def test_dim3_cec_buffered_lime_staged_gypsum_boron_and_frost(engine: TerraMindInferenceEngine):
+    """Permanent regression suite for Dim 3 & reviewer-flagged agronomic cases (Cases 14, 16-18, 24, R6, R8, R9)."""
+    # 1. CEC-buffered lime monotonicity: pH 5.4 (mild) < pH 4.5 Loam CEC 14 < pH 4.5 Clay CEC 28
+    rx16 = calculate_scientific_prescription(
+        current_n=60, current_p=40, current_k=60, current_ph=5.4, current_ec=0.5,
+        organic_carbon=1.0, target_crop="maize", cec_cmol_kg=12.0, soil_texture="Loamy",
+    )
+    rx17 = calculate_scientific_prescription(
+        current_n=60, current_p=40, current_k=60, current_ph=4.5, current_ec=0.5,
+        organic_carbon=1.0, target_crop="maize", cec_cmol_kg=14.0, soil_texture="Loamy",
+    )
+    rx18 = calculate_scientific_prescription(
+        current_n=60, current_p=40, current_k=60, current_ph=4.5, current_ec=0.5,
+        organic_carbon=1.0, target_crop="maize", cec_cmol_kg=28.0, soil_texture="Clay",
+    )
+    l16 = next(a["quantity_kg_ha"] for a in rx16["soil_amendments"] if a["rule_id"] == "AMEND-LIME-ACID")
+    l17 = next(a["quantity_kg_ha"] for a in rx17["soil_amendments"] if a["rule_id"] == "AMEND-LIME-ACID")
+    l18 = next(a["quantity_kg_ha"] for a in rx18["soil_amendments"] if a["rule_id"] == "AMEND-LIME-ACID")
+    assert 1000.0 <= l16 < l17 < l18, f"Expected CEC-buffered lime monotonicity: {l16} < {l17} < {l18}"
+
+    # 2. Extreme sodicity (ESP 40, CEC 15, BD 1.5 -> 8.71 t/ha pure / 11.61 t/ha @75%) requires staged/split application
+    rx14 = calculate_scientific_prescription(
+        current_n=40, current_p=20, current_k=50, current_ph=9.3, current_ec=1.5,
+        organic_carbon=0.5, target_crop="wheat", sar=46.0, esp_pct=40.0, cec_cmol_kg=15.0,
+        soil_depth_cm=15.0, bulk_density_g_cm3=1.5,
+    )
+    g14 = next(a for a in rx14["soil_amendments"] if a["rule_id"] == "AMEND-GYPSUM-SODIC")
+    assert math.isclose(g14["pure_gypsum_t_ha"], 8.71, abs_tol=0.05)
+    assert g14.get("staged_application_required") is True
+    assert "staged/split" in g14["dosage"].lower()
+
+    # 3. Boron toxicity (B=3.8 mg/kg, R8): human review required, AMEND-B-LEACH emitted, chickpea/lentil excluded!
+    p_r8 = engine.predict({
+        "nitrogen": 60, "phosphorus": 35, "potassium": 60, "temperature": 16, "humidity": 55,
+        "ph": 7.4, "rainfall": 30, "ec": 1.1, "organic_carbon": 0.75, "soil_texture": "Loamy",
+        "season": "Rabi", "region": "Punjab, Pakistan", "sar": 3.0, "esp_pct": 3.0, "boron_mg_kg": 3.8,
+    })
+    assert p_r8["soil_constraints"]["human_review_required"] is True
+    top_r8 = [c["crop"] for c in p_r8["top_crops"]]
+    assert "chickpea" not in top_r8 and "lentil" not in top_r8
+    assert top_r8[0] in {"barley", "wheat"}
+    rx_r8 = calculate_scientific_prescription(
+        current_n=60, current_p=35, current_k=60, current_ph=7.4, current_ec=1.1,
+        organic_carbon=0.75, target_crop="wheat", boron_mg_kg=3.8,
+    )
+    assert any(a["rule_id"] == "AMEND-B-LEACH" for a in rx_r8["soil_amendments"])
+    assert not any(a["rule_id"] == "AMEND-B-NFDC" for a in rx_r8["soil_amendments"])
+
+    # 4. Frost Rabi (2.0 C, R6): frost-sensitive lentil & chickpea explicitly excluded; barley/wheat/mustard lead
+    p_r6 = engine.predict({
+        "nitrogen": 60, "phosphorus": 35, "potassium": 60, "temperature": 2.0, "humidity": 60,
+        "ph": 7.5, "rainfall": 40, "ec": 0.8, "organic_carbon": 0.8, "soil_texture": "Loamy",
+        "season": "Rabi", "region": "Punjab, Pakistan", "sar": 2.0, "esp_pct": 2.0,
+    })
+    top_r6 = [c["crop"] for c in p_r6["top_crops"]]
+    assert "lentil" not in top_r6 and "chickpea" not in top_r6
+    assert set(top_r6[:2]) == {"barley", "wheat"}
+
+    # 5. Healthy Gujrat wheat belt loam (R9): wheat must appear in Top-3
+    p_r9 = engine.predict({
+        "nitrogen": 60, "phosphorus": 40, "potassium": 60, "temperature": 16.0, "humidity": 55,
+        "ph": 7.2, "rainfall": 30, "ec": 0.7, "organic_carbon": 0.85, "soil_texture": "Loamy",
+        "season": "Rabi", "region": "Gujrat, Punjab, Pakistan", "sar": 2.0, "esp_pct": 2.0, "cec_cmol_kg": 14.0,
+    })
+    assert "wheat" in [c["crop"] for c in p_r9["top_crops"]]

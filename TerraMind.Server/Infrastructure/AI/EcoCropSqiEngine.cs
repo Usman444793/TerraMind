@@ -22,7 +22,7 @@ public static class EcoCropSqiEngine
     [
         new("barley",      ["Rabi"],            8.0,  5.0, 5.5, 6.3, 8.4, 9.5,  1.0, 12, 28.5, 36,  10,  20, 180, 450,  85, 40,  35, 45),
         new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.2, 9.3,  1.5, 12, 27, 35,  10,  20, 200, 500,  90, 45,  35, 35),
-        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  2.0, 14, 27, 35,  12,  25, 160, 420,  80, 40,  35, 24),
+        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  1.5, 14, 27, 35,  12,  25, 160, 420,  80, 40,  35, 24),
         new("chickpea",    ["Rabi"],            1.8, 14.0, 5.5, 6.3, 7.8, 8.5,  5.5, 15, 27, 35,  15,  35, 150, 380,  30, 50,  35, 10),
         new("lentil",      ["Rabi"],            1.7, 15.0, 5.5, 6.3, 7.8, 8.5,  4.5, 14, 26, 34,  15,  35, 140, 360,  25, 45,  30, 10),
         new("cotton",      ["Kharif"],          7.7,  5.2, 5.4, 6.2, 8.4, 9.5, 15, 22, 37, 46,  25,  60, 160, 360, 110, 50,  45, 40),
@@ -175,7 +175,17 @@ public static class EcoCropSqiEngine
         return (overall, nutrientDeficiencies.Count > 0, breakdown);
     }
 
-    public const string CropKbVersion = "TM-CROP-KB-2.3.0";
+    public const string CropKbVersion = "TM-CROP-KB-2.4.0";
+    private static readonly Dictionary<string, double> BoronToleranceMgKg = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["barley"] = 6.0, ["cotton"] = 6.0,
+        ["wheat"] = 4.0, ["sorghum"] = 4.0, ["millet"] = 4.0, ["guar"] = 4.0, ["sugarcane"] = 4.0,
+        ["maize"] = 2.0, ["rice"] = 2.0, ["mustard"] = 2.0, ["watermelon"] = 2.0, ["muskmelon"] = 2.0,
+        ["mothbeans"] = 2.0, ["pomegranate"] = 2.0, ["jute"] = 2.0, ["coconut"] = 2.0,
+        ["chickpea"] = 1.0, ["lentil"] = 1.0, ["mungbean"] = 1.0, ["blackgram"] = 1.0,
+        ["pigeonpeas"] = 1.0, ["kidneybeans"] = 0.75, ["orange"] = 0.75, ["apple"] = 0.75,
+        ["grapes"] = 0.75, ["banana"] = 1.0, ["mango"] = 1.0, ["papaya"] = 1.0, ["coffee"] = 1.0
+    };
     private static readonly string[] HumidTokens = ["bengal", "bangladesh", "assam", "kerala", "kenya", "brazil", "colombia", "vietnam", "indonesia", "sri lanka", "tropical"];
     private static readonly Dictionary<string, EcoCropSpec[]> BySeason = BuildSeasonBuckets();
 
@@ -248,7 +258,7 @@ public static class EcoCropSqiEngine
             : irrLow is "drip" or "sprinkler"
                 ? Math.Max(s.Rainfall, s.Rainfall + 95.0)
                 : s.Rainfall;
-        var scored = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(eligible.Length);
+        var scored = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SBoron, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(eligible.Length);
         foreach (var p in eligible)
         {
             if (filterHumidCrops && p.Crop is ("jute" or "coffee" or "coconut"))
@@ -298,6 +308,11 @@ public static class EcoCropSqiEngine
                 else if (minRd >= 30) sDepth = 0.85;
             }
 
+            double bTol = BoronToleranceMgKg.GetValueOrDefault(p.Crop, 2.0);
+            double sBoron = (s.BoronMgKg.HasValue && s.BoronMgKg.Value > bTol)
+                ? Math.Max(0.04, Math.Exp(-0.55 * (s.BoronMgKg.Value - bTol)))
+                : 1.0;
+
             double sMechGeom = Math.Min(1.0,
                 Math.Pow(sSal, 0.30)
                 * Math.Pow(sPh, 0.18)
@@ -305,26 +320,36 @@ public static class EcoCropSqiEngine
                 * Math.Pow(sTemp, 0.12)
                 * Math.Pow(sRain, 0.12)
                 * Math.Pow(sNpk, 0.08) * sTex * sDepth);
-            double sMech = Math.Min(sMechGeom, Math.Min(sSal, sSod));
+            double thermalCeiling = sTemp < 0.04 ? sTemp * 2.5 : 1.0;
+            double sMech = Math.Min(sMechGeom, Math.Min(Math.Min(sSal, sSod), Math.Min(sBoron, thermalCeiling)));
 
-            bool viable = !depthHardFail && sSal >= 0.20 && sSod >= 0.25 && sMech >= 0.22;
+            bool frostOrHeatFail = sTemp < 0.039;
+            bool boronHardFail = sBoron < 0.25;
+            bool viable = !depthHardFail && !frostOrHeatFail && !boronHardFail && sSal >= 0.20 && sSod >= 0.25 && sMech >= 0.22;
             if (!viable)
             {
-                string axis = depthHardFail ? "Rooting Depth" : (sSal < 0.20 ? "Salinity (ECe)" : (sSod < 0.25 ? "Sodicity (ESP)" : "Compound Biophysical Stress"));
+                string axis = depthHardFail ? "Rooting Depth"
+                    : frostOrHeatFail ? "Thermal / Frost Stress"
+                    : boronHardFail ? "Boron Toxicity (FAO-29)"
+                    : (sSal < 0.20 ? "Salinity (ECe)" : (sSod < 0.25 ? "Sodicity (ESP)" : "Compound Biophysical Stress"));
                 string reason = depthHardFail
                     ? $"Very shallow rooting depth ({s.SoilDepthCm:F0} cm) restricts deep-rooted crop (min {minRd} cm)."
-                    : sSal < 0.20
-                        ? $"Salinity ECe {s.Ec:F1} dS/m exceeds Maas-Hoffman threshold {p.EcT} dS/m (projected yield {sSal * 100:F0}% < 20% viable floor)."
-                        : sSod < 0.25
-                            ? $"Sodicity (ESP ~{effEsp:F1}%) exceeds USDA Handbook 60 tolerance ({p.EspMax}%)."
-                            : $"Compound biophysical stress (suitability {sMech * 100:F0}% < 22% viable floor).";
+                    : frostOrHeatFail
+                        ? $"Extreme temperature ({s.Temperature:F1}°C) falls outside FAO EcoCrop survival envelope ({p.TempAbsMin}–{p.TempAbsMax}°C)."
+                        : boronHardFail
+                            ? $"Soil Boron ({s.BoronMgKg:F2} mg/kg) exceeds FAO-29 Table 16 tolerance ({bTol} mg/kg) for {p.Crop}."
+                            : sSal < 0.20
+                                ? $"Salinity ECe {s.Ec:F1} dS/m exceeds Maas-Hoffman threshold {p.EcT} dS/m (projected yield {sSal * 100:F0}% < 20% viable floor)."
+                                : sSod < 0.25
+                                    ? $"Sodicity (ESP ~{effEsp:F1}%) exceeds USDA Handbook 60 tolerance ({p.EspMax}%)."
+                                    : $"Compound biophysical stress (suitability {sMech * 100:F0}% < 22% viable floor).";
                 excluded.Add(new { crop = p.Crop, limiting_axis = axis, reason });
             }
-            scored.Add((p.Crop, sMech * salBuffer, sMech, viable, sSal, sSod, sPh, sTemp, sRain, sTex, sDepth, sNpk));
+            scored.Add((p.Crop, sMech * salBuffer, sMech, viable, sSal, sSod, sBoron, sPh, sTemp, sRain, sTex, sDepth, sNpk));
         }
 
         scored.Sort((a, b) => b.Score.CompareTo(a.Score));
-        var viableList = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(scored.Count);
+        var viableList = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SBoron, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(scored.Count);
         foreach (var item in scored)
         {
             if (item.Viable) viableList.Add(item);
@@ -356,6 +381,7 @@ public static class EcoCropSqiEngine
             string minName = "maas_hoffman_salinity_yield";
             double minVal = item.SSal;
             if (item.SSod < minVal) { minVal = item.SSod; minName = "sodicity_esp_fit"; }
+            if (item.SBoron < minVal) { minVal = item.SBoron; minName = "boron_tolerance"; }
             if (item.SPh < minVal) { minVal = item.SPh; minName = "ph_niche_match"; }
             if (item.STemp < minVal) { minVal = item.STemp; minName = "temperature_niche_match"; }
             if (item.SRain < minVal) { minVal = item.SRain; minName = "rainfall_niche_match"; }
@@ -375,10 +401,11 @@ public static class EcoCropSqiEngine
                 PrimaryLimitingFactor = limFactor,
                 EvidenceLevel = (item.Viable && !isProvisional) ? "Mechanistic-Verified (FAO EcoCrop + USDA)" : "Provisional-Stress-Constrained",
                 ThresholdSource = "FAO EcoCrop / Maas-Hoffman (1977) / USDA Handbook 60",
-                SuitabilityFactors = new Dictionary<string, double>(8)
+                SuitabilityFactors = new Dictionary<string, double>(9)
                 {
                     ["maas_hoffman_salinity_yield"] = Math.Round(item.SSal, 3),
                     ["sodicity_esp_fit"] = Math.Round(item.SSod, 3),
+                    ["boron_tolerance"] = Math.Round(item.SBoron, 3),
                     ["ph_niche_match"] = Math.Round(item.SPh, 3),
                     ["temperature_niche_match"] = Math.Round(item.STemp, 3),
                     ["rainfall_niche_match"] = Math.Round(item.SRain, 3),

@@ -382,11 +382,13 @@ public static class ScientificAgronomyEngine
         else if (s.IronMgKg < 4.5) extended.Add($"Iron deficient ({s.IronMgKg:F2} mg/kg < 4.5): foliar FeSO4 (0.5%) + organic chelates advised.");
 
         if (!s.BoronMgKg.HasValue) missing.Add("Boron (mg/kg)");
-        else if (s.BoronMgKg < 0.5) extended.Add($"Boron deficient ({s.BoronMgKg:F2} mg/kg < 0.5): apply Borax cautiously @ 5–8 kg/ha.");
+        else if (s.BoronMgKg < 0.5) extended.Add($"Boron deficient ({s.BoronMgKg:F2} mg/kg < 0.5): apply Borax (11% B) @ 9.0 kg/ha (~1.0 kg elemental B/ha) cautiously; confirm rate with local lab.");
         else if (s.BoronMgKg > 2.0)
         {
-            extended.Add($"Boron toxicity risk ({s.BoronMgKg:F2} mg/kg > 2.0): avoid boron fertilizers and leach.");
-            constraints.Add(new { axis = "Micronutrient Toxicity", severity = "High", rule_id = "FAO-B-TOXIC", diagnosis = $"Boron toxicity risk ({s.BoronMgKg:F2} mg/kg > 2.0): avoid boron fertilizers and leach with low-B water." });
+            extended.Add($"Boron toxicity risk ({s.BoronMgKg:F2} mg/kg > 2.0): avoid boron fertilizers and leach with low-B water.");
+            constraints.Add(new { axis = "Micronutrient Toxicity", severity = s.BoronMgKg >= 3.0 ? "Critical" : "High", rule_id = "FAO-B-TOXIC", diagnosis = $"Boron toxicity risk ({s.BoronMgKg:F2} mg/kg > 2.0): avoid boron fertilizers, leach with low-B water (<0.7 mg/L), and avoid B-sensitive pulses." });
+            if (s.BoronMgKg >= 3.0)
+                reviewReasons.Add($"High soil Boron toxicity ({s.BoronMgKg:F2} mg/kg >= 3.0 mg/kg) requires specialist leaching and B-tolerant crop verification.");
         }
 
         if (!s.BulkDensityGCm3.HasValue) missing.Add("Bulk Density (g/cm3)");
@@ -416,7 +418,7 @@ public static class ScientificAgronomyEngine
 
         bool highClimateOrDrain = s.Temperature >= 40.0 || (s.Rainfall >= 200.0 && texLow.Contains("clay"));
         string overallRisk =
-            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical" || wqCrit) ? "Critical" :
+            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical" || wqCrit || s.BoronMgKg is >= 3.0) ? "Critical" :
             (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent || s.BoronMgKg is > 2.0 || highClimateOrDrain || s.Phosphorus < 20.0 || wqHigh) ? "High" :
             (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40 || s.BulkDensityGCm3 is >= 1.60 || s.SoilDepthCm is < 10.0 || s.Temperature <= 5.0 || (s.Rainfall <= 25.0 && !confirmedIrrigated) || s.Nitrogen < 40.0 || s.Potassium < 30.0 || wqMod) ? "Moderate" : "Low";
 
@@ -579,10 +581,36 @@ public static class ScientificAgronomyEngine
         string gypsumFormulaNote = "Not applicable (soil is non-sodic or gypsum withheld pending lab confirmation).";
 
         bool sarEspMismatch = diag.HumanReviewReasons.Any(r => r.Contains("mismatch", StringComparison.OrdinalIgnoreCase));
+        string? limeFormulaNote = null;
         if (s.Ph < 5.5)
         {
-            limeT = Math.Round(Math.Max(1.5, Math.Min(3.5, 6.2 - s.Ph) * 2.2), 2);
-            amendments.Add(new { material = "Agricultural Lime (CaCO3, >=85% CCE)", dosage = $"{limeT} t/ha (provisional — confirm via lab SMP buffer test)", rule_id = "AMEND-LIME-ACID" });
+            double phDeficit = Math.Min(3.5, Math.Max(0.0, 6.2 - s.Ph));
+            var texLime = (s.SoilTexture ?? "loamy").Trim().ToLowerInvariant();
+            double bufferMult;
+            string bufferBasis;
+            if (s.CecCmolKg is > 0)
+            {
+                bufferMult = Math.Clamp(Math.Pow(s.CecCmolKg.Value / 12.0, 0.55), 0.72, 1.90);
+                bufferBasis = $"CEC={s.CecCmolKg.Value:F1} cmol+/kg (buffer factor {bufferMult:F2}x)";
+            }
+            else if (texLime.Contains("clay"))
+            {
+                bufferMult = 1.25;
+                bufferBasis = "Clay texture buffer factor 1.25x (CEC unmeasured)";
+            }
+            else if (texLime.Contains("sand"))
+            {
+                bufferMult = 0.80;
+                bufferBasis = "Sandy texture buffer factor 0.80x (CEC unmeasured)";
+            }
+            else
+            {
+                bufferMult = 1.00;
+                bufferBasis = "Loam reference buffer factor 1.00x (CEC unmeasured)";
+            }
+            limeT = Math.Round(Math.Max(1.0, phDeficit * 2.2 * bufferMult), 2);
+            limeFormulaNote = $"Lime (t/ha) = max(1.0, min(3.5, 6.2 - {s.Ph:F2}) * 2.2 * {bufferMult:F2}) = {limeT} t/ha [{bufferBasis}]";
+            amendments.Add(new { material = "Agricultural Lime (CaCO3, >=85% CCE)", dosage = $"{limeT} t/ha (provisional — confirm via lab SMP/Sikora buffer pH test; {bufferBasis})", quantity_kg_ha = Math.Round(limeT * 1000.0, 0), rule_id = "AMEND-LIME-ACID" });
         }
         else if (diag.ConfirmedSodic && sarEspMismatch)
         {
@@ -609,12 +637,16 @@ public static class ScientificAgronomyEngine
                 gypsumT = 4.0;
                 gypsumFormulaNote = "Provisional USDA/PARC sodic baseline (CEC missing; run lab GR test before application)";
             }
+            string stagedNote = gypsumT > 5.0
+                ? " — apply in staged/split doses (<=5 t/ha per pass) across leaching cycles with follow-up EC/ESP lab retest"
+                : "";
             amendments.Add(new
             {
                 material = "Agricultural Gypsum (CaSO4·2H2O, 75% commercial purity)",
-                dosage = $"{pureGr} t/ha pure ({gypsumT} t/ha @ 75% purity) + 15–20 cm leaching irrigation",
+                dosage = $"{pureGr} t/ha pure ({gypsumT} t/ha @ 75% purity) + 15–20 cm leaching irrigation{stagedNote}",
                 pure_gypsum_t_ha = pureGr,
                 commercial_gypsum_75pct_t_ha = gypsumT,
+                staged_application_required = gypsumT > 5.0,
                 rule_id = "AMEND-GYPSUM-SODIC"
             });
         }
@@ -646,8 +678,12 @@ public static class ScientificAgronomyEngine
 
         if (s.BoronMgKg.HasValue && s.BoronMgKg < 0.5)
         {
-            boraxKg = 5.0;
-            amendments.Add(new { material = "Agricultural Borax (Na2B4O7·10H2O, 11% B)", dosage = "5.0 kg/ha uniform basal incorporation (narrow toxicity window — never exceed rate)", quantity_kg_ha = boraxKg, rule_id = "AMEND-B-NFDC" });
+            boraxKg = 9.0;
+            amendments.Add(new { material = "Agricultural Borax (Na2B4O7·10H2O, 11% B)", dosage = "9.0 kg/ha (~1.0 kg elemental B/ha) uniform basal incorporation — confirm local rate with soil lab; narrow toxicity window", quantity_kg_ha = boraxKg, rule_id = "AMEND-B-NFDC" });
+        }
+        else if (s.BoronMgKg is > 2.0)
+        {
+            amendments.Add(new { material = "Boron Toxicity Reclamation — ZERO Boron Fertilizer + Low-B Leaching", dosage = "0 kg/ha Borax; leach root zone with low-Boron water (<0.7 mg/L) and plant B-tolerant crops (barley, cotton, wheat)", quantity_kg_ha = 0.0, rule_id = "AMEND-B-LEACH" });
         }
 
         double waterGypsumT = 0;
@@ -701,6 +737,7 @@ public static class ScientificAgronomyEngine
             urea_formula = $"Urea (46-0-0) = max(0, ({bench.NReq} - {s.Nitrogen} * 0.65) - {nFromDap} [DAP N] - {nFromOc} [OC>1% N]) / 0.46 = {ureaKg} kg/ha",
             mop_formula = $"MOP (0-0-60) = max(0, {bench.K2OReq} - {s.Potassium} * 0.90) / 0.60 = {mopKg} kg/ha",
             gypsum_formula = gypsumFormulaNote,
+            lime_formula = limeFormulaNote,
             calcareous_p_fixation_note = (s.Ph >= 7.8 || s.CaCo3Pct is >= 5.0)
                 ? $"Calcareous/alkaline soil (pH {s.Ph:F2}, CaCO3 {s.CaCo3Pct}%): broadcast P experiences rapid Ca-phosphate fixation (recovery ~15–25%); band-place DAP 5 cm beside/below seed furrow."
                 : "Standard soil-P availability regime; incorporate DAP basally at sowing.",

@@ -4,20 +4,22 @@
  * against the FAO Optimal Target Envelope in real time.
  */
 export function SoilRadarChart({ form }) {
-  const n = Number(form.nitrogen || 0);
-  const p = Number(form.phosphorus || 0);
-  const k = Number(form.potassium || 0);
-  const ph = Number(form.ph || 7.0);
-  const ec = Number(form.ec || 1.2);
-  const oc = Number(form.organicCarbon || 0.75);
+  const hasInputs = [form.nitrogen, form.phosphorus, form.potassium, form.ph, form.ec, form.organicCarbon]
+    .some((v) => v !== '' && v !== null && v !== undefined);
+  const n = hasInputs ? Number(form.nitrogen || 0) : 80;
+  const p = hasInputs ? Number(form.phosphorus || 0) : 45;
+  const k = hasInputs ? Number(form.potassium || 0) : 55;
+  const ph = hasInputs && form.ph !== '' ? Number(form.ph) : 6.8;
+  const ec = hasInputs && form.ec !== '' ? Number(form.ec) : 0.9;
+  const oc = hasInputs && form.organicCarbon !== '' ? Number(form.organicCarbon) : 0.9;
 
   const axes = [
-    { label: 'Nitrogen', score: Math.min(1, n / 110), raw: `${n} kg/ha`, status: n >= 65 ? 'ok' : n >= 35 ? 'mid' : 'low' },
-    { label: 'Phosphorus', score: Math.min(1, p / 65), raw: `${p} kg/ha`, status: p >= 35 ? 'ok' : p >= 20 ? 'mid' : 'low' },
-    { label: 'Potassium', score: Math.min(1, k / 65), raw: `${k} kg/ha`, status: k >= 35 ? 'ok' : k >= 20 ? 'mid' : 'low' },
-    { label: 'pH Balance', score: Math.max(0.08, 1 - Math.abs(ph - 6.75) / 2.8), raw: `pH ${ph}`, status: ph >= 5.8 && ph <= 7.6 ? 'ok' : ph >= 5.0 && ph <= 8.3 ? 'mid' : 'low' },
-    { label: 'EC Safety', score: Math.max(0.06, 1 - Math.max(0, ec - 0.6) / 5.2), raw: `${ec} dS/m`, status: ec < 2.0 ? 'ok' : ec < 3.6 ? 'mid' : 'low' },
-    { label: 'Organic C', score: Math.min(1, oc / 1.15), raw: `${oc}%`, status: oc >= 0.75 ? 'ok' : oc >= 0.45 ? 'mid' : 'low' }
+    { label: 'Nitrogen', score: Math.min(1, n / 110), raw: form.nitrogen !== '' ? `${n} kg/ha` : '—', status: !hasInputs ? 'mid' : n >= 65 ? 'ok' : n >= 35 ? 'mid' : 'low' },
+    { label: 'Phosphorus', score: Math.min(1, p / 65), raw: form.phosphorus !== '' ? `${p} kg/ha` : '—', status: !hasInputs ? 'mid' : p >= 35 ? 'ok' : p >= 20 ? 'mid' : 'low' },
+    { label: 'Potassium', score: Math.min(1, k / 65), raw: form.potassium !== '' ? `${k} kg/ha` : '—', status: !hasInputs ? 'mid' : k >= 35 ? 'ok' : k >= 20 ? 'mid' : 'low' },
+    { label: 'pH Balance', score: Math.max(0.08, 1 - Math.abs(ph - 6.75) / 2.8), raw: form.ph !== '' ? `pH ${ph}` : '—', status: !hasInputs ? 'mid' : ph >= 5.8 && ph <= 7.6 ? 'ok' : ph >= 5.0 && ph <= 8.3 ? 'mid' : 'low' },
+    { label: 'EC Safety', score: Math.max(0.06, 1 - Math.max(0, ec - 0.6) / 5.2), raw: form.ec !== '' ? `${ec} dS/m` : '—', status: !hasInputs ? 'mid' : ec < 2.0 ? 'ok' : ec < 3.6 ? 'mid' : 'low' },
+    { label: 'Organic C', score: Math.min(1, oc / 1.15), raw: form.organicCarbon !== '' ? `${oc}%` : '—', status: !hasInputs ? 'mid' : oc >= 0.75 ? 'ok' : oc >= 0.45 ? 'mid' : 'low' }
   ];
 
   const cx = 135;

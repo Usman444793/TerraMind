@@ -212,8 +212,8 @@ def test_fertilizer_and_gypsum_exact_stoichiometry():
 # ==================== SECTION 2: BEHAVIOUR, STABILITY, TRAPS & SECURITY ====================
 
 def test_monotonicity_ec_sweep_and_npk_adequacy(loaded_engine: TerraMindInferenceEngine):
-    # EC sweep 1 -> 2 -> 4 -> 6 -> 8 dS/m (both Rabi & Kharif)
-    for season, tolerant_set in [("Rabi", {"barley", "wheat", "mustard"}), ("Kharif", {"cotton"})]:
+    # EC sweep 1 -> 2 -> 4 -> 6 -> 8 dS/m (both Rabi & Kharif; all FAO-29 salt-tolerant ECt >= 6.0 crops)
+    for season, tolerant_set in [("Rabi", {"barley", "wheat", "mustard"}), ("Kharif", {"cotton", "sorghum", "guar", "millet"})]:
         prev_health = 999.0
         for ec_v in [1.0, 2.0, 4.0, 6.0, 8.0]:
             pred, _ = _run_case(loaded_engine, {"ph": 7.2, "ec": ec_v, "sar": 3.0, "esp_pct": 4.0, "organic_carbon": 1.0, "season": season})

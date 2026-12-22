@@ -8,12 +8,12 @@
 
 export function NutrientAdequacyChart({ form }) {
   const rows = [
-    { label: 'Nitrogen (N)', value: Number(form.nitrogen || 0), unit: 'kg/ha', min: 0, max: 180, optLow: 60, optHigh: 130 },
-    { label: 'Phosphorus (P)', value: Number(form.phosphorus || 0), unit: 'kg/ha', min: 0, max: 120, optLow: 30, optHigh: 75 },
-    { label: 'Potassium (K)', value: Number(form.potassium || 0), unit: 'kg/ha', min: 0, max: 200, optLow: 40, optHigh: 140 },
-    { label: 'Soil pH', value: Number(form.ph || 7), unit: 'pH', min: 3.0, max: 10.5, optLow: 6.0, optHigh: 7.5 },
-    { label: 'Salinity (EC)', value: Number(form.ec || 0), unit: 'dS/m', min: 0, max: 8.0, optLow: 0, optHigh: 2.0 },
-    { label: 'Organic Carbon', value: Number(form.organicCarbon || 0), unit: '%', min: 0, max: 2.5, optLow: 0.75, optHigh: 2.0 }
+    { label: 'Nitrogen (N)', raw: form.nitrogen, value: Number(form.nitrogen || 0), unit: 'kg/ha', min: 0, max: 180, optLow: 60, optHigh: 130 },
+    { label: 'Phosphorus (P)', raw: form.phosphorus, value: Number(form.phosphorus || 0), unit: 'kg/ha', min: 0, max: 120, optLow: 30, optHigh: 75 },
+    { label: 'Potassium (K)', raw: form.potassium, value: Number(form.potassium || 0), unit: 'kg/ha', min: 0, max: 200, optLow: 40, optHigh: 140 },
+    { label: 'Soil pH', raw: form.ph, value: Number(form.ph || 7), unit: 'pH', min: 3.0, max: 10.5, optLow: 6.0, optHigh: 7.5 },
+    { label: 'Salinity (EC)', raw: form.ec, value: Number(form.ec || 0), unit: 'dS/m', min: 0, max: 8.0, optLow: 0, optHigh: 2.0 },
+    { label: 'Organic Carbon', raw: form.organicCarbon, value: Number(form.organicCarbon || 0), unit: '%', min: 0, max: 2.5, optLow: 0.75, optHigh: 2.0 }
   ];
 
   return (
@@ -34,18 +34,20 @@ export function NutrientAdequacyChart({ form }) {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {rows.map((r) => {
+          const isBlank = r.raw === '' || r.raw === null || r.raw === undefined;
           const span = Math.max(0.001, r.max - r.min);
-          const pct = Math.max(0, Math.min(100, ((r.value - r.min) / span) * 100));
+          const pct = isBlank ? 0 : Math.max(0, Math.min(100, ((r.value - r.min) / span) * 100));
           const optStart = ((r.optLow - r.min) / span) * 100;
           const optWidth = ((r.optHigh - r.optLow) / span) * 100;
 
-          const inOpt = r.value >= r.optLow && r.value <= r.optHigh;
+          const inOpt = !isBlank && r.value >= r.optLow && r.value <= r.optHigh;
           const severe =
-            (r.label === 'Salinity (EC)' && r.value >= 4.0) ||
-            (r.label === 'Soil pH' && (r.value < 5.0 || r.value > 8.5)) ||
-            (r.label !== 'Salinity (EC)' && r.label !== 'Soil pH' && r.value < r.optLow * 0.45);
-          const tone = inOpt ? '#22C55E' : severe ? '#EF4444' : '#F59E0B';
-          const status = inOpt ? 'Optimal' : severe ? 'Critical' : r.value < r.optLow ? 'Deficient' : 'Elevated';
+            !isBlank &&
+            ((r.label === 'Salinity (EC)' && r.value >= 4.0) ||
+              (r.label === 'Soil pH' && (r.value < 5.0 || r.value > 8.5)) ||
+              (r.label !== 'Salinity (EC)' && r.label !== 'Soil pH' && r.value < r.optLow * 0.45));
+          const tone = isBlank ? '#94A3B8' : inOpt ? '#22C55E' : severe ? '#EF4444' : '#F59E0B';
+          const status = isBlank ? 'Awaiting Input' : inOpt ? 'Optimal' : severe ? 'Critical' : r.value < r.optLow ? 'Deficient' : 'Elevated';
 
           return (
             <div key={r.label}>
@@ -53,7 +55,7 @@ export function NutrientAdequacyChart({ form }) {
                 <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{r.label}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span className="font-mono" style={{ color: 'var(--text-strong)', fontWeight: 600 }}>
-                    {r.value} {r.unit}
+                    {isBlank ? '—' : `${r.value} ${r.unit}`}
                   </span>
                   <span
                     className="font-mono"

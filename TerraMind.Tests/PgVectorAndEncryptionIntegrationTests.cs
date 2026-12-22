@@ -511,4 +511,46 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         Assert.That(sqiMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
         Assert.That(doseMismatches, Is.EqualTo(0), string.Join(" | ", sampleDiffs));
     }
+
+    [Test]
+    public void Dim3_CecBufferedLime_StagedGypsum_BoronToxicity_And_FrostHardiness_MatchPythonRules()
+    {
+        // 1. CEC-buffered lime monotonicity: pH 5.4 (mild) < pH 4.5 Loam CEC 14 < pH 4.5 Clay CEC 28
+        var s16 = new AnalyzeSoilRequest { Nitrogen = 60, Phosphorus = 40, Potassium = 60, Ph = 5.4, Ec = 0.5, OrganicCarbon = 1.0, Temperature = 24, Humidity = 60, Rainfall = 100, SoilTexture = "Loamy", Season = "Kharif", CecCmolKg = 12 };
+        var s17 = new AnalyzeSoilRequest { Nitrogen = 60, Phosphorus = 40, Potassium = 60, Ph = 4.5, Ec = 0.5, OrganicCarbon = 1.0, Temperature = 24, Humidity = 60, Rainfall = 100, SoilTexture = "Loamy", Season = "Kharif", CecCmolKg = 14 };
+        var s18 = new AnalyzeSoilRequest { Nitrogen = 60, Phosphorus = 40, Potassium = 60, Ph = 4.5, Ec = 0.5, OrganicCarbon = 1.0, Temperature = 24, Humidity = 60, Rainfall = 100, SoilTexture = "Clay", Season = "Kharif", CecCmolKg = 28 };
+        var rx16 = ScientificAgronomyEngine.CalculatePrescription(s16, "maize", ScientificAgronomyEngine.ClassifySoilConstraints(s16));
+        var rx17 = ScientificAgronomyEngine.CalculatePrescription(s17, "maize", ScientificAgronomyEngine.ClassifySoilConstraints(s17));
+        var rx18 = ScientificAgronomyEngine.CalculatePrescription(s18, "maize", ScientificAgronomyEngine.ClassifySoilConstraints(s18));
+        double l16 = System.Text.Json.JsonSerializer.SerializeToElement(rx16.Amendments).EnumerateArray().First(a => a.GetProperty("rule_id").GetString() == "AMEND-LIME-ACID").GetProperty("quantity_kg_ha").GetDouble();
+        double l17 = System.Text.Json.JsonSerializer.SerializeToElement(rx17.Amendments).EnumerateArray().First(a => a.GetProperty("rule_id").GetString() == "AMEND-LIME-ACID").GetProperty("quantity_kg_ha").GetDouble();
+        double l18 = System.Text.Json.JsonSerializer.SerializeToElement(rx18.Amendments).EnumerateArray().First(a => a.GetProperty("rule_id").GetString() == "AMEND-LIME-ACID").GetProperty("quantity_kg_ha").GetDouble();
+        Assert.That(l16, Is.LessThan(l17));
+        Assert.That(l17, Is.LessThan(l18));
+
+        // 2. Staged gypsum for extreme ESP 40 (8.71 t/ha pure / 11.61 t/ha @75%)
+        var s14 = new AnalyzeSoilRequest { Nitrogen = 40, Phosphorus = 20, Potassium = 50, Ph = 9.3, Ec = 1.5, OrganicCarbon = 0.5, Temperature = 16, Humidity = 50, Rainfall = 20, SoilTexture = "Loamy", Season = "Rabi", Sar = 46, EspPct = 40, CecCmolKg = 15, SoilDepthCm = 15, BulkDensityGCm3 = 1.5 };
+        var d14 = ScientificAgronomyEngine.ClassifySoilConstraints(s14);
+        var rx14 = ScientificAgronomyEngine.CalculatePrescription(s14, "wheat", d14);
+        var g14 = System.Text.Json.JsonSerializer.SerializeToElement(rx14.Amendments).EnumerateArray().First(a => a.GetProperty("rule_id").GetString() == "AMEND-GYPSUM-SODIC");
+        Assert.That(g14.GetProperty("pure_gypsum_t_ha").GetDouble(), Is.EqualTo(8.71).Within(0.05));
+        Assert.That(g14.GetProperty("staged_application_required").GetBoolean(), Is.True);
+
+        // 3. Boron toxicity (B=3.8 mg/kg, R8): human review required, AMEND-B-LEACH emitted, pulses excluded
+        var sR8 = new AnalyzeSoilRequest { Nitrogen = 60, Phosphorus = 35, Potassium = 60, Ph = 7.4, Ec = 1.1, OrganicCarbon = 0.75, Temperature = 16, Humidity = 55, Rainfall = 30, SoilTexture = "Loamy", Season = "Rabi", Region = "Punjab, Pakistan", Sar = 3, EspPct = 3, BoronMgKg = 3.8 };
+        var dR8 = ScientificAgronomyEngine.ClassifySoilConstraints(sR8);
+        var rxR8 = ScientificAgronomyEngine.CalculatePrescription(sR8, "wheat", dR8);
+        var cropsR8 = EcoCropSqiEngine.EvaluateEcoCropTop3(sR8, isProvisional: false).Select(c => c.Crop).ToList();
+        Assert.That(dR8.HumanReviewRequired, Is.True);
+        Assert.That(System.Text.Json.JsonSerializer.SerializeToElement(rxR8.Amendments).EnumerateArray().Any(a => a.GetProperty("rule_id").GetString() == "AMEND-B-LEACH"), Is.True);
+        Assert.That(cropsR8, Does.Not.Contain("chickpea"));
+        Assert.That(cropsR8, Does.Not.Contain("lentil"));
+
+        // 4. Frost Rabi (2.0 C, R6): frost-sensitive pulses excluded; barley & wheat lead
+        var sR6 = new AnalyzeSoilRequest { Nitrogen = 60, Phosphorus = 35, Potassium = 60, Ph = 7.5, Ec = 0.8, OrganicCarbon = 0.8, Temperature = 2.0, Humidity = 60, Rainfall = 40, SoilTexture = "Loamy", Season = "Rabi", Region = "Punjab, Pakistan", Sar = 2, EspPct = 2 };
+        var cropsR6 = EcoCropSqiEngine.EvaluateEcoCropTop3(sR6, isProvisional: false).Select(c => c.Crop).ToList();
+        Assert.That(cropsR6, Does.Not.Contain("lentil"));
+        Assert.That(cropsR6, Does.Not.Contain("chickpea"));
+        Assert.That(cropsR6[0], Is.EqualTo("barley"));
+    }
 }

@@ -42,6 +42,7 @@ export function AuthPage({ mode = 'login', onSwitchMode, onSuccess, onBackHome }
 
   const isRegister = mode === 'register';
   const pwScore = evaluatePasswordStrength(form.password);
+  const showDemoLogin = Boolean(import.meta.env.DEV || import.meta.env.MODE === 'test');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -370,7 +371,7 @@ export function AuthPage({ mode = 'login', onSwitchMode, onSuccess, onBackHome }
                     type="email"
                     className="input-dark"
                     required
-                    placeholder="agronomist@terramind.ai"
+                    placeholder="name@organization.com"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                   />
@@ -529,17 +530,19 @@ export function AuthPage({ mode = 'login', onSwitchMode, onSuccess, onBackHome }
                 </div>
               )}
 
-              <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>Public Demo Reviewer?</span>
-                <button
-                  type="button"
-                  onClick={fillDemoAgronomist}
-                  className="font-mono"
-                  style={{ fontSize: '0.74rem', color: 'var(--accent-emerald-text)', fontWeight: 600 }}
-                >
-                  Fill Demo Agronomist →
-                </button>
-              </div>
+              {showDemoLogin && (
+                <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>Local Dev / Test Sandbox?</span>
+                  <button
+                    type="button"
+                    onClick={fillDemoAgronomist}
+                    className="font-mono"
+                    style={{ fontSize: '0.74rem', color: 'var(--accent-emerald-text)', fontWeight: 600 }}
+                  >
+                    Fill Demo Agronomist →
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

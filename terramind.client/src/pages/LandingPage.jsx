@@ -159,7 +159,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                   </div>
                   <div className="spatial-orb-pill">
                     <span className="status-dot" style={{ background: 'var(--secondary)' }} />
-                    <span>NASA POWER • SOILGRIDS • TM-CROP-KB-2.2</span>
+                    <span>NASA POWER • SOILGRIDS • 29 CROPS</span>
                   </div>
                 </div>
               </div>
@@ -289,7 +289,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
                   See what thrives on farms like yours
                 </h2>
                 <p style={{ fontSize: 14, color: 'var(--chrome)', marginTop: 4 }}>
-                  Grounded in 269,656 real global soil profiles (ISRIC WoSIS 156 countries, USDA SSURGO, EU LUCAS) and live NASA POWER weather.
+                  Grounded in 269,656 global soil reference profiles (ISRIC WoSIS 156 countries, USDA SSURGO horizon estimates, EU LUCAS) across a 29-crop biophysical knowledge base and live NASA POWER telemetry.
                 </p>
               </div>
               <button
@@ -413,7 +413,7 @@ export function LandingPage({ onNavigate, onNavigateAuth, onOpenDashboard, isAut
 
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, fontSize: 12, color: 'var(--muted)' }}>
             <span>© {new Date().getFullYear()} TerraMind Global Soil Intelligence. ASP.NET Core + PostgreSQL pgvector + FastAPI + Gemini MCP.</span>
-            <span className="font-mono">TM-AGRO-2.2.0 · TM-CROP-KB-2.2.0 · GROUP 7</span>
+            <span className="font-mono">TM-AGRO-2.0.0 · TM-CROP-KB-2.4.0 · 29 CROPS · GROUP 7</span>
           </div>
         </div>
       </footer>

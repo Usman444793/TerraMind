@@ -766,15 +766,17 @@ def classify_soil_constraints(
     if boron_mg_kg is None:
         missing_params.append("Boron (mg/kg)")
     elif boron_mg_kg < 0.5:
-        extended_findings.append(f"Boron deficient ({boron_mg_kg:.2f} mg/kg < 0.5 mg/kg): apply Borax (11% B) @ 5-8 kg/ha cautiously.")
+        extended_findings.append(f"Boron deficient ({boron_mg_kg:.2f} mg/kg < 0.5 mg/kg): apply Borax (11% B) @ 9.0 kg/ha (~1.0 kg elemental B/ha) cautiously; confirm rate with local lab.")
     elif boron_mg_kg > 2.0:
         extended_findings.append(f"Boron toxicity risk ({boron_mg_kg:.2f} mg/kg > 2.0 mg/kg): avoid boron fertilizers and leach with low-B water.")
         constraints.append({
             "axis": "Micronutrient Toxicity",
-            "severity": "High",
+            "severity": "Critical" if boron_mg_kg >= 3.0 else "High",
             "rule_id": "FAO-B-TOXIC",
-            "diagnosis": f"Boron toxicity risk ({boron_mg_kg:.2f} mg/kg > 2.0 mg/kg): avoid all boron fertilizers and leach with low-boron water.",
+            "diagnosis": f"Boron toxicity risk ({boron_mg_kg:.2f} mg/kg > 2.0 mg/kg): avoid all boron fertilizers, leach with low-boron water (<0.7 mg/L), and avoid B-sensitive pulses.",
         })
+        if boron_mg_kg >= 3.0:
+            human_review_reasons.append(f"High soil Boron toxicity ({boron_mg_kg:.2f} mg/kg >= 3.0 mg/kg) requires specialist leaching and B-tolerant crop verification.")
 
     if bulk_density_g_cm3 is None:
         missing_params.append("Bulk Density (g/cm3)")
@@ -1136,16 +1138,32 @@ def calculate_scientific_prescription(
     compost_t_ha = 0.0
     gypsum_formula_note = "Not applicable (soil is non-sodic or gypsum withheld pending lab confirmation)."
 
+    lime_formula_note = None
     if current_ph < 5.5:
-        # Target pH 6.2; conservative 2.0-3.5 t/ha per unit pH deficit pending SMP buffer test
-        ph_deficit = min(3.5, 6.2 - current_ph)
-        lime_t_ha = round(max(1.5, ph_deficit * 2.2), 2)
+        # Target pH 6.2; CEC & texture-buffered lime requirement (FAO Soils Bull. 47 / Brady & Weil)
+        # Buffer multiplier scales monotonically with soil CEC (ref 12 cmol+/kg), or texture when CEC is absent.
+        ph_deficit = min(3.5, max(0.0, 6.2 - current_ph))
+        tex_lime = (soil_texture or "loamy").strip().lower()
+        if cec_cmol_kg is not None and cec_cmol_kg > 0:
+            buffer_mult = max(0.72, min(1.90, (float(cec_cmol_kg) / 12.0) ** 0.55))
+            buffer_basis = f"CEC={cec_cmol_kg:.1f} cmol+/kg (buffer factor {buffer_mult:.2f}x)"
+        elif "clay" in tex_lime:
+            buffer_mult = 1.25
+            buffer_basis = "Clay texture buffer factor 1.25x (CEC unmeasured)"
+        elif "sand" in tex_lime:
+            buffer_mult = 0.80
+            buffer_basis = "Sandy texture buffer factor 0.80x (CEC unmeasured)"
+        else:
+            buffer_mult = 1.00
+            buffer_basis = "Loam reference buffer factor 1.00x (CEC unmeasured)"
+        lime_t_ha = round(max(1.0, ph_deficit * 2.2 * buffer_mult), 2)
+        lime_formula_note = f"Lime (t/ha) = max(1.0, min(3.5, 6.2 - {current_ph:.2f}) * 2.2 * {buffer_mult:.2f}) = {lime_t_ha} t/ha [{buffer_basis}]"
         amendments.append({
             "material": "Agricultural Lime (CaCO3, >=85% CCE)",
-            "dosage": f"{lime_t_ha} t/ha (provisional — confirm via lab SMP buffer test)",
+            "dosage": f"{lime_t_ha} t/ha (provisional — confirm via lab SMP/Sikora buffer pH test; {buffer_basis})",
             "quantity_kg_ha": round(lime_t_ha * 1000.0, 0),
             "rule_id": "AMEND-LIME-ACID",
-            "rationale": f"Neutralize soil acidity (pH {current_ph:.2f}) and eliminate Al3+/Mn2+ toxicity.",
+            "rationale": f"Neutralize soil acidity (pH {current_ph:.2f}) and eliminate Al3+/Mn2+ toxicity; scaled for soil buffering capacity ({buffer_basis}).",
         })
     elif diag["sodicity"]["confirmed_sodic"] and diag["sodicity"].get("sar_esp_inconsistent"):
         amendments.append({
@@ -1178,11 +1196,17 @@ def calculate_scientific_prescription(
             gypsum_t_ha = 4.0
             basis = "Provisional USDA/PARC sodic baseline (CEC missing; run lab GR test before application)"
             gypsum_formula_note = basis
+        staged_note = (
+            " — apply in staged/split doses (<=5 t/ha per pass) across leaching cycles with follow-up EC/ESP lab retest"
+            if gypsum_t_ha > 5.0
+            else ""
+        )
         amendments.append({
             "material": "Agricultural Gypsum (CaSO4·2H2O, 75% commercial purity)",
-            "dosage": f"{pure_gr_t_ha} t/ha pure ({gypsum_t_ha} t/ha @ 75% purity) + 15–20 cm leaching irrigation",
+            "dosage": f"{pure_gr_t_ha} t/ha pure ({gypsum_t_ha} t/ha @ 75% purity) + 15–20 cm leaching irrigation{staged_note}",
             "pure_gypsum_t_ha": pure_gr_t_ha,
             "commercial_gypsum_75pct_t_ha": gypsum_t_ha,
+            "staged_application_required": gypsum_t_ha > 5.0,
             "quantity_kg_ha": round(gypsum_t_ha * 1000.0, 0),
             "rule_id": "AMEND-GYPSUM-SODIC",
             "rationale": f"Lab-confirmed sodicity reclamation ({basis}).",
@@ -1241,13 +1265,21 @@ def calculate_scientific_prescription(
         })
 
     if boron_mg_kg is not None and boron_mg_kg < 0.5:
-        borax_kg_ha = 5.0
+        borax_kg_ha = 9.0
         amendments.append({
             "material": "Agricultural Borax (Na2B4O7·10H2O, 11% B)",
-            "dosage": "5.0 kg/ha uniform basal incorporation (narrow toxicity window — never exceed rate)",
+            "dosage": "9.0 kg/ha (~1.0 kg elemental B/ha) uniform basal incorporation — confirm local rate with soil lab; narrow toxicity window",
             "quantity_kg_ha": borax_kg_ha,
             "rule_id": "AMEND-B-NFDC",
-            "rationale": f"Measured hot-water Boron ({boron_mg_kg:.2f} mg/kg < 0.5 critical); conservative dose applied due to narrow crop toxicity threshold (>2.0 mg/kg).",
+            "rationale": f"Measured hot-water Boron ({boron_mg_kg:.2f} mg/kg < 0.5 critical); delivers ~1.0 kg B/ha (NFDC/FAO 1–2 kg B/ha band) — never exceed rate.",
+        })
+    elif boron_mg_kg is not None and boron_mg_kg > 2.0:
+        amendments.append({
+            "material": "Boron Toxicity Reclamation — ZERO Boron Fertilizer + Low-B Leaching",
+            "dosage": "0 kg/ha Borax; leach root zone with low-Boron water (<0.7 mg/L) and plant B-tolerant crops (barley, cotton, wheat)",
+            "quantity_kg_ha": 0.0,
+            "rule_id": "AMEND-B-LEACH",
+            "rationale": f"Measured hot-water Boron ({boron_mg_kg:.2f} mg/kg > 2.0 mg/kg FAO-29 toxicity limit); pulses and sensitive crops face severe leaf-margin necrosis.",
         })
 
     # Irrigation Water High-RSC Gypsum Neutralization (WAPDA/USDA Stoichiometry: 0.0861 kg pure gypsum per m3 per meq/L excess RSC)
@@ -1320,6 +1352,7 @@ def calculate_scientific_prescription(
         "urea_formula": f"Urea (46-0-0) = max(0, ({bench['n_req']} - {current_n} * 0.65) - {n_supplied_by_dap} [DAP N] - {n_mineralized_from_oc} [OC>1% N]) / 0.46 = {urea_kg_ha} kg/ha",
         "mop_formula": f"MOP (0-0-60) = max(0, {bench['k2o_req']} - {current_k} * 0.90) / 0.60 = {mop_kg_ha} kg/ha",
         "gypsum_formula": gypsum_formula_note,
+        "lime_formula": lime_formula_note,
         "water_rsc_gypsum_formula": water_gypsum_note,
         "calcareous_p_fixation_note": calcareous_p_note,
         "lime_buffer_caveat": (
@@ -1434,6 +1467,7 @@ def calculate_honest_farm_roi(
 
         gross_revenue = round(exp_yield * price_per_t, 0)
         net_profit = round(gross_revenue - total_cost, 0)
+        bcr = round(gross_revenue / total_cost, 2) if total_cost > 0 else 0.0
         roi_pct = round((net_profit / total_cost) * 100.0, 1) if total_cost > 0 else 0.0
         net_margin_pct = round((net_profit / gross_revenue) * 100.0, 1) if gross_revenue > 0 else 0.0
 
@@ -1470,6 +1504,7 @@ def calculate_honest_farm_roi(
                 "land_prep_and_transport": prep_transport_cost,
             },
             "estimated_net_profit_per_ha": net_profit,
+            "benefit_cost_ratio": bcr,
             "roi_pct": roi_pct,
             "net_margin_pct": net_margin_pct,
             "scenarios": {

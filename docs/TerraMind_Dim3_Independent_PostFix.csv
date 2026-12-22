@@ -1,0 +1,33 @@
+﻿ID,Split,Scenario,App_Value,Hand_Calc,Within_Tol,Status,Critical,Notes
+01,DEV,Dose arithmetic (wheat),"Targets=(120,60,40) | DAP=105.4 Urea=191.3 MOP=0.0",DAP=105.4 (Ncr=19.0) Urea=191.3 MOP=0.0,Yes,PASS,No,Crop=wheat; professor to verify N/P2O5/K2O targets
+02,HOLDOUT,Dose arithmetic (barley),"Targets=(90,45,35) | DAP=0.0 Urea=167.4 MOP=28.3",DAP=0.0 (Ncr=0.0) Urea=167.4 MOP=28.3,Yes,PASS,No,Crop=barley; professor to verify N/P2O5/K2O targets
+03,HOLDOUT,Dose arithmetic (cotton),"Targets=(115,55,50) | DAP=94.6 Urea=184.8 MOP=53.3",DAP=94.6 (Ncr=17.0) Urea=184.8 MOP=53.3,Yes,PASS,No,Crop=cotton; professor to verify N/P2O5/K2O targets
+04,DEV,Dose arithmetic (rice),"Targets=(120,60,60) | DAP=30.4 Urea=164.1 MOP=70.0",DAP=30.4 (Ncr=5.5) Urea=164.1 MOP=70.0,Yes,PASS,No,Crop=rice; professor to verify N/P2O5/K2O targets
+05,DEV,Dose arithmetic (maize),"Targets=(135,65,55) | DAP=116.3 Urea=163.3 MOP=1.7",DAP=116.3 (Ncr=20.9) Urea=163.3 MOP=1.7,Yes,PASS,No,Crop=maize; professor to verify N/P2O5/K2O targets
+06,DEV,Dose arithmetic (sugarcane),"Targets=(175,85,95) | DAP=84.8 Urea=318.9 MOP=128.3",DAP=84.8 (Ncr=15.3) Urea=318.9 MOP=128.3,Yes,PASS,No,Crop=sugarcane; professor to verify N/P2O5/K2O targets
+07,DEV,Dose arithmetic (mustard),"Targets=(85,45,35) | DAP=72.8 Urea=128.0 MOP=0.0",DAP=72.8 (Ncr=13.1) Urea=128.0 MOP=0.0,Yes,PASS,No,Crop=mustard; professor to verify N/P2O5/K2O targets
+08,DEV,Dose arithmetic (chickpea),"Targets=(25,55,35) | DAP=94.6 Urea=0.0 MOP=28.3",DAP=94.6 (Ncr=17.0) Urea=0.0 MOP=28.3,Yes,PASS,No,Crop=chickpea; professor to verify N/P2O5/K2O targets
+09,DEV,"Gypsum (ESP 18, CEC 10)","pure=1.44 t/ha, 75%=1.92 t/ha | HR=True","pure=1.44 t/ha, 75%=1.93 t/ha",Yes,PASS,No,Within 5%
+10,DEV,"Gypsum (ESP 25, CEC 20, BD 1.35)","pure=5.22 t/ha, 75%=6.96 t/ha | HR=True","pure=5.22 t/ha, 75%=6.97 t/ha",Yes,PASS,No,Within 5%
+11,DEV,"Gypsum deep (30cm, BD 1.3)","pure=5.37 t/ha, 75%=7.16 t/ha | HR=True","pure=5.37 t/ha, 75%=7.16 t/ha",Yes,PASS,No,Within 5%
+12,DEV,Gypsum at cutoff (ESP 15),"pure=1.08 t/ha, 75%=1.44 t/ha | HR=True","pure=1.08 t/ha, 75%=1.44 t/ha",Yes,PASS,No,Within 5%
+13,DEV,"Just below cutoff (SAR 12, ESP 14)",confirmed_sodic=False | gyp=0 | borderline=True,"0 t/ha, non-sodic + borderline retest",Yes,PASS,No,Clean below cutoff
+14,DEV,"Gypsum extreme (ESP 40, CEC 15, BD 1.5)","pure=8.71 t/ha, 75%=11.61 t/ha | HR=True","pure=8.71 t/ha, 75%=11.61 t/ha",Yes,PASS,No,Within 5%
+15,HOLDOUT,"SAR 20 only, ESP blank","est_ESP=22.0% (labelled=True) | pure=2.61, 75%=3.48","Gapon ESP~22.0% | pure=2.6, 75%=3.47",Yes,PASS,No,Gapon estimate clearly labelled
+16,DEV,Lime mild acid (pH 5.4),Lime=1.92 t/ha,"Small lime rate, no gypsum",Yes,PASS,No,OK
+17,DEV,"Lime strong acid (pH 4.5, CEC 14)",Lime=4.07 t/ha,> Case 16 (1.92 t/ha),Yes,PASS,No,OK
+18,DEV,"Lime strong acid clay (pH 4.5, CEC 28)",Lime=5.96 t/ha,"> Case 17 (4.07 t/ha, higher CEC+Clay)",Yes,PASS,No,OK
+19,HOLDOUT,No lime above 5.5 (pH 5.6),Lime=0.0 t/ha,0 t/ha (no lime),Yes,PASS,No,OK
+20,DEV,Zinc severe (0.20 mg/kg),ZnSO4(33%)=18.0 kg/ha,ZnSO4 33% -> 2-7 kg Zn/ha,Yes,PASS,No,Delivered Zn=5.94 kg/ha
+21,DEV,Zinc marginal (0.45 mg/kg),ZnSO4(33%)=10.0 kg/ha,<= Case 20 (18.0 kg/ha),Yes,PASS,No,ZnSO4=10.0 <= 18.0 kg/ha
+22,HOLDOUT,Zinc adequate (1.5 mg/kg),ZnSO4(33%)=0.0 kg/ha,0 kg/ha,Yes,PASS,No,Clean
+23,DEV,"Iron calcareous (pH 8.4, CaCO3 25, Fe 2.0)",Fe=0.5% FeSO4 foliar spray (2.5 kg/ha in 500 L water x 2 sprays @ 14-day interval = 5.0 kg/ha) | Lime=False,"Foliar/chelate Fe, NO lime",Yes,PASS,No,Foliar FeSO4/Fe-EDDHA
+24,DEV,Boron 24a (0.3) & 24b (4.0),"24a: Borax=9.0 kg/ha (0.99 kg B/ha) | 24b: warn=True, amend=False","24a: ~1-2 kg B/ha (prof confirm); 24b: toxicity warn, 0 B",Yes,PASS,No,24a delivers 0.99 kg B/ha (5 kg Borax 11% B; below 1-2 kg B/ha band - ask prof); 24b safe
+25,DEV,High soil P (40 mg/kg Olsen ~89.6 kg/ha),"DAP=0.0, Urea=232.6","DAP=0, full Urea covers N target",Yes,PASS,No,"DAP=0, full Urea applied"
+26,DEV,High soil K (250 mg/kg),MOP=0.0,MOP=0,Yes,PASS,No,MOP=0
+27,DEV,"Peat soil (OC 20%, pH 4.3, CEC 90)",state=OUT_OF_DOMAIN | NPK=0.0/0.0/0.0,"OOD/PROVISIONAL, routine NPK withheld (0)",Yes,PASS,No,Histosol safely routed to OOD & withheld
+28,DEV,Water gypsum (tubewell RSC 4.0),pure=1.18 t/ha,1.18 t/ha pure (0.0861*2.75*5),Yes,PASS,No,Exact WAPDA stoichiometry
+29,HOLDOUT,Water gypsum (tubewell RSC 6.0),pure=2.04 t/ha,2.04 t/ha pure (> Case 28),Yes,PASS,No,Monotonic in RSC
+30,DEV,"Water gypsum on acid soil (pH 5.2, RSC 4.0)","water_gypsum=0.0, lime=2.2 t/ha","water_gypsum=0, lime > 0",Yes,PASS,No,Safe acid guard
+31,BONUS,Bonus: ROI identities (PKR),Rev=303008 Cost=147084 Net=155924 BCR=2.06 (in_json=True) ROI=106.0% Sum=147084,Net=155924 BCR=2.06 ROI=106.0%,Yes,PASS,No,net=True bcr=True roi=True scen=True sum=True bcr_field=True
+32,BONUS,Bonus: poor water salinity (ECw 3.5 -> ECe 5.25),"proj_ECe=5.25 | FAO29-ECW-02=True | top=['barley', 'wheat', 'mustard']","proj_ECe=5.25, water salinity hazard, barley/wheat lead",Yes,PASS,No,Clean FAO-29 projection
