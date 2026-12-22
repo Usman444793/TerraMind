@@ -40,7 +40,7 @@ export function ReportQrCard({ sample, onDownloadPdf, downloadingPdf }) {
           <IconBadgeCheck size={17} /> Verified Report QR — {sample.sampleCode}
         </h3>
         <p style={{ fontSize: '0.8rem', color: 'var(--chrome)', lineHeight: 1.55, marginBottom: 12 }}>
-          Scan this QR code (also stamped inside your downloaded A4 QuestPDF report with a SHA-256 tamper checksum) to open the public non-PII verification certificate at <code className="font-mono">{`/verify/${sample.sampleCode}`}</code>.
+          Scan this QR code (also stamped inside your downloaded A4 QuestPDF report with a 16-hex SHA-256 verification digest prefix) to open the public non-PII record certificate at <code className="font-mono">{`/verify/${sample.sampleCode}`}</code>.
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button

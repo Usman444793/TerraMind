@@ -338,6 +338,17 @@ public sealed class PythonAiClient : IPythonAiClient
         }
     }
 
+    private static string GetCropGrowthStageLabel(string crop) => (crop ?? "").Trim().ToLowerInvariant() switch
+    {
+        "cotton" => "basal, squaring, and boll-formation",
+        "wheat" or "barley" => "basal, crown-root initiation/tillering, and booting",
+        "rice" => "basal, active tillering, and panicle initiation",
+        "maize" => "basal, V6 knee-high vegetative, and pre-tasseling",
+        "sugarcane" => "basal, tillering, and grand growth",
+        "mustard" => "basal, rosette/vegetative, and pre-flowering",
+        _ => "basal, early vegetative, and pre-flowering"
+    };
+
     private static string BuildImprovementSuggestionsEn(
         AnalyzeSoilRequest s,
         string topCrop,
@@ -346,24 +357,25 @@ public sealed class PythonAiClient : IPythonAiClient
         EnvironmentalTelemetryDto? env)
     {
         var tips = new List<string>();
+        var stageLabel = GetCropGrowthStageLabel(topCrop);
         if (s.OrganicCarbon < 0.75)
-            tips.Add($"- **Build Organic Carbon (`{s.OrganicCarbon:F2}%` → target `>0.85%`):** Incorporate `5–8 t/ha` well-rotted FYM/compost or green manure (Sesbania/Dhaincha) 2 weeks before sowing to boost water retention and nutrient efficiency by 15–22%.");
+            tips.Add($"- **Build Organic Carbon (`{s.OrganicCarbon:F2}%` → target `>0.85%`):** Incorporate `5–8 t/ha` well-rotted FYM/compost or green manure (Sesbania/Dhaincha) 2 weeks before sowing to gradually improve soil structure, water-holding capacity, and biological nutrient cycling.");
         else
-            tips.Add($"- **Sustain Soil Biology (`OC {s.OrganicCarbon:F2}%`):** Retain crop stubbles/mulch and rotate with a Rabi/Kharif legume (chickpea or mungbean) to fix `35–50 kg N/ha` naturally.");
+            tips.Add($"- **Sustain Soil Biology (`OC {s.OrganicCarbon:F2}%`):** Retain crop stubbles/mulch and include a seasonal legume in rotation to support soil organic matter and symbiotic nitrogen fixation.");
 
         if (s.Ph < 5.5)
-            tips.Add($"- **Correct Acidity (`pH {s.Ph:F2}`):** Broadcast Agricultural Lime (`CaCO₃`) and disc-incorporate 3 weeks prior to planting; avoid ammonium sulfate fertilizers that further acidify the root zone.");
+            tips.Add($"- **Correct Acidity (`pH {s.Ph:F2}`):** Broadcast Agricultural Lime (`CaCO₃`) after confirming rate with a lab SMP/Sikora buffer pH test and incorporate 3 weeks prior to planting; avoid acidifying ammonium sulfate fertilizers.");
         else if (s.Ph > 8.2 || s.Ec >= 3.5)
-            tips.Add($"- **Salinity/Alkalinity Management (`pH {s.Ph:F2}`, `EC {s.Ec:F2} dS/m`):** Verify lab SAR/ESP before procuring gypsum; apply heavy pre-sowing leaching irrigation with canal water and sow on ridge shoulders to protect germinating seeds from salt crust.");
+            tips.Add($"- **Salinity/Alkalinity Management (`pH {s.Ph:F2}`, `EC {s.Ec:F2} dS/m`):** Confirm lab SAR/ESP and QC sign-off before procuring gypsum; apply leaching irrigation with good-quality water and sow on ridge shoulders to protect germinating seeds from surface salt accumulation.");
         else
-            tips.Add($"- **Precision Nitrogen Efficiency:** Apply your `{rx.UreaKgHa} kg/ha` Urea in 3 splits (basal, vegetative, pre-tasseling/flowering) immediately before light irrigation to prevent >30% ammonia volatilization losses.");
+            tips.Add($"- **Precision Nitrogen Efficiency (`{topCrop}`):** Apply your `{rx.UreaKgHa} kg/ha` Urea in 3 splits ({stageLabel}) immediately before light irrigation to reduce ammonia volatilization and leaching losses.");
 
         if (env?.EvapotranspirationEt0MmDay >= 4.5)
-            tips.Add($"- **High NASA ET₀ (`{env.EvapotranspirationEt0MmDay:F2} mm/day`) Irrigation Strategy:** Schedule light frequent irrigation or furrow/drip delivery every 5–7 days and apply foliar sprays strictly at dawn (`6–9 AM`) when wind speed (`{env.WindSpeedMs:F2} m/s`) and evaporation are lowest.");
+            tips.Add($"- **High NASA ET₀ (`{env.EvapotranspirationEt0MmDay:F2} mm/day`) Irrigation Strategy:** Schedule irrigation intervals using soil available water capacity (`{s.SoilTexture}`), crop evapotranspiration (`ETc`), effective rainfall, and irrigation efficiency; apply foliar sprays at dawn (`6–9 AM`) when wind speed (`{env.WindSpeedMs:F2} m/s`) and evaporation are lowest.");
         else
-            tips.Add($"- **Root-Zone Moisture Discipline:** Check topsoil moisture at `0–15 cm` depth before each irrigation; avoid waterlogging `{s.SoilTexture}` soil during `{topCrop}` establishment.");
+            tips.Add($"- **Root-Zone Moisture Discipline:** Monitor topsoil moisture at `0–15 cm` depth and match irrigation timing to `{s.SoilTexture}` water-holding capacity and crop `ETc`, avoiding waterlogging during `{topCrop}` establishment.");
 
-        tips.Add("- **Micronutrient Check (High-ROI Booster):** Calcareous/alluvial soils frequently hide **Zinc (Zn)** and **Boron (B)** deficiency. Order a DTPA Zinc + Iron lab test or apply a `0.5% ZnSO₄` foliar spray at vegetative stage if leaves show interveinal chlorosis.");
+        tips.Add("- **Micronutrient Verification:** Calcareous and intensive alluvial soils frequently exhibit **Zinc (Zn)**, **Iron (Fe)**, or **Boron (B)** imbalances. Confirm status via certified DTPA/hot-water laboratory analysis before applying micronutrient sprays.");
         return string.Join("\n", tips);
     }
 
@@ -405,28 +417,29 @@ public sealed class PythonAiClient : IPythonAiClient
         {
             var et0 = env?.EvapotranspirationEt0MmDay ?? 4.2;
             answer = lang == "ur"
-                ? $"**ڈرپ فرٹیگیشن اور آبپاشی کا جواب:** آپ کی `{s.SoilTexture}` زمین اور تبخیر (`ET₀ {et0:F2} mm/day`) کے مطابق `{rx.UreaKgHa} kg/ha` یوریا کو 6 ہفتہ وار فرٹیگیشن اقساط میں تقسیم کرنے سے کھاد کی کارکردگی 25–30% بڑھ جاتی ہے اور پانی کی 35% بچت ہوتی ہے۔"
-                : $"For your `{s.SoilTexture}` plot (`ET₀ {et0:F2} mm/day`, moisture `{env?.SoilMoistureM3M3 ?? 0.25:F2} m³/m³`), **drip fertigation** lets you split `{rx.UreaKgHa} kg/ha` Urea into 6 weekly venturi injections (cut total Urea by ~15–20% with zero yield penalty) while applying `{rx.DapKgHa} kg/ha` DAP as basal or water-soluble MAP (`12-61-0`). Irrigate early morning to keep root-zone moisture near field capacity.";
+                ? $"**ڈرپ فرٹیگیشن اور آبپاشی کا جواب:** آپ کی `{s.SoilTexture}` زمین اور تبخیر (`ET₀ {et0:F2} mm/day`) کے مطابق `{rx.UreaKgHa} kg/ha` یوریا کو ہفتہ وار فرٹیگیشن اقساط میں تقسیم کرنے سے کھاد کے ضیاع میں نمایاں کمی آتی ہے اور جڑوں کے قریب نمی برقرار رہتی ہے۔"
+                : $"For your `{s.SoilTexture}` plot (`ET₀ {et0:F2} mm/day`, moisture `{env?.SoilMoistureM3M3 ?? 0.25:F2} m³/m³`), **drip fertigation** allows splitting `{rx.UreaKgHa} kg/ha` Urea across multiple venturi injections matched to crop growth stages while applying `{rx.DapKgHa} kg/ha` DAP as basal or water-soluble phosphorus. Size irrigation intervals from soil available water capacity, crop `ETc`, and effective rainfall.";
         }
         else if (lower.Contains("gypsum") || lower.Contains("salin") || lower.Contains("sodic") || lower.Contains("lime") || lower.Contains("ph") || lower.Contains("کلر"))
         {
             answer = s.Ph < 5.5
-                ? $"**Acidity Warning (`pH {s.Ph:F2}`):** Do **NOT** apply gypsum for low pH. Apply **Agricultural Lime (`CaCO₃`)** 2–3 weeks before sowing to neutralize H⁺ acidity and unlock Phosphorus availability."
+                ? $"**Acidity Warning (`pH {s.Ph:F2}`):** Do **NOT** apply gypsum for low pH. Confirm **Agricultural Lime (`CaCO₃`)** rate via lab SMP/Sikora buffer pH test and incorporate 2–3 weeks before sowing."
                 : s.Ec >= 3.5 || s.Ph >= 8.4
-                    ? $"**Salinity/Sodicity Action (`pH {s.Ph:F2}`, `EC {s.Ec:F2} dS/m`):** Verify lab SAR & ESP first (`{diag.SodicityClass}`). If SAR > 13 or ESP > 15%, broadcast fine-mesh agricultural gypsum, incorporate into the top 15 cm, and flush with 15–20 cm good-quality canal water before sowing `{topCrop}`."
-                    : $"**Good News (`pH {s.Ph:F2}`, `EC {s.Ec:F2} dS/m`):** Your soil is currently `{diag.ReactionClass}` and `{diag.SalinityClass}`. Neither lime nor gypsum is required right now — save that budget for split Urea (`{rx.UreaKgHa} kg/ha`) and organic compost.";
+                    ? $"**Salinity/Sodicity Action (`pH {s.Ph:F2}`, `EC {s.Ec:F2} dS/m`):** Verify lab SAR & ESP first (`{diag.SodicityClass}`). If SAR >= 13 or ESP >= 15%, apply fine-mesh agricultural gypsum per USDA Schoonover GR (in staged passes if >5 t/ha), incorporate into the top 15 cm, and flush with good-quality leaching irrigation before sowing `{topCrop}`."
+                    : $"**Good News (`pH {s.Ph:F2}`, `EC {s.Ec:F2} dS/m`):** Your soil is currently `{diag.ReactionClass}` and `{diag.SalinityClass}`. Neither lime nor gypsum is required right now — focus budget on split Urea (`{rx.UreaKgHa} kg/ha`) and organic matter maintenance.";
         }
         else if (lower.Contains("urea") || lower.Contains("dap") || lower.Contains("fertilizer") || lower.Contains("timing") || lower.Contains("split") || lower.Contains("کھاد"))
         {
-            answer = $"**Exact Timing for `{topCrop}`:** (1) **At Sowing (Basal):** 100% DAP (`{rx.DapKgHa} kg/ha`, supplying `{rx.NFromDapKgHa} kg N/ha` credit) + 100% MOP (`{rx.MopKgHa} kg/ha`) + 33% Urea (`{rx.UreaKgHa * 0.33:F1} kg/ha`). (2) **25–30 DAS:** 33% Urea (`{rx.UreaKgHa * 0.33:F1} kg/ha`) after weeding + light irrigation. (3) **50–55 DAS (Pre-Flowering):** Final 34% Urea (`{rx.UreaKgHa * 0.34:F1} kg/ha`).";
+            var stageText = GetCropGrowthStageLabel(topCrop);
+            answer = $"**Exact Timing for `{topCrop}` ({stageText}):** (1) **Basal (at sowing):** 100% DAP (`{rx.DapKgHa} kg/ha`, supplying `{rx.NFromDapKgHa} kg N/ha` credit) + 100% MOP (`{rx.MopKgHa} kg/ha`) + 33% Urea (`{rx.UreaKgHa * 0.33:F1} kg/ha`). (2) **Mid-Vegetative Split:** 33% Urea (`{rx.UreaKgHa * 0.33:F1} kg/ha`) after weeding + light irrigation. (3) **Pre-Reproductive Split:** Final 34% Urea (`{rx.UreaKgHa * 0.34:F1} kg/ha`).";
         }
         else if (lower.Contains("profit") || lower.Contains("cost") || lower.Contains("roi") || lower.Contains("budget") || lower.Contains("منافع"))
         {
-            answer = $"**Maximizing Net Profit on `{topCrop}`:** Your biggest controllable cost levers are (1) avoiding excess DAP by crediting its 18% N content (already saving Urea in your `{rx.UreaKgHa} kg/ha` plan), (2) applying Urea only on low-wind/no-rain days from the **7-Day Spray Planner** to prevent washout loss, and (3) rotating with a legume next season to cut next crop's Nitrogen bill by 30–40%.";
+            answer = $"**Controlling Input Costs on `{topCrop}`:** Key evidence-backed levers are (1) crediting DAP's 18% N content so you do not over-buy Urea (`{rx.UreaKgHa} kg/ha` net dose), (2) applying Urea only on low-wind/no-rain windows from the **7-Day Spray Planner** to limit washout and volatilization, and (3) rotating with a legume next season to contribute biological nitrogen.";
         }
         else if (lower.Contains("zinc") || lower.Contains("iron") || lower.Contains("boron") || lower.Contains("micro") || lower.Contains("compost") || lower.Contains("organic"))
         {
-            answer = $"**Micronutrients & Organic Matter (`OC {s.OrganicCarbon:F2}%`):** Pair `5 t/ha` compost/FYM with a lab test for **DTPA Zinc, Iron, and Boron** (currently unmeasured). For `{topCrop}` at `pH {s.Ph:F2}`, a `0.5% ZnSO₄` foliar spray at 30 DAS typically adds `8–12%` grain fill at minimal cost.";
+            answer = $"**Micronutrients & Organic Matter (`OC {s.OrganicCarbon:F2}%`):** Pair well-decomposed compost/FYM with certified lab testing for **DTPA Zinc, Iron, and hot-water Boron** (apply targeted amendments only where measured values fall below NFDC/FAO critical levels for `{topCrop}`).";
         }
         else
         {

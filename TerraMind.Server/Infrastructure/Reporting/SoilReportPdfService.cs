@@ -214,28 +214,35 @@ public sealed class SoilReportPdfService : ISoilReportPdfService
                     {
                         table.ColumnsDefinition(cols =>
                         {
-                            cols.ConstantColumn(46);
-                            cols.RelativeColumn(2);
-                            cols.RelativeColumn(1.2f);
-                            cols.RelativeColumn(1.5f);
+                            cols.ConstantColumn(40);
+                            cols.RelativeColumn(1.7f);
+                            cols.RelativeColumn(1.0f);
+                            cols.RelativeColumn(1.3f);
+                            cols.RelativeColumn(1.3f);
                         });
                         table.Header(h =>
                         {
                             h.Cell().Background(obsidian).Padding(6).Text("Rank").FontColor(Colors.White).Bold().FontSize(9);
-                            h.Cell().Background(obsidian).Padding(6).Text("Recommended Crop").FontColor(Colors.White).Bold().FontSize(9);
-                            h.Cell().Background(obsidian).Padding(6).Text("Abs. Suitability").FontColor(mint).Bold().FontSize(9);
+                            h.Cell().Background(obsidian).Padding(6).Text("Candidate Crop").FontColor(Colors.White).Bold().FontSize(9);
+                            h.Cell().Background(obsidian).Padding(6).Text("Suitability").FontColor(mint).Bold().FontSize(9);
+                            h.Cell().Background(obsidian).Padding(6).Text("Viability Tier").FontColor(Colors.White).Bold().FontSize(9);
                             h.Cell().Background(obsidian).Padding(6).Text("Tie Band").FontColor(Colors.White).Bold().FontSize(9);
                         });
                         foreach (var crop in topCrops)
                         {
                             var absSuit = crop.AbsoluteSuitabilityPct ?? Math.Round(crop.Confidence * 100.0, 1);
+                            var tier = !string.IsNullOrWhiteSpace(crop.SuitabilityTier)
+                                ? crop.SuitabilityTier
+                                : (absSuit >= 70.0 ? "Suitable" : absSuit >= 40.0 ? "Marginal" : "Unsuitable");
+                            var tierColor = absSuit >= 70.0 ? emerald : (absSuit >= 40.0 ? "#B45309" : danger);
                             var tieBand = string.IsNullOrWhiteSpace(crop.TieBand)
                                 ? (crop.Rank == 1 ? "Top Match" : "Alternative")
                                 : crop.TieBand;
                             table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text($"#{crop.Rank}").Bold().FontColor(obsidian);
                             table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text(crop.Crop.ToUpperInvariant()).SemiBold();
-                            table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text($"{absSuit:F1}%").FontColor(emerald).Bold();
-                            table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text(tieBand).FontColor(slate).FontSize(8.8f);
+                            table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text($"{absSuit:F1}%").FontColor(tierColor).Bold();
+                            table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text(tier).FontColor(tierColor).SemiBold().FontSize(8.4f);
+                            table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text(tieBand).FontColor(slate).FontSize(8.4f);
                         }
                     });
 
@@ -308,20 +315,20 @@ public sealed class SoilReportPdfService : ISoilReportPdfService
                         row.ConstantItem(68).AlignMiddle().Svg(verifySvg);
                         row.RelativeItem().PaddingLeft(12).Column(vc =>
                         {
-                            vc.Item().Text("DIGITAL LAB AUTHENTICITY CERTIFICATE — TAMPER-EVIDENT").FontSize(8.8f).Bold().FontColor(emeraldDark);
+                            vc.Item().Text("DIGITAL RECORD VERIFICATION CERTIFICATE").FontSize(8.8f).Bold().FontColor(emeraldDark);
                             vc.Item().PaddingTop(2).Text($"Sample Code: {sample.SampleCode}   |   QC Status: {sample.QcStatus}   |   Rule Engine: {sample.RuleEngineVersion ?? "TM-AGRO-2.0.0"}")
                                 .FontSize(8.4f).SemiBold().FontColor(obsidian);
-                            vc.Item().PaddingTop(2).Text($"SHA-256 Checksum: TM-VERIFY-{checksum}").FontSize(8.5f).FontColor(emerald).Bold();
-                            vc.Item().PaddingTop(2).Text($"Verify authenticity online at: /verify/{sample.SampleCode}   (Group No. 7 — TerraMind Global Soil Intelligence)")
-                                .FontSize(7.6f).FontColor(slate);
+                            vc.Item().PaddingTop(2).Text($"Report Integrity ID (SHA-256 prefix, 16 hex): TM-VERIFY-{checksum}").FontSize(8.3f).FontColor(emerald).Bold();
+                            vc.Item().PaddingTop(2).Text($"Verify record online at: /verify/{sample.SampleCode}   •   Storage: AES-256-GCM encrypted DB + pgvector index")
+                                .FontSize(7.5f).FontColor(slate);
                         });
                     });
                 });
 
                 page.Footer().BorderTop(0.5f).BorderColor(borderHairline).PaddingTop(6).AlignCenter().Text(text =>
                 {
-                    text.Span($"TerraMind Group No. 7 • AES-256-GCM & pgvector Verified ({ReportVerificationHelper.ComputeChecksum(sample)})  |  Page ")
-                        .FontSize(7.8f).FontColor(slate);
+                    text.Span($"TerraMind Group No. 7 • Integrity ID: TM-VERIFY-{ReportVerificationHelper.ComputeChecksum(sample)} (SHA-256 16-hex prefix) • Storage: AES-256-GCM  |  Page ")
+                        .FontSize(7.6f).FontColor(slate);
                     text.CurrentPageNumber().FontSize(7.8f).Bold().FontColor(emeraldDark);
                 });
             });

@@ -329,7 +329,7 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         });
         var shallowJson = System.Text.Json.JsonSerializer.Serialize(shallowPred.SoilConstraints);
         Assert.That(shallowJson, Does.Contain("Rooting Depth"));
-        Assert.That(shallowJson, Does.Contain("Agro-Ecological Zone"));
+        Assert.That(shallowJson, Does.Contain("Hydro-Climatic AEZ"));
 
         // 2. Formal 6-state diagnostic_state & uncertainty_profile
         var normDiag = ScientificAgronomyEngine.ClassifySoilConstraints(new AnalyzeSoilRequest

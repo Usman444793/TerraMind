@@ -562,7 +562,7 @@ def classify_soil_constraints(
                 "diagnosis": f"Elevated sodium ratio (SAR={sar}, ESP={esp_pct}%): monitor irrigation water RSC and organic matter.",
             })
         else:
-            sodicity_class = "Non-Sodic (Lab Verified)"
+            sodicity_class = "Non-Sodic (Entered SAR/ESP — Pending Lab QC)"
             sodicity_severity = "None"
     else:
         missing_params.extend(["SAR", "ESP (%)"])
@@ -608,7 +608,7 @@ def classify_soil_constraints(
         primary_constraint_class = (
             "Alkaline / Sodicity Watch (Non-Sodic — Test RSC)"
             if sodicity_severity == "Moderate"
-            else "Strongly Alkaline (Non-Sodic — Lab Verified)"
+            else "Strongly Alkaline (Non-Sodic — Entered SAR/ESP)"
         )
     elif organic_carbon < 0.40:
         primary_constraint_class = "Severe Organic Carbon Depletion"
@@ -911,67 +911,93 @@ def classify_soil_constraints(
         uncertainty_sources.append("Organic Histosol/Peat soil (OC >= 12%) lies outside mineral-soil ML training domain.")
 
     reg_low = (region or "").strip().lower()
-    sa_tokens = ("pakistan", "punjab", "sindh", "kpk", "balochistan", "multan", "faisalabad", "lahore", "mardan", "badin", "chakwal", "gujranwala", "bahawalpur", "swat", "india", "bangladesh", "nepal", "south asia")
-    us_eu_tokens = ("usa", "united states", "iowa", "california", "texas", "kansas", "europe", "germany", "france", "uk", "netherlands", "spain")
-    if any(tok in reg_low for tok in sa_tokens):
+    sa_tokens = ("pakistan", "punjab", "sindh", "kpk", "balochistan", "multan", "faisalabad", "lahore", "mardan", "badin", "chakwal", "gujranwala", "bahawalpur", "swat", "sargodha", "gujrat", "india", "bangladesh", "nepal", "south asia")
+    us_eu_tokens = ("usa", "united states", "iowa", "california", "texas", "kansas", "canada", "saskatchewan", "europe", "germany", "france", "sweden", "ukraine", "uk", "netherlands", "spain")
+    is_sa_region = any(tok in reg_low for tok in sa_tokens)
+    is_useu_region = (not is_sa_region) and any(tok in reg_low for tok in us_eu_tokens)
+    if is_sa_region:
         geo_domain_note = (
             "South Asia regional calibration note: Tier 2 global lab transfer shows ~64.9% accuracy on South Asian WoSIS holdouts "
             "vs ~80.3% on USDA states; deterministic USDA/FAO/NFDC rules anchor safety & diagnoses until Tier 1 local lab retraining."
         )
-    elif any(tok in reg_low for tok in us_eu_tokens):
+    elif is_useu_region:
         geo_domain_note = (
-            "Temperate US/EU domain note: Higher Tier 2 laboratory coverage (USDA SSURGO / EU LUCAS ~80.3% benchmark); "
-            "verify local soil-test extraction method (Olsen vs Mehlich-3 vs Bray)."
+            "Temperate US/EU/Canada domain note: Higher Tier 2 laboratory coverage (USDA SSURGO / EU LUCAS ~80.3% benchmark); "
+            "verify local soil-test extraction method (Olsen vs Mehlich-3 vs Bray) and regional crop variety."
         )
     else:
         geo_domain_note = (
-            "Global generalization note: Cross-regional lab transfer varies by soil order & extraction method "
-            "(South Asia WoSIS 64.9% vs USDA 80.3%); deterministic rules govern critical soil hazards."
+            "Global cross-regional domain note: Outside primary USDA/EU/South Asia Tier 2 calibration zones; "
+            "confidence is discounted accordingly and deterministic soil-hazard rules govern safety."
         )
 
-    diag_conf = 95.0
+    # Dynamic, non-constant decomposed uncertainty model (responds to missingness, regional coverage, climate/chemical stress & methods)
+    diag_conf = 96.0
     if plausibility_blocked:
         diag_conf -= 35.0
     if is_histosol:
         diag_conf -= 30.0
     elif diagnostic_state == "OUT_OF_DOMAIN":
-        diag_conf -= 25.0
+        diag_conf -= 24.0
     if sar_esp_inconsistent:
         diag_conf -= 22.0
     if not sodicity_measured:
         diag_conf -= 12.0 + (10.0 if ph >= 8.5 else 0.0)
     if is_borderline:
         diag_conf -= 8.0
+    if ph_method is None:
+        diag_conf -= 4.0
+    if p_method is None:
+        diag_conf -= 3.5
+    if not is_useu_region:
+        diag_conf -= 2.0 if is_sa_region else 3.5
     diag_conf -= 1.5 * min(6, missing_count)
     diag_conf = round(max(15.0, min(96.0, diag_conf)), 1)
 
-    crop_conf = 90.0
+    crop_conf = 92.0
+    if not is_useu_region:
+        crop_conf -= 6.5 if is_sa_region else 11.0
     if plausibility_blocked or is_histosol:
         crop_conf -= 35.0
     elif diagnostic_state == "OUT_OF_DOMAIN":
-        crop_conf -= 25.0
-    if ec >= 12.0:
-        crop_conf -= 18.0
+        crop_conf -= 22.0
+    crop_conf -= min(18.0, max(0.0, (ec - 4.0) * 1.6))
+    crop_conf -= min(12.0, max(0.0, (5.5 - ph) * 8.0))
+    crop_conf -= min(12.0, max(0.0, (ph - 8.5) * 10.0))
     if not sodicity_measured and ph >= 8.5:
         crop_conf -= 10.0
-    if soil_depth_cm is None:
+    if temperature is not None and (temperature >= 38.0 or temperature <= 11.0):
         crop_conf -= 6.0
+    elif temperature is not None and (temperature >= 34.0 or temperature <= 14.0):
+        crop_conf -= 2.5
+    if rainfall is not None and (rainfall >= 1000.0 or (rainfall < 50.0 and not confirmed_irrigated)):
+        crop_conf -= 4.5
+    if not irr_norm:
+        crop_conf -= 3.0
+    if soil_depth_cm is None:
+        crop_conf -= 5.5
     if not region:
-        crop_conf -= 5.0
+        crop_conf -= 4.0
     crop_conf -= 1.5 * min(6, missing_count)
-    crop_conf = round(max(18.0, min(94.0, crop_conf)), 1)
+    crop_conf = round(max(15.0, min(94.0, crop_conf)), 1)
 
-    fert_conf = 92.0
+    fert_conf = 93.0
+    if not is_sa_region:
+        fert_conf -= 5.0 if is_useu_region else 8.5
     if plausibility_blocked or is_histosol:
         fert_conf -= 45.0
     elif diagnostic_state == "OUT_OF_DOMAIN":
-        fert_conf -= 25.0
+        fert_conf -= 24.0
     if mehlich_calc_warn:
         fert_conf -= 20.0
     if is_confirmed_sodic and cec_cmol_kg is None:
         fert_conf -= 15.0
     if ph < 5.5:
         fert_conf -= 12.0
+    if ph >= 8.0 or (caco3_pct is not None and caco3_pct >= 10.0):
+        fert_conf -= 5.0
+    if (water_ec_ds_m is not None and water_ec_ds_m > 2.5) or (water_rsc_meq_l is not None and water_rsc_meq_l > 2.5):
+        fert_conf -= 4.0
     if p_method is None:
         fert_conf -= 6.0
     fert_conf -= 2.0 * min(5, missing_count)
@@ -982,6 +1008,7 @@ def classify_soil_constraints(
         "crop_suitability_confidence_pct": crop_conf,
         "fertilizer_confidence_pct": fert_conf,
         "missing_information_count": missing_count,
+        "regional_calibration_tier": "Tier-2 US/EU Benchmark" if is_useu_region else ("Tier-2 South Asia (NFDC Rules + WoSIS)" if is_sa_region else "Global Uncalibrated Region (Rules-Governed)"),
         "geographic_domain_note": geo_domain_note,
         "uncertainty_sources": uncertainty_sources,
     }

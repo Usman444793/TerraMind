@@ -404,3 +404,65 @@ def test_dim3_cec_buffered_lime_staged_gypsum_boron_and_frost(engine: TerraMindI
         "season": "Rabi", "region": "Gujrat, Punjab, Pakistan", "sar": 2.0, "esp_pct": 2.0, "cec_cmol_kg": 14.0,
     })
     assert "wheat" in [c["crop"] for c in p_r9["top_crops"]]
+
+
+def test_v21_scientific_consistency_confidence_aez_rainfall_and_tiers(engine: TerraMindInferenceEngine):
+    """V2.1 Scientific Consistency Audit regression suite (24-case global pack findings)."""
+    # 1. Machakos, Kenya (semi-arid 35% RH, 350 mm): MUST exclude jute on hydro-climatic physics (zero country-name hacks!)
+    p_kenya = engine.predict({
+        "region": "Machakos, Kenya", "nitrogen": 40, "phosphorus": 8, "potassium": 70,
+        "ph": 6.2, "ec": 0.5, "organic_carbon": 0.55, "temperature": 26, "humidity": 35,
+        "rainfall": 350, "soil_texture": "Sandy", "season": "Kharif", "irrigation_source": "rainfed",
+        "sar": 2, "esp_pct": 3, "cec_cmol_kg": 8,
+    })
+    kenya_top = [c["crop"] for c in p_kenya["top_crops"]]
+    assert "jute" not in kenya_top
+    assert "jute" in {e["crop"] for e in p_kenya["soil_constraints"]["crop_evaluation_summary"]["excluded_crops"]}
+
+    # 2. Iowa, USA (750 mm rainfed): maize #1, rice NOT leading; Lower Saxony Germany (650 mm): rainfall_niche_match >= 0.90
+    p_iowa = engine.predict({
+        "region": "Iowa, United States", "nitrogen": 180, "phosphorus": 50, "potassium": 240,
+        "ph": 6.7, "ec": 0.4, "organic_carbon": 3.5, "temperature": 21, "humidity": 65,
+        "rainfall": 750, "soil_texture": "Loamy", "season": "Kharif", "irrigation_source": "rainfed",
+        "sar": 1, "esp_pct": 2, "cec_cmol_kg": 28,
+    })
+    assert p_iowa["top_crops"][0]["crop"] == "maize"
+    assert p_iowa["top_crops"][0]["suitability_tier"] == "Suitable"
+
+    p_germany = engine.predict({
+        "region": "Lower Saxony, Germany", "nitrogen": 150, "phosphorus": 45, "potassium": 210,
+        "ph": 6.5, "ec": 0.4, "organic_carbon": 2.4, "temperature": 15, "humidity": 70,
+        "rainfall": 650, "soil_texture": "Loamy", "season": "Rabi", "irrigation_source": "rainfed",
+        "sar": 1, "esp_pct": 2, "cec_cmol_kg": 24,
+    })
+    gf = p_germany["top_crops"][0]["suitability_factors"]
+    assert gf["rainfall_niche_match"] >= 0.95
+    assert math.isclose(gf["climate_combined_score"], math.sqrt(gf["temperature_niche_match"] * gf["rainfall_niche_match"]), abs_tol=0.005)
+    assert "Pending Lab QC" in p_germany["soil_constraints"]["sodicity"]["class"]
+
+    # 3. Saskatchewan, Canada (13 C): warm-season maize excluded on thermal/GDD stress
+    p_can = engine.predict({
+        "region": "Saskatchewan, Canada", "nitrogen": 110, "phosphorus": 25, "potassium": 160,
+        "ph": 7.4, "ec": 0.6, "organic_carbon": 2.2, "temperature": 13, "humidity": 55,
+        "rainfall": 400, "soil_texture": "Loamy", "season": "Kharif", "irrigation_source": "rainfed",
+        "sar": 2, "esp_pct": 3, "cec_cmol_kg": 23,
+    })
+    assert "maize" not in [c["crop"] for c in p_can["top_crops"]]
+
+    # 4. Southern Sweden (pH 4.5, 11 C): Marginal/Unsuitable tiers (NEVER presented as 'Suitable')
+    p_swe = engine.predict({
+        "region": "Southern Sweden", "nitrogen": 90, "phosphorus": 18, "potassium": 100,
+        "ph": 4.5, "ec": 0.2, "organic_carbon": 3.0, "temperature": 11, "humidity": 75,
+        "rainfall": 700, "soil_texture": "Sandy", "season": "Rabi", "irrigation_source": "rainfed",
+        "sar": 1, "esp_pct": 1, "cec_cmol_kg": 12,
+    })
+    assert all(c["suitability_tier"] != "Suitable" for c in p_swe["top_crops"])
+
+    # 5. Dynamic non-constant Crop Fit Confidence across diverse regions & stress levels
+    confs = {
+        p_kenya["soil_constraints"]["uncertainty_profile"]["crop_suitability_confidence_pct"],
+        p_iowa["soil_constraints"]["uncertainty_profile"]["crop_suitability_confidence_pct"],
+        p_can["soil_constraints"]["uncertainty_profile"]["crop_suitability_confidence_pct"],
+        p_swe["soil_constraints"]["uncertainty_profile"]["crop_suitability_confidence_pct"],
+    }
+    assert len(confs) >= 4, f"Crop confidence must vary across diverse regimes, got {confs}"

@@ -79,7 +79,7 @@ export function VerifyReportPage({ sampleCode, onBackHome }) {
                     Sample {data.sampleCode}
                   </h1>
                   <p className="font-mono" style={{ fontSize: '0.76rem', color: 'var(--accent-emerald-text)', marginTop: 4 }}>
-                    SHA-256 Checksum: TM-VERIFY-{data.sha256Checksum}
+                    Integrity Digest ID (SHA-256 16-hex prefix): TM-VERIFY-{data.sha256Checksum}
                   </p>
                 </div>
                 {qrUrl && (

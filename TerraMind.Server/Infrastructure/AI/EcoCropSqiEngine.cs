@@ -20,35 +20,35 @@ public static class EcoCropSqiEngine
 
     private static readonly EcoCropSpec[] Registry =
     [
-        new("barley",      ["Rabi"],            8.0,  5.0, 5.5, 6.3, 8.4, 9.5,  1.0, 12, 28.5, 36,  10,  20, 180, 450,  85, 40,  35, 45),
-        new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.2, 9.3,  1.5, 12, 27, 35,  10,  20, 200, 500,  90, 45,  35, 35),
-        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  1.5, 14, 27, 35,  12,  25, 160, 420,  80, 40,  35, 24),
-        new("chickpea",    ["Rabi"],            1.8, 14.0, 5.5, 6.3, 7.8, 8.5,  5.5, 15, 27, 35,  15,  35, 150, 380,  30, 50,  35, 10),
-        new("lentil",      ["Rabi"],            1.7, 15.0, 5.5, 6.3, 7.8, 8.5,  4.5, 14, 26, 34,  15,  35, 140, 360,  25, 45,  30, 10),
-        new("cotton",      ["Kharif"],          7.7,  5.2, 5.4, 6.2, 8.4, 9.5, 15, 22, 37, 46,  25,  60, 160, 360, 110, 50,  45, 40),
-        new("rice",        ["Kharif"],          3.0, 12.0, 4.2, 5.2, 8.2, 9.6, 14, 21, 35, 42,  90, 160, 320, 800, 110, 50,  50, 25),
-        new("sorghum",     ["Kharif"],          6.8, 16.0, 5.2, 6.0, 8.2, 9.0, 15, 24, 38, 46,  10,  25, 120, 320,  80, 40,  35, 28),
-        new("millet",      ["Kharif"],          6.0, 11.0, 5.2, 6.0, 8.3, 9.1, 16, 26, 40, 47,   5,  15,  85, 250,  60, 30,  25, 25),
-        new("guar",        ["Kharif", "Zaid"],  8.8, 17.0, 5.6, 6.4, 8.4, 9.2, 18, 26, 40, 47,   5,  12,  80, 230,  20, 35,  25, 25),
-        new("maize",       ["Kharif"],          1.7, 12.0, 4.6, 5.5, 7.6, 8.5, 12, 20, 32, 40,  40,  75, 165, 400, 120, 55,  45, 14),
-        new("sugarcane",   ["Kharif"],          1.7,  5.9, 5.0, 5.8, 7.8, 8.7, 15, 24, 36, 43,  70, 130, 260, 600, 150, 70,  80, 18),
-        new("jute",        ["Kharif"],          2.2, 11.0, 4.8, 5.6, 7.3, 8.2, 16, 24, 35, 42, 110, 165, 280, 600,  80, 40,  40, 15),
-        new("pigeonpeas",  ["Kharif"],          2.0, 11.5, 4.8, 5.5, 7.6, 8.4, 14, 22, 35, 44,  30,  75, 180, 420,  25, 50,  30, 11),
-        new("blackgram",   ["Kharif", "Zaid"],  1.8, 13.0, 5.2, 6.0, 7.6, 8.4, 15, 24, 35, 43,  28,  55, 140, 350,  25, 45,  30, 10),
-        new("mungbean",    ["Kharif", "Zaid"],  1.8, 14.0, 5.4, 6.2, 7.6, 8.4, 16, 25, 36, 44,  22,  45, 120, 300,  25, 45,  30, 10),
-        new("kidneybeans", ["Kharif"],          1.0, 19.0, 5.0, 5.6, 7.0, 8.0, 10, 17, 27, 35,  45,  80, 170, 380,  35, 55,  35,  9),
-        new("mothbeans",   ["Zaid"],            3.5,  9.0, 5.2, 6.0, 8.2, 9.0, 18, 26, 38, 46,  15,  35,  95, 250,  20, 35,  25, 20),
-        new("watermelon",  ["Zaid"],            2.2, 11.0, 5.2, 6.0, 7.5, 8.3, 16, 24, 34, 42,  20,  40,  95, 240,  95, 45,  65, 15),
-        new("muskmelon",   ["Zaid"],            2.2, 10.5, 5.4, 6.0, 7.6, 8.4, 16, 24, 35, 43,  15,  30,  85, 220,  90, 45,  60, 15),
-        new("pomegranate", ["Perennial"],       4.5,  8.0, 5.2, 6.0, 8.2, 9.0,  8, 18, 34, 44,  25,  70, 150, 350,  60, 35,  60, 22),
-        new("banana",      ["Perennial"],       1.5, 14.0, 5.0, 5.8, 7.2, 8.2, 15, 24, 33, 40,  70, 100, 220, 500, 140, 65, 120, 12),
-        new("mango",       ["Perennial"],       2.0, 12.0, 5.0, 5.6, 7.6, 8.5, 12, 24, 36, 45,  40,  85, 160, 380,  80, 40,  75, 15),
-        new("grapes",      ["Perennial"],       2.5,  9.6, 5.2, 6.0, 7.6, 8.5,  6, 16, 30, 40,  30,  60, 130, 320,  70, 60, 100, 18),
-        new("apple",       ["Perennial"],       1.7, 13.0, 5.0, 5.8, 7.0, 7.8,  2, 12, 24, 32,  50,  95, 160, 360,  75, 50,  90, 10),
-        new("orange",      ["Perennial"],       1.7, 16.0, 5.2, 6.0, 7.5, 8.3,  8, 16, 30, 40,  50,  90, 160, 350,  85, 45,  75, 12),
-        new("papaya",      ["Perennial"],       2.0, 12.0, 5.2, 6.0, 7.2, 8.0, 15, 24, 35, 42,  60, 110, 220, 480, 110, 55,  95, 12),
-        new("coconut",     ["Perennial"],       4.0,  7.5, 5.0, 5.6, 7.8, 8.6, 18, 25, 34, 41,  90, 140, 260, 600,  80, 40,  95, 22),
-        new("coffee",      ["Perennial"],       1.2, 18.0, 4.5, 5.2, 6.5, 7.4, 12, 18, 26, 33,  90, 140, 240, 500, 100, 40,  80, 10),
+        new("barley",      ["Rabi"],            8.0,  5.0, 5.5, 6.3, 8.4, 9.5,  1.0, 12, 28.5, 36,  10,  20,  700, 1200,  85, 40,  35, 45),
+        new("wheat",       ["Rabi"],            6.0,  7.1, 5.0, 6.0, 8.2, 9.3,  1.5, 12, 27, 35,  10,  20,  750, 1300,  90, 45,  35, 35),
+        new("mustard",     ["Rabi"],            4.5,  9.5, 5.2, 6.0, 8.2, 9.1,  1.5, 14, 27, 35,  12,  25,  650, 1150,  80, 40,  35, 24),
+        new("chickpea",    ["Rabi"],            1.8, 14.0, 5.5, 6.3, 7.8, 8.5,  5.5, 15, 27, 35,  15,  35,  550,  950,  30, 50,  35, 10),
+        new("lentil",      ["Rabi"],            1.7, 15.0, 5.5, 6.3, 7.8, 8.5,  4.5, 14, 26, 34,  15,  35,  500,  900,  25, 45,  30, 10),
+        new("cotton",      ["Kharif"],          7.7,  5.2, 5.4, 6.2, 8.4, 9.5, 15, 22, 37, 46,  25,  60,  850, 1500, 110, 50,  45, 40),
+        new("rice",        ["Kharif"],          3.0, 12.0, 4.2, 5.2, 8.2, 9.6, 18, 22, 35, 42,  90, 160, 2200, 3800, 110, 50,  50, 25),
+        new("sorghum",     ["Kharif"],          6.8, 16.0, 5.2, 6.0, 8.2, 9.0, 15, 24, 38, 46,  10,  25,  800, 1500,  80, 40,  35, 28),
+        new("millet",      ["Kharif"],          6.0, 11.0, 5.2, 6.0, 8.3, 9.1, 16, 26, 40, 47,   5,  15,  600, 1100,  60, 30,  25, 25),
+        new("guar",        ["Kharif", "Zaid"],  8.8, 17.0, 5.6, 6.4, 8.4, 9.2, 18, 26, 40, 47,   5,  12,  500,  950,  20, 35,  25, 25),
+        new("maize",       ["Kharif"],          1.7, 12.0, 4.6, 5.5, 7.6, 8.5, 14.5, 20, 32, 40,  40,  75, 1200, 2200, 120, 55,  45, 14),
+        new("sugarcane",   ["Kharif"],          1.7,  5.9, 5.0, 5.8, 7.8, 8.7, 15, 24, 36, 43,  70, 130, 1800, 3200, 150, 70,  80, 18),
+        new("jute",        ["Kharif"],          2.2, 11.0, 4.8, 5.6, 7.3, 8.2, 20, 25, 35, 42, 900, 1200, 2200, 3500,  80, 40,  40, 15),
+        new("pigeonpeas",  ["Kharif"],          2.0, 11.5, 4.8, 5.5, 7.6, 8.4, 14, 22, 35, 44,  30,  75, 1100, 2000,  25, 50,  30, 11),
+        new("blackgram",   ["Kharif", "Zaid"],  1.8, 13.0, 5.2, 6.0, 7.6, 8.4, 15, 24, 35, 43,  28,  55,  900, 1700,  25, 45,  30, 10),
+        new("mungbean",    ["Kharif", "Zaid"],  1.8, 14.0, 5.4, 6.2, 7.6, 8.4, 16, 25, 36, 44,  22,  45,  850, 1600,  25, 45,  30, 10),
+        new("kidneybeans", ["Kharif"],          1.0, 19.0, 5.0, 5.6, 7.0, 8.0, 10, 17, 27, 35,  45,  80, 1000, 1800,  35, 55,  35,  9),
+        new("mothbeans",   ["Zaid"],            3.5,  9.0, 5.2, 6.0, 8.2, 9.0, 18, 26, 38, 46,  15,  35,   95,  250,  20, 35,  25, 20),
+        new("watermelon",  ["Zaid"],            2.2, 11.0, 5.2, 6.0, 7.5, 8.3, 16, 24, 34, 42,  20,  40,   95,  240,  95, 45,  65, 15),
+        new("muskmelon",   ["Zaid"],            2.2, 10.5, 5.4, 6.0, 7.6, 8.4, 16, 24, 35, 43,  15,  30,   85,  220,  90, 45,  60, 15),
+        new("pomegranate", ["Perennial"],       4.5,  8.0, 5.2, 6.0, 8.2, 9.0,  8, 18, 34, 44,  25,  70,  150,  350,  60, 35,  60, 22),
+        new("banana",      ["Perennial"],       1.5, 14.0, 5.0, 5.8, 7.2, 8.2, 15, 24, 33, 40,  70, 100, 2200, 3800, 140, 65, 120, 12),
+        new("mango",       ["Perennial"],       2.0, 12.0, 5.0, 5.6, 7.6, 8.5, 12, 24, 36, 45,  40,  85, 2000, 3500,  80, 40,  75, 15),
+        new("grapes",      ["Perennial"],       2.5,  9.6, 5.2, 6.0, 7.6, 8.5,  6, 16, 30, 40,  30,  60,  900, 1600,  70, 60, 100, 18),
+        new("apple",       ["Perennial"],       1.7, 13.0, 5.0, 5.8, 7.0, 7.8,  2, 12, 24, 32,  50,  95, 1100, 1800,  75, 50,  90, 10),
+        new("orange",      ["Perennial"],       1.7, 16.0, 5.2, 6.0, 7.5, 8.3,  8, 16, 30, 40,  50,  90, 1600, 2600,  85, 45,  75, 12),
+        new("papaya",      ["Perennial"],       2.0, 12.0, 5.2, 6.0, 7.2, 8.0, 15, 24, 35, 42,  60, 110, 2200, 3600, 110, 55,  95, 12),
+        new("coconut",     ["Perennial"],       4.0,  7.5, 5.0, 5.6, 7.8, 8.6, 20, 25, 34, 41, 900, 1200, 2500, 4200,  80, 40,  95, 22),
+        new("coffee",      ["Perennial"],       1.2, 18.0, 4.5, 5.2, 6.5, 7.0, 14, 18, 25, 29, 1000, 1300, 2400, 3600, 100, 40,  80, 10),
     ];
 
     private static double Trapezoid(double x, double absMin, double optMin, double optMax, double absMax)
@@ -175,7 +175,7 @@ public static class EcoCropSqiEngine
         return (overall, nutrientDeficiencies.Count > 0, breakdown);
     }
 
-    public const string CropKbVersion = "TM-CROP-KB-2.4.0";
+    public const string CropKbVersion = "TM-CROP-KB-2.5.0";
     private static readonly Dictionary<string, double> BoronToleranceMgKg = new(StringComparer.OrdinalIgnoreCase)
     {
         ["barley"] = 6.0, ["cotton"] = 6.0,
@@ -218,26 +218,18 @@ public static class EcoCropSqiEngine
 
         var excluded = new List<object>(4);
 
-        // Stage 1A: Agro-Ecological Zone Regional Filter (zero-LINQ hot path)
-        bool isHumidAez = false;
-        if (!string.IsNullOrWhiteSpace(s.Region))
+        // Stage 1A: Hydro-Climatic Agro-Ecological Filter (true climate physics — never country-name string hacks!)
+        bool isHumidMonsoonClimate = s.Humidity >= 65.0 && s.Rainfall >= 900.0 && s.Temperature >= 22.0;
+        bool isTropicalCoffeeClimate = s.Humidity >= 60.0 && s.Rainfall >= 1000.0 && s.Temperature is >= 14.0 and <= 28.0 && s.Ph <= 6.8;
+        int aezEligibleCount = 0;
+        foreach (var c in eligible)
         {
-            foreach (var tok in HumidTokens)
-            {
-                if (s.Region.Contains(tok, StringComparison.OrdinalIgnoreCase)) { isHumidAez = true; break; }
-            }
+            bool drop = (c.Crop is ("jute" or "coconut") && !isHumidMonsoonClimate)
+                || (c.Crop == "coffee" && !isTropicalCoffeeClimate);
+            if (!drop) aezEligibleCount++;
         }
-        bool filterHumidCrops = !isHumidAez;
+        bool applyAezFilter = aezEligibleCount >= 2;
         int humidRemovedCount = 0;
-        if (filterHumidCrops)
-        {
-            int nonHumidCount = 0;
-            foreach (var c in eligible)
-            {
-                if (c.Crop is not ("jute" or "coffee" or "coconut")) nonHumidCount++;
-            }
-            if (nonHumidCount < 3) filterHumidCrops = false;
-        }
 
         double? effEsp = s.EspPct;
         if (!effEsp.HasValue && s.Sar.HasValue)
@@ -261,10 +253,16 @@ public static class EcoCropSqiEngine
         var scored = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SBoron, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(eligible.Length);
         foreach (var p in eligible)
         {
-            if (filterHumidCrops && p.Crop is ("jute" or "coffee" or "coconut"))
+            if (applyAezFilter && p.Crop is ("jute" or "coconut") && !isHumidMonsoonClimate)
             {
                 humidRemovedCount++;
-                excluded.Add(new { crop = p.Crop, limiting_axis = "Agro-Ecological Zone", reason = $"Excluded outside humid-tropical AEZ (region='{s.Region ?? "Subtropical/Temperate"}')." });
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires humid tropical/monsoon climate (RH>=65%, rain>=900 mm, T>=22°C); observed RH={s.Humidity:F0}%, rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C." });
+                continue;
+            }
+            if (applyAezFilter && p.Crop == "coffee" && !isTropicalCoffeeClimate)
+            {
+                humidRemovedCount++;
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires humid tropical highland regime (RH>=60%, rain>=1000 mm, 14–28°C, pH<=6.8); observed RH={s.Humidity:F0}%, rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C, pH={s.Ph:F1}." });
                 continue;
             }
             double sSal = effEc <= p.EcT
@@ -290,8 +288,11 @@ public static class EcoCropSqiEngine
             double sTex = 1.0;
             if (p.Crop == "rice")
             {
+                bool hasPaddyWater = s.Rainfall >= 1000.0 || irrLow is "canal" or "tubewell" or "conjunctive";
                 sTex = (texLow.Contains("clay") || texLow.Contains("alluvial")) ? 1.06
                     : texLow.Contains("sand") ? 0.56 : 0.94;
+                if (!hasPaddyWater && irrLow is "rainfed" or "drip" or "sprinkler")
+                    sTex *= 0.52;
             }
             else if (p.Crop is "cotton" or "chickpea" or "lentil" or "mungbean" or "blackgram" or "pigeonpeas" or "maize")
             {
@@ -366,6 +367,11 @@ public static class EcoCropSqiEngine
             var item = selected[idx];
             double absPct = Math.Round(item.Mech * 100.0, 1);
             if (severeStress) absPct = Math.Min(absPct, 66.0);
+            string suitabilityTier = absPct >= 70.0
+                ? "Suitable"
+                : absPct >= 40.0
+                    ? "Marginal"
+                    : "Unsuitable — Reclamation Required";
             string tieBand;
             if (idx == 0)
             {
@@ -395,6 +401,7 @@ public static class EcoCropSqiEngine
                 Crop = item.Crop,
                 Confidence = Math.Round(absPct / 100.0, 4),
                 AbsoluteSuitabilityPct = absPct,
+                SuitabilityTier = suitabilityTier,
                 TieBand = tieBand,
                 Rank = idx + 1,
                 IsProvisional = isProvisional,
@@ -409,6 +416,7 @@ public static class EcoCropSqiEngine
                     ["ph_niche_match"] = Math.Round(item.SPh, 3),
                     ["temperature_niche_match"] = Math.Round(item.STemp, 3),
                     ["rainfall_niche_match"] = Math.Round(item.SRain, 3),
+                    ["climate_combined_score"] = Math.Round(Math.Sqrt(Math.Max(0.0, item.STemp * item.SRain)), 3),
                     ["texture_drainage_fit"] = Math.Round(item.STex, 3),
                     ["rooting_depth_fit"] = Math.Round(item.SDepth, 3),
                     ["nutrient_supply_fit"] = Math.Round(item.SNpk, 3)

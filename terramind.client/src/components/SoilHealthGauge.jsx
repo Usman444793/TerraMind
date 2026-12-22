@@ -177,16 +177,36 @@ export function SoilHealthGauge({ sample }) {
               const absSuit = c.absolute_suitability_pct != null ? Number(c.absolute_suitability_pct) : Number(c.confidence || 0) * 100;
               const pct = Math.min(100, Math.max(2, absSuit));
               const isPrimary = idx === 0;
+              const tier = c.suitability_tier || (absSuit >= 70 ? 'Suitable' : absSuit >= 40 ? 'Marginal' : 'Unsuitable — Reclamation Required');
+              const tierTone = absSuit >= 70
+                ? { bg: 'var(--emerald-soft)', fg: 'var(--on-success-container)', bar: 'linear-gradient(90deg, #047857, #34D399)' }
+                : absSuit >= 40
+                  ? { bg: 'var(--amber-soft)', fg: 'var(--on-warning-container)', bar: 'linear-gradient(90deg, #B45309, #F59E0B)' }
+                  : { bg: 'var(--danger-soft)', fg: 'var(--danger-text)', bar: 'linear-gradient(90deg, #991B1B, #EF4444)' };
               return (
                 <div key={c.crop}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 5, fontSize: '0.88rem', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: isPrimary ? 700 : 500, color: isPrimary ? 'var(--text-strong)' : 'var(--chrome)', textTransform: 'capitalize', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontWeight: isPrimary ? 700 : 500, color: isPrimary ? 'var(--text-strong)' : 'var(--chrome)', textTransform: 'capitalize', display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span>#{c.rank || idx + 1} {c.crop} {c.is_provisional ? '• Provisional' : ''}</span>
+                      <span
+                        className="font-mono"
+                        style={{
+                          fontSize: '0.58rem',
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: tierTone.bg,
+                          color: tierTone.fg,
+                          textTransform: 'none',
+                          fontWeight: 700
+                        }}
+                      >
+                        {tier}
+                      </span>
                       {c.tie_band && (
                         <span
                           className="font-mono"
                           style={{
-                            fontSize: '0.6rem',
+                            fontSize: '0.58rem',
                             padding: '2px 7px',
                             borderRadius: 999,
                             background: c.tie_band.includes('Tie') ? 'var(--amber-soft)' : 'var(--primary-container)',
@@ -198,7 +218,7 @@ export function SoilHealthGauge({ sample }) {
                         </span>
                       )}
                     </span>
-                    <span className="font-mono" style={{ color: isPrimary ? 'var(--accent-emerald-text)' : 'var(--chrome)', fontWeight: 600 }}>
+                    <span className="font-mono" style={{ color: absSuit >= 70 ? 'var(--accent-emerald-text)' : absSuit >= 40 ? 'var(--accent-amber-text)' : 'var(--danger-text)', fontWeight: 600 }}>
                       {pct.toFixed(1)}% suit.
                     </span>
                   </div>
@@ -208,16 +228,14 @@ export function SoilHealthGauge({ sample }) {
                         width: `${pct}%`,
                         height: '100%',
                         borderRadius: 99,
-                        background: isPrimary
-                          ? 'linear-gradient(90deg, #047857, #34D399)'
-                          : 'linear-gradient(90deg, #334155, #64748B)',
+                        background: tierTone.bar,
                         transition: 'width 0.6s ease'
                       }}
                     />
                   </div>
                   {c.suitability_factors && (
                     <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)', marginTop: 4 }}>
-                      Salinity {(Number(c.suitability_factors.maas_hoffman_salinity_yield || 0) * 100).toFixed(0)}% • pH {(Number(c.suitability_factors.ph_niche_match || 0) * 100).toFixed(0)}% • Climate {(Number(c.suitability_factors.temperature_niche_match || 0) * 100).toFixed(0)}% • NPK {(Number(c.suitability_factors.nutrient_supply_fit || 0) * 100).toFixed(0)}%
+                      Salinity {(Number(c.suitability_factors.maas_hoffman_salinity_yield || 0) * 100).toFixed(0)}% • pH {(Number(c.suitability_factors.ph_niche_match || 0) * 100).toFixed(0)}% • Temp {(Number(c.suitability_factors.temperature_niche_match || 0) * 100).toFixed(0)}% • Rain/Moist {(Number(c.suitability_factors.rainfall_niche_match || 0) * 100).toFixed(0)}% • Sodicity {(Number(c.suitability_factors.sodicity_tolerance ?? c.suitability_factors.sodicity_esp_fit ?? 1) * 100).toFixed(0)}% • NPK {(Number(c.suitability_factors.nutrient_supply_fit || 0) * 100).toFixed(0)}%
                     </div>
                   )}
                   {c.primary_limiting_factor && (
@@ -286,13 +304,16 @@ export function SoilHealthGauge({ sample }) {
               Limiting Factor: {sc.sqi_breakdown.limiting_factor} ({sc.sqi_breakdown.limiting_factor_score}/100)
             </span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 6 }}>
             {[
               ['pH Score', sc.sqi_breakdown.components.ph_score],
               ['Salinity (EC)', sc.sqi_breakdown.components.salinity_score],
               ['Sodicity', sc.sqi_breakdown.components.sodicity_score],
               ['Organic C', sc.sqi_breakdown.components.organic_carbon_score],
-              ['NPK Fit', sc.sqi_breakdown.components.nutrient_score]
+              ['NPK Fit', sc.sqi_breakdown.components.nutrient_score],
+              ...(sc.sqi_breakdown.components.micronutrient_score != null
+                ? [['Micronutrients', sc.sqi_breakdown.components.micronutrient_score]]
+                : [])
             ].map(([label, val]) => (
               <div key={label} style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px' }}>
                 <div className="font-mono" style={{ fontSize: '0.6rem', color: 'var(--muted)' }}>{label}</div>
@@ -301,6 +322,9 @@ export function SoilHealthGauge({ sample }) {
                 </div>
               </div>
             ))}
+          </div>
+          <div className="font-mono" style={{ fontSize: '0.59rem', color: 'var(--muted)', marginTop: 6 }}>
+            Formula: SQI = 0.55 × GeoMean(pH^0.24, EC^0.26, Sod^0.16, OC^0.14, NPK^0.20) + 0.45 × LiebigMin(All Measured Axes incl. Zn/Fe/B)
           </div>
         </div>
       )}

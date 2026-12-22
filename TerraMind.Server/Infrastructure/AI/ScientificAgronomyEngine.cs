@@ -15,8 +15,8 @@ public static class ScientificAgronomyEngine
         "Reference benchmark prices (NFDC/PARC & Punjab Crop Reporting Service 2025-2026); " +
         "NOT a live mandi feed. Verify against local district market rates before procurement.";
     public const double UsdToPkr = 278.5;
-    private static readonly string[] SaTokens = ["pakistan", "punjab", "sindh", "kpk", "balochistan", "multan", "faisalabad", "lahore", "mardan", "badin", "chakwal", "gujranwala", "bahawalpur", "swat", "india", "bangladesh", "nepal", "south asia"];
-    private static readonly string[] UsEuTokens = ["usa", "united states", "iowa", "california", "texas", "kansas", "europe", "germany", "france", "uk", "netherlands", "spain"];
+    private static readonly string[] SaTokens = ["pakistan", "punjab", "sindh", "kpk", "balochistan", "multan", "faisalabad", "lahore", "mardan", "badin", "chakwal", "gujranwala", "bahawalpur", "swat", "sargodha", "gujrat", "india", "bangladesh", "nepal", "south asia"];
+    private static readonly string[] UsEuTokens = ["usa", "united states", "iowa", "california", "texas", "kansas", "canada", "saskatchewan", "europe", "germany", "france", "sweden", "ukraine", "uk", "netherlands", "spain"];
 
     private sealed record CropBench(
         double NReq, double P2O5Req, double K2OReq,
@@ -258,7 +258,7 @@ public static class ScientificAgronomyEngine
             }
             else
             {
-                sodicityClass = "Non-Sodic (Lab Verified)";
+                sodicityClass = "Non-Sodic (Entered SAR/ESP — Pending Lab QC)";
                 sodicitySev = "None";
             }
         }
@@ -294,7 +294,7 @@ public static class ScientificAgronomyEngine
         else if (s.Ec >= 4.0) primaryClass = sodicityMeasured ? "Saline (Non-Sodic)" : "Saline (SAR/ESP Not Measured)";
         else if (confirmedSodic) primaryClass = "Sodic (Non-Saline — USDA Confirmed)";
         else if (suspectedSodic) primaryClass = "Strongly Alkaline (Sodicity Unverified — Test SAR/ESP)";
-        else if (s.Ph >= 8.5 && sodicityMeasured) primaryClass = sodicitySev == "Moderate" ? "Alkaline / Sodicity Watch (Non-Sodic — Test RSC)" : "Strongly Alkaline (Non-Sodic — Lab Verified)";
+        else if (s.Ph >= 8.5 && sodicityMeasured) primaryClass = sodicitySev == "Moderate" ? "Alkaline / Sodicity Watch (Non-Sodic — Test RSC)" : "Strongly Alkaline (Non-Sodic — Entered SAR/ESP)";
         else if (s.OrganicCarbon < 0.40) primaryClass = "Severe Organic Carbon Depletion";
         else primaryClass = "Normal / No Major Salt-Acid Hazard";
 
@@ -452,49 +452,56 @@ public static class ScientificAgronomyEngine
         if (plausibilityBlocked) uncertaintySources.Add("Data plausibility contradiction detected — chemical values require lab verification.");
         if (isHistosol) uncertaintySources.Add("Organic Histosol/Peat soil (OC >= 12%) lies outside mineral-soil ML training domain.");
 
-        string geoDomainNote;
-        if (string.IsNullOrWhiteSpace(s.Region))
+        bool isSa = false, isUsEu = false;
+        if (!string.IsNullOrWhiteSpace(s.Region))
         {
-            geoDomainNote = "Global generalization note: Cross-regional lab transfer varies by soil order & extraction method (South Asia WoSIS 64.9% vs USDA 80.3%); deterministic rules govern critical soil hazards.";
-        }
-        else
-        {
-            bool isSa = false, isUsEu = false;
             foreach (var t in SaTokens)
                 if (s.Region.Contains(t, StringComparison.OrdinalIgnoreCase)) { isSa = true; break; }
             if (!isSa)
                 foreach (var t in UsEuTokens)
                     if (s.Region.Contains(t, StringComparison.OrdinalIgnoreCase)) { isUsEu = true; break; }
-            geoDomainNote = isSa
-                ? "South Asia regional calibration note: Tier 2 global lab transfer shows ~64.9% accuracy on South Asian WoSIS holdouts vs ~80.3% on USDA states; deterministic USDA/FAO/NFDC rules anchor safety & diagnoses until Tier 1 local lab retraining."
-                : isUsEu
-                    ? "Temperate US/EU domain note: Higher Tier 2 laboratory coverage (USDA SSURGO / EU LUCAS ~80.3% benchmark); verify local soil-test extraction method (Olsen vs Mehlich-3 vs Bray)."
-                    : "Global generalization note: Cross-regional lab transfer varies by soil order & extraction method (South Asia WoSIS 64.9% vs USDA 80.3%); deterministic rules govern critical soil hazards.";
         }
+        string geoDomainNote = isSa
+            ? "South Asia regional calibration note: Tier 2 global lab transfer shows ~64.9% accuracy on South Asian WoSIS holdouts vs ~80.3% on USDA states; deterministic USDA/FAO/NFDC rules anchor safety & diagnoses until Tier 1 local lab retraining."
+            : isUsEu
+                ? "Temperate US/EU/Canada domain note: Higher Tier 2 laboratory coverage (USDA SSURGO / EU LUCAS ~80.3% benchmark); verify local soil-test extraction method (Olsen vs Mehlich-3 vs Bray) and regional crop variety."
+                : "Global cross-regional domain note: Outside primary USDA/EU/South Asia Tier 2 calibration zones; confidence is discounted accordingly and deterministic soil-hazard rules govern safety.";
 
-        double diagConf = 95.0
+        double diagConf = 96.0
             - (plausibilityBlocked ? 35.0 : 0.0)
-            - (isHistosol ? 30.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 25.0 : 0.0))
+            - (isHistosol ? 30.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 24.0 : 0.0))
             - (sarEspInconsistent ? 22.0 : 0.0)
             - (!sodicityMeasured ? (12.0 + (s.Ph >= 8.5 ? 10.0 : 0.0)) : 0.0)
             - (isBorderline ? 8.0 : 0.0)
+            - (string.IsNullOrWhiteSpace(s.PhMethod) ? 4.0 : 0.0)
+            - (string.IsNullOrWhiteSpace(s.PhosphorusMethod) ? 3.5 : 0.0)
+            - (!isUsEu ? (isSa ? 2.0 : 3.5) : 0.0)
             - 1.5 * Math.Min(6, missing.Count);
         diagConf = Math.Round(Math.Clamp(diagConf, 15.0, 96.0), 1);
 
-        double cropConf = 90.0
-            - ((plausibilityBlocked || isHistosol) ? 35.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 25.0 : 0.0))
-            - (s.Ec >= 12.0 ? 18.0 : 0.0)
+        double cropConf = 92.0
+            - (!isUsEu ? (isSa ? 6.5 : 11.0) : 0.0)
+            - ((plausibilityBlocked || isHistosol) ? 35.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 22.0 : 0.0))
+            - Math.Min(18.0, Math.Max(0.0, (s.Ec - 4.0) * 1.6))
+            - Math.Min(12.0, Math.Max(0.0, (5.5 - s.Ph) * 8.0))
+            - Math.Min(12.0, Math.Max(0.0, (s.Ph - 8.5) * 10.0))
             - ((!sodicityMeasured && s.Ph >= 8.5) ? 10.0 : 0.0)
-            - (!s.SoilDepthCm.HasValue ? 6.0 : 0.0)
-            - (string.IsNullOrWhiteSpace(s.Region) ? 5.0 : 0.0)
+            - ((s.Temperature >= 38.0 || s.Temperature <= 11.0) ? 6.0 : ((s.Temperature >= 34.0 || s.Temperature <= 14.0) ? 2.5 : 0.0))
+            - ((s.Rainfall >= 1000.0 || (s.Rainfall < 50.0 && !confirmedIrrigated)) ? 4.5 : 0.0)
+            - (string.IsNullOrEmpty(irrLow) ? 3.0 : 0.0)
+            - (!s.SoilDepthCm.HasValue ? 5.5 : 0.0)
+            - (string.IsNullOrWhiteSpace(s.Region) ? 4.0 : 0.0)
             - 1.5 * Math.Min(6, missing.Count);
-        cropConf = Math.Round(Math.Clamp(cropConf, 18.0, 94.0), 1);
+        cropConf = Math.Round(Math.Clamp(cropConf, 15.0, 94.0), 1);
 
-        double fertConf = 92.0
-            - ((plausibilityBlocked || isHistosol) ? 45.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 25.0 : 0.0))
+        double fertConf = 93.0
+            - (!isSa ? (isUsEu ? 5.0 : 8.5) : 0.0)
+            - ((plausibilityBlocked || isHistosol) ? 45.0 : (diagnosticState == "OUT_OF_DOMAIN" ? 24.0 : 0.0))
             - (mehlichCalcWarn ? 20.0 : 0.0)
             - ((confirmedSodic && !s.CecCmolKg.HasValue) ? 15.0 : 0.0)
             - (s.Ph < 5.5 ? 12.0 : 0.0)
+            - ((s.Ph >= 8.0 || s.CaCo3Pct is >= 10.0) ? 5.0 : 0.0)
+            - ((s.WaterEcDsM is > 2.5 || s.WaterRscMeqL is > 2.5) ? 4.0 : 0.0)
             - (string.IsNullOrWhiteSpace(s.PhosphorusMethod) ? 6.0 : 0.0)
             - 2.0 * Math.Min(5, missing.Count);
         fertConf = Math.Round(Math.Clamp(fertConf, 12.0, 94.0), 1);
@@ -505,6 +512,7 @@ public static class ScientificAgronomyEngine
             crop_suitability_confidence_pct = cropConf,
             fertilizer_confidence_pct = fertConf,
             missing_information_count = missing.Count,
+            regional_calibration_tier = isUsEu ? "Tier-2 US/EU Benchmark" : (isSa ? "Tier-2 South Asia (NFDC Rules + WoSIS)" : "Global Uncalibrated Region (Rules-Governed)"),
             geographic_domain_note = geoDomainNote,
             uncertainty_sources = uncertaintySources
         };
