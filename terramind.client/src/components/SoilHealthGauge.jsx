@@ -326,8 +326,75 @@ export function SoilHealthGauge({ sample }) {
           <div className="font-mono" style={{ fontSize: '0.59rem', color: 'var(--muted)', marginTop: 6 }}>
             Formula: SQI = 0.55 × GeoMean(pH^0.24, EC^0.26, Sod^0.16, OC^0.14, NPK^0.20) + 0.45 × LiebigMin(All Measured Axes incl. Zn/Fe/B)
           </div>
+          {sc.sqi_breakdown.severity_cap_applied && (
+            <div className="font-mono" style={{ fontSize: '0.6rem', color: 'var(--accent-crimson-text)', marginTop: 4 }}>
+              Consistency Cap Active: Raw SQI {sc.sqi_breakdown.raw_sqi}/100 → {sc.sqi_breakdown.overall_sqi}/100 ({sc.sqi_breakdown.severity_cap_reason})
+            </div>
+          )}
         </div>
       )}
+
+      {/* Phase 2: FAO-29 Irrigation Water Quality, Leaching Requirement & 3-Season Salt Accumulation */}
+      {sc?.irrigation_water_quality && (
+        sc.irrigation_water_quality.water_ec_ds_m != null ||
+        sc.irrigation_water_quality.water_sar != null ||
+        sc.irrigation_water_quality.water_rsc_meq_l != null
+      ) && (() => {
+        const wq = sc.irrigation_water_quality;
+        const risk = wq.three_season_accumulation_risk || 'Low';
+        const riskColor = risk === 'Critical' ? 'var(--accent-crimson-text)' : risk === 'High' ? 'var(--accent-amber-text)' : risk === 'Moderate' ? 'var(--info)' : 'var(--accent-emerald-text)';
+        return (
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              <span className="font-mono" style={{ fontSize: '0.63rem', color: 'var(--muted)' }}>
+                FAO-29 IRRIGATION INTELLIGENCE &amp; 3-SEASON SALINITY DRIFT ({String(wq.irrigation_source || 'measured').toUpperCase()})
+              </span>
+              <span className="font-mono" style={{ fontSize: '0.64rem', fontWeight: 700, color: riskColor }}>
+                3-Season Salt Risk: {risk} • {wq.status}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(118px, 1fr))', gap: 6 }}>
+              {wq.leaching_requirement_moderate_crop_pct != null && (
+                <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px' }}>
+                  <div className="font-mono" style={{ fontSize: '0.57rem', color: 'var(--muted)' }}>LEACHING REQ (MOD / TOL)</div>
+                  <div className="font-mono" style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-strong)' }}>
+                    {wq.leaching_requirement_moderate_crop_pct}% / {wq.leaching_requirement_tolerant_crop_pct}%
+                  </div>
+                </div>
+              )}
+              {wq.extra_leaching_water_pct != null && (
+                <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px' }}>
+                  <div className="font-mono" style={{ fontSize: '0.57rem', color: 'var(--muted)' }}>EXTRA LEACHING WATER</div>
+                  <div className="font-mono" style={{ fontSize: '0.76rem', fontWeight: 700, color: wq.extra_leaching_water_pct >= 25 ? 'var(--accent-amber-text)' : 'var(--accent-emerald-text)' }}>
+                    +{wq.extra_leaching_water_pct}% depth
+                  </div>
+                </div>
+              )}
+              {wq.projected_ece_season_1_ds_m != null && (
+                <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px' }}>
+                  <div className="font-mono" style={{ fontSize: '0.57rem', color: 'var(--muted)' }}>ROOT-ZONE ECe (S1 → S3)</div>
+                  <div className="font-mono" style={{ fontSize: '0.76rem', fontWeight: 700, color: riskColor }}>
+                    {wq.projected_ece_season_1_ds_m} → {wq.projected_ece_season_3_ds_m} dS/m
+                  </div>
+                </div>
+              )}
+              {wq.water_gypsum_kg_per_1000m3 != null && (
+                <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 8px' }}>
+                  <div className="font-mono" style={{ fontSize: '0.57rem', color: 'var(--muted)' }}>WATER GYPSUM (RSC)</div>
+                  <div className="font-mono" style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent-amber-text)' }}>
+                    {wq.water_gypsum_kg_per_1000m3} kg/1000m³
+                  </div>
+                </div>
+              )}
+            </div>
+            {wq.formula_reference && (
+              <div className="font-mono" style={{ fontSize: '0.57rem', color: 'var(--muted)', marginTop: 5 }}>
+                {wq.formula_reference} (Texture LF={wq.assumed_leaching_fraction}, X={wq.concentration_factor_x})
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Workstream G: Decomposed Uncertainty & Regional Calibration Disclosure */}
       {uncertainty && (

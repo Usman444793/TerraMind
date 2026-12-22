@@ -113,6 +113,8 @@ export const api = {
       body: JSON.stringify(payload)
     }),
   getOutcomeFeedbacks: (id) => request(`/api/v1/soil-samples/${id}/feedback`),
+  getFieldValidationMetrics: () => request('/api/v1/soil-samples/validation-metrics'),
+  downloadFieldValidationCsv: () => request('/api/v1/soil-samples/validation-outcomes.csv', { expectBlob: true }),
   downloadPdf: (id) => request(`/api/v1/soil-samples/${id}/report.pdf`, { expectBlob: true }),
   searchLocations: (q) => request(`/api/v1/geo/search?q=${encodeURIComponent(q)}`),
   lookupGeoClimate: (latitude, longitude) =>

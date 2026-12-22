@@ -22,6 +22,7 @@ Key Scientific Invariants:
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 RULE_ENGINE_VERSION = "TM-AGRO-2.0.0"
@@ -672,12 +673,78 @@ def classify_soil_constraints(
         extended_findings.append(f"Moisture-limited / rainfed caveat ({rainfall:.0f} mm): avoid heavy unirrigated basal N rates.")
 
     # Irrigation Water Quality Evaluation (FAO Irrigation & Drainage Paper 29 — Ayers & Westcot 1985; WAPDA Pakistan Standards)
+    # Irrigation Water Quality + FAO-29 Leaching Requirement (LR) & 3-Season Salinity Accumulation Model
+    if "clay" in tex_norm:
+        lf_assumed, conc_factor, relax_rate = 0.10, 2.1, 0.38
+    elif "sand" in tex_norm:
+        lf_assumed, conc_factor, relax_rate = 0.25, 1.1, 0.55
+    else:
+        lf_assumed, conc_factor, relax_rate = 0.15, 1.5, 0.45
+
+    lr_mod_pct: float | None = None
+    lr_tol_pct: float | None = None
+    extra_water_pct: float | None = None
+    ece_eq_ds_m: float | None = None
+    ece_s1_ds_m: float | None = None
+    ece_s3_ds_m: float | None = None
+    accum_risk = "Not Measured"
+    water_gypsum_kg_1000m3: float | None = None
+    if water_ec_ds_m is not None:
+        ecw_val = max(0.0, float(water_ec_ds_m))
+        denom_mod = 5.0 * 3.0 - ecw_val
+        lr_mod_pct = 100.0 if denom_mod <= 0 else round(min(85.0, max(0.0, 100.0 * ecw_val / denom_mod)), 1)
+        denom_tol = 5.0 * 6.0 - ecw_val
+        lr_tol_pct = 100.0 if denom_tol <= 0 else round(min(85.0, max(0.0, 100.0 * ecw_val / denom_tol)), 1)
+        lr_frac = lr_mod_pct / 100.0
+        extra_water_pct = round((lr_frac / (1.0 - lr_frac)) * 100.0, 1) if lr_frac < 0.85 else None
+        ece_eq_ds_m = round(conc_factor * ecw_val, 2)
+        if ece_eq_ds_m > ec:
+            ece_s1_ds_m = round(ec + (ece_eq_ds_m - ec) * (1.0 - math.exp(-relax_rate * 1.0)), 2)
+            ece_s3_ds_m = round(ec + (ece_eq_ds_m - ec) * (1.0 - math.exp(-relax_rate * 3.0)), 2)
+        else:
+            ece_s1_ds_m = round(ec + (ece_eq_ds_m - ec) * 0.25, 2)
+            ece_s3_ds_m = round(ec + (ece_eq_ds_m - ec) * 0.55, 2)
+    if water_rsc_meq_l is not None and water_rsc_meq_l > 1.25:
+        water_gypsum_kg_1000m3 = round((float(water_rsc_meq_l) - 1.25) * 86.1, 1)
+    if water_ec_ds_m is not None or water_sar is not None or water_rsc_meq_l is not None:
+        if (
+            (ece_s3_ds_m is not None and ece_s3_ds_m >= 6.0)
+            or (lr_mod_pct is not None and lr_mod_pct >= 40.0)
+            or (water_rsc_meq_l is not None and water_rsc_meq_l > 2.5)
+            or (water_sar is not None and water_sar > 15.0)
+        ):
+            accum_risk = "Critical"
+        elif (
+            (ece_s3_ds_m is not None and ece_s3_ds_m >= 4.0)
+            or (lr_mod_pct is not None and lr_mod_pct >= 20.0)
+            or (water_sar is not None and water_sar > 10.0)
+        ):
+            accum_risk = "High"
+        elif (
+            (ece_s3_ds_m is not None and ece_s3_ds_m >= 2.0)
+            or (lr_mod_pct is not None and lr_mod_pct >= 10.0)
+            or (water_rsc_meq_l is not None and water_rsc_meq_l >= 1.25)
+        ):
+            accum_risk = "Moderate"
+        else:
+            accum_risk = "Low"
+
     water_quality_summary: dict[str, Any] = {
         "irrigation_source": irr_norm or "unspecified",
         "water_ec_ds_m": water_ec_ds_m,
         "water_sar": water_sar,
         "water_rsc_meq_l": water_rsc_meq_l,
-        "projected_root_zone_ece_ds_m": round(1.5 * float(water_ec_ds_m), 2) if water_ec_ds_m is not None else None,
+        "assumed_leaching_fraction": lf_assumed,
+        "concentration_factor_x": conc_factor,
+        "projected_root_zone_ece_ds_m": ece_eq_ds_m,
+        "projected_ece_season_1_ds_m": ece_s1_ds_m,
+        "projected_ece_season_3_ds_m": ece_s3_ds_m,
+        "leaching_requirement_moderate_crop_pct": lr_mod_pct,
+        "leaching_requirement_tolerant_crop_pct": lr_tol_pct,
+        "extra_leaching_water_pct": extra_water_pct,
+        "water_gypsum_kg_per_1000m3": water_gypsum_kg_1000m3,
+        "three_season_accumulation_risk": accum_risk,
+        "formula_reference": "FAO Irrigation & Drainage Paper 29 (Ayers & Westcot, 1985): LR = ECw / (5*ECe_crop - ECw)",
         "status": "Not Measured",
     }
     if water_ec_ds_m is not None or water_sar is not None or water_rsc_meq_l is not None:

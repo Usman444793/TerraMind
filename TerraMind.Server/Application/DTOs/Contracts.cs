@@ -158,6 +158,11 @@ public sealed class RecordOutcomeFeedbackRequest
     [Range(0, 50)] public double? ActualAmendmentTonsHa { get; set; }
     [Range(0, 5_000_000)] public double? ActualInputCostPerHa { get; set; }
     [Range(0, 100)] public double? ActualHarvestedYieldTHa { get; set; }
+    [Range(0, 100)] public double? PredictedYieldTHa { get; set; }
+    [Range(2.5, 11.5)] public double? PostSeasonPh { get; set; }
+    [Range(0, 30)] public double? PostSeasonEc { get; set; }
+    [Range(0, 100)] public double? PostSeasonEspPct { get; set; }
+    [RegularExpression("^(Pending|Agreed|Partially_Agreed|Disagreed)$")] public string AgronomistVerdict { get; set; } = "Pending";
     [RegularExpression("^(PKR|USD)$")] public string Currency { get; set; } = "PKR";
     [StringLength(1200)] public string? OutcomeNotes { get; set; }
 }

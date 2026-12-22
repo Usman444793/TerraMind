@@ -71,7 +71,7 @@ public static class EcoCropSqiEngine
         return 0.04 + 0.96 * ((absMax - x) / Math.Max(1e-6, absMax - optMax));
     }
 
-    public static (double OverallSqi, bool HasNutrientDeficiency, object Breakdown) ComputeSoilQualityIndex(AnalyzeSoilRequest s)
+    public static (double OverallSqi, bool HasNutrientDeficiency, object Breakdown) ComputeSoilQualityIndex(AnalyzeSoilRequest s, string? diagnosticState = null)
     {
         double phDev = Math.Max(0.0, Math.Abs(s.Ph - 6.8) - 0.5);
         double phScore = 100.0 / (1.0 + Math.Pow(phDev / 1.45, 2.2));
@@ -148,12 +148,32 @@ public static class EcoCropSqiEngine
             pairs.Add((microLbl, microMin));
         }
         var limiting = pairs.OrderBy(p => p.Val).First();
-        double overall = Math.Round(Math.Clamp(0.55 * gMean + 0.45 * limiting.Val, 1.0, 99.5), 1);
+        double rawSqi = Math.Round(Math.Clamp(0.55 * gMean + 0.45 * limiting.Val, 1.0, 99.5), 1);
+
+        // Diagnostic Severity Consistency Cap: a SEVERE or OUT_OF_DOMAIN soil can never display a "Moderate/Good" SQI
+        double overall = rawSqi;
+        bool severityCapApplied = false;
+        string? severityCapReason = null;
+        if (string.Equals(diagnosticState, "OUT_OF_DOMAIN", StringComparison.OrdinalIgnoreCase) && overall > 39.0)
+        {
+            overall = 39.0;
+            severityCapApplied = true;
+            severityCapReason = "Capped at 39.0 for mathematical consistency with OUT_OF_DOMAIN diagnostic gate";
+        }
+        else if (string.Equals(diagnosticState, "SEVERE", StringComparison.OrdinalIgnoreCase) && overall > 49.0)
+        {
+            overall = 49.0;
+            severityCapApplied = true;
+            severityCapReason = "Capped at 49.0 for mathematical consistency with SEVERE soil hazard state";
+        }
 
         var breakdown = new
         {
             method = "USDA-NRCS Nonlinear Soil Quality Index (Andrews et al., 2004)",
             overall_sqi = overall,
+            raw_sqi = rawSqi,
+            severity_cap_applied = severityCapApplied,
+            severity_cap_reason = severityCapReason,
             limiting_factor = limiting.Name,
             limiting_factor_score = Math.Round(limiting.Val, 1),
             has_nutrient_deficiency = nutrientDeficiencies.Count > 0,

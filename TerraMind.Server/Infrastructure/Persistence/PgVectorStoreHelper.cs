@@ -55,7 +55,12 @@ public static class PgVectorStoreHelper
             """ALTER TABLE "AdvisoryReports" ADD COLUMN IF NOT EXISTS "Language" text NOT NULL DEFAULT 'en';""",
             """ALTER TABLE "AdvisoryReports" ADD COLUMN IF NOT EXISTS "VoiceSummaryText" text;""",
             """ALTER TABLE "AdvisoryReports" ADD COLUMN IF NOT EXISTS "EconomicRoiJson" text NOT NULL DEFAULT '{}';""",
-            """ALTER TABLE "SoilSamples" ADD COLUMN IF NOT EXISTS "EnvironmentalTelemetryJson" text;"""
+            """ALTER TABLE "SoilSamples" ADD COLUMN IF NOT EXISTS "EnvironmentalTelemetryJson" text;""",
+            """ALTER TABLE "RecommendationFeedbacks" ADD COLUMN IF NOT EXISTS "PredictedYieldTHa" double precision;""",
+            """ALTER TABLE "RecommendationFeedbacks" ADD COLUMN IF NOT EXISTS "PostSeasonPh" double precision;""",
+            """ALTER TABLE "RecommendationFeedbacks" ADD COLUMN IF NOT EXISTS "PostSeasonEc" double precision;""",
+            """ALTER TABLE "RecommendationFeedbacks" ADD COLUMN IF NOT EXISTS "PostSeasonEspPct" double precision;""",
+            """ALTER TABLE "RecommendationFeedbacks" ADD COLUMN IF NOT EXISTS "AgronomistVerdict" text NOT NULL DEFAULT 'Pending';"""
         ];
 
         foreach (var sql in alterStatements)

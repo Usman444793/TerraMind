@@ -468,10 +468,10 @@ public sealed class PgVectorAndEncryptionIntegrationTests
 
             var diag = ScientificAgronomyEngine.ClassifySoilConstraints(req);
             var rx = ScientificAgronomyEngine.CalculatePrescription(req, targetCrop, diag, includeTracePayload: false);
-            var (csSqi, _, _) = EcoCropSqiEngine.ComputeSoilQualityIndex(req);
+            var csState = diag.Payload["diagnostic_state"]?.ToString();
+            var (csSqi, _, _) = EcoCropSqiEngine.ComputeSoilQualityIndex(req, csState);
 
             var pyState = row.GetProperty("py_diag_state").GetString();
-            var csState = diag.Payload["diagnostic_state"]?.ToString();
             if (pyState != csState)
             {
                 stateMismatches++;
@@ -552,5 +552,40 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         Assert.That(cropsR6, Does.Not.Contain("lentil"));
         Assert.That(cropsR6, Does.Not.Contain("chickpea"));
         Assert.That(cropsR6[0], Is.EqualTo("barley"));
+    }
+
+    [Test]
+    public void BucketB_SqiConsistencyCap_And_Fao29LeachingSaltDrift_MatchPythonExactly()
+    {
+        // 1. SQI-to-SEVERE consistency cap (Southern Sweden pH 4.5 -> SQI capped at 49.0)
+        var sweReq = new AnalyzeSoilRequest
+        {
+            Region = "Southern Sweden", Nitrogen = 90, Phosphorus = 18, Potassium = 100,
+            Ph = 4.5, Ec = 0.2, OrganicCarbon = 3.0, Temperature = 11, Humidity = 75,
+            Rainfall = 700, SoilTexture = "Sandy", Season = "Rabi", IrrigationSource = "rainfed",
+            Sar = 1, EspPct = 1, CecCmolKg = 12
+        };
+        var swePred = PythonAiClient.BuildFallbackPrediction(sweReq);
+        Assert.That(swePred.SoilConstraints!["diagnostic_state"]?.ToString(), Is.EqualTo("SEVERE"));
+        Assert.That(swePred.SoilHealthScore, Is.LessThanOrEqualTo(49.0));
+        var sqiEl = System.Text.Json.JsonSerializer.SerializeToElement(swePred.SoilConstraints["sqi_breakdown"]);
+        Assert.That(sqiEl.GetProperty("severity_cap_applied").GetBoolean(), Is.True);
+
+        // 2. FAO-29 Leaching Requirement & 3-season ECe drift exact hand-check (ECw=3.0 on Clay, RSC=3.25)
+        var wqReq = new AnalyzeSoilRequest
+        {
+            Nitrogen = 55, Phosphorus = 28, Potassium = 60, Ph = 8.0, Ec = 1.2, OrganicCarbon = 0.65,
+            Temperature = 33, Humidity = 50, Rainfall = 60, SoilTexture = "Clay", Season = "Kharif",
+            IrrigationSource = "tubewell", WaterEcDsM = 3.0, WaterSar = 12.0, WaterRscMeqL = 3.25
+        };
+        var wqDiag = ScientificAgronomyEngine.ClassifySoilConstraints(wqReq);
+        var wqEl = System.Text.Json.JsonSerializer.SerializeToElement(wqDiag.Payload["irrigation_water_quality"]);
+        Assert.That(wqEl.GetProperty("leaching_requirement_moderate_crop_pct").GetDouble(), Is.EqualTo(25.0).Within(0.1));
+        Assert.That(wqEl.GetProperty("leaching_requirement_tolerant_crop_pct").GetDouble(), Is.EqualTo(11.1).Within(0.1));
+        Assert.That(wqEl.GetProperty("extra_leaching_water_pct").GetDouble(), Is.EqualTo(33.3).Within(0.2));
+        Assert.That(wqEl.GetProperty("projected_root_zone_ece_ds_m").GetDouble(), Is.EqualTo(6.30).Within(0.02));
+        Assert.That(wqEl.GetProperty("projected_ece_season_3_ds_m").GetDouble(), Is.GreaterThan(wqEl.GetProperty("projected_ece_season_1_ds_m").GetDouble()));
+        Assert.That(wqEl.GetProperty("water_gypsum_kg_per_1000m3").GetDouble(), Is.EqualTo(172.2).Within(0.2));
+        Assert.That(wqEl.GetProperty("three_season_accumulation_risk").GetString(), Is.EqualTo("Critical"));
     }
 }

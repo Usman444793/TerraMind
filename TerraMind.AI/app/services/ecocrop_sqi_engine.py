@@ -343,6 +343,7 @@ def compute_soil_quality_index(
     zinc_mg_kg: float | None = None,
     iron_mg_kg: float | None = None,
     boron_mg_kg: float | None = None,
+    diagnostic_state: str | None = None,
 ) -> dict[str, Any]:
     """
     USDA-NRCS Nonlinear Soil Quality Index (Andrews et al., 2004) with full per-factor interpretability.
@@ -426,11 +427,27 @@ def compute_soil_quality_index(
     limiting_name, limiting_val = min(factors.items(), key=lambda kv: kv[1])
 
     # Composite SQI (55% geometric multi-axis + 45% Liebig limiting factor)
-    overall_sqi = round(max(1.0, min(99.5, 0.55 * g_mean + 0.45 * limiting_val)), 1)
+    raw_sqi = round(max(1.0, min(99.5, 0.55 * g_mean + 0.45 * limiting_val)), 1)
+
+    # Diagnostic Severity Consistency Cap: a SEVERE or OUT_OF_DOMAIN soil can never display a "Moderate/Good" SQI
+    overall_sqi = raw_sqi
+    severity_cap_applied = False
+    severity_cap_reason: str | None = None
+    if diagnostic_state == "OUT_OF_DOMAIN" and overall_sqi > 39.0:
+        overall_sqi = 39.0
+        severity_cap_applied = True
+        severity_cap_reason = "Capped at 39.0 for mathematical consistency with OUT_OF_DOMAIN diagnostic gate"
+    elif diagnostic_state == "SEVERE" and overall_sqi > 49.0:
+        overall_sqi = 49.0
+        severity_cap_applied = True
+        severity_cap_reason = "Capped at 49.0 for mathematical consistency with SEVERE soil hazard state"
 
     return {
         "method": "USDA-NRCS Nonlinear Soil Quality Index (Andrews et al., 2004)",
         "overall_sqi": overall_sqi,
+        "raw_sqi": raw_sqi,
+        "severity_cap_applied": severity_cap_applied,
+        "severity_cap_reason": severity_cap_reason,
         "limiting_factor": limiting_name,
         "limiting_factor_score": round(limiting_val, 1),
         "has_nutrient_deficiency": len(nutrient_deficiencies) > 0,

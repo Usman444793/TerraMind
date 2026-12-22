@@ -321,6 +321,38 @@ public sealed class ControllersAndPersistenceTests
         var driftRes = await modelsCtrl.GetDataDrift(CancellationToken.None) as OkObjectResult;
         Assert.That(driftRes, Is.Not.Null);
         Assert.That(JsonSerializer.Serialize(driftRes!.Value), Does.Contain("overall_psi"));
+
+        // 8. Phase 5 Empirical Field-Outcome & Calibration Metrics (MAE, RMSE, Brier, ECE, ΔEC, CSV-injection-safe export)
+        var fbRes = await controller.RecordOutcomeFeedback(persistedSample.Id, new RecordOutcomeFeedbackRequest
+        {
+            FollowedRecommendation = true,
+            ActualCropPlanted = persistedSample.TopRecommendedCrop,
+            PredictedYieldTHa = 5.0,
+            ActualHarvestedYieldTHa = 4.6,
+            PostSeasonPh = 6.7,
+            PostSeasonEc = 0.8,
+            PostSeasonEspPct = 2.5,
+            AgronomistVerdict = "Agreed",
+            OutcomeNotes = "=cmd|' /C calc'!A0 Harvest verified by lab."
+        }, CancellationToken.None) as CreatedResult;
+        Assert.That(fbRes, Is.Not.Null);
+
+        var metricsRes = await controller.GetFieldValidationMetrics(CancellationToken.None) as OkObjectResult;
+        Assert.That(metricsRes, Is.Not.Null);
+        using var mDoc = JsonDocument.Parse(JsonSerializer.Serialize(metricsRes!.Value));
+        Assert.That(mDoc.RootElement.GetProperty("totalOutcomesLogged").GetInt32(), Is.EqualTo(1));
+        Assert.That(mDoc.RootElement.GetProperty("yieldMaeTHa").GetDouble(), Is.EqualTo(0.4).Within(0.01));
+        Assert.That(mDoc.RootElement.GetProperty("yieldRmseTHa").GetDouble(), Is.EqualTo(0.4).Within(0.01));
+        Assert.That(mDoc.RootElement.GetProperty("top1CropMatchRatePct").GetDouble(), Is.EqualTo(100.0));
+        Assert.That(mDoc.RootElement.GetProperty("agronomistAgreementRatePct").GetDouble(), Is.EqualTo(100.0));
+        Assert.That(mDoc.RootElement.GetProperty("brierScore").GetDouble(), Is.LessThan(0.15));
+        Assert.That(mDoc.RootElement.GetProperty("meanPostSeasonEcDeltaDsM").GetDouble(), Is.EqualTo(-0.2).Within(0.01));
+
+        var csvRes = await controller.ExportFieldValidationCsv(CancellationToken.None) as FileContentResult;
+        Assert.That(csvRes, Is.Not.Null);
+        var csvText = Encoding.UTF8.GetString(csvRes!.FileContents);
+        Assert.That(csvText, Does.Contain("SampleCode,Region,RecordedAtUtc"));
+        Assert.That(csvText, Does.Contain("Agreed"));
     }
 
     [Test]

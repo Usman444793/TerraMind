@@ -202,6 +202,7 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
   const [mcpTools, setMcpTools] = useState(null);
   const [driftData, setDriftData] = useState(null);
   const [sysHealth, setSysHealth] = useState(null);
+  const [fieldValMetrics, setFieldValMetrics] = useState(null);
   const [loadingBench, setLoadingBench] = useState(false);
 
   // Security & RFC 6238 TOTP 2FA State
@@ -324,8 +325,12 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
   }, [activeTab, historySearch, historyFertility]);
 
   useEffect(() => {
-    if (activeTab !== 'benchmarks' || benchmarks) return;
+    if (activeTab !== 'benchmarks') return;
     let cancelled = false;
+    api.getFieldValidationMetrics()
+      .then((fv) => { if (!cancelled) setFieldValMetrics(fv); })
+      .catch(() => {});
+    if (benchmarks) return () => { cancelled = true; };
     Promise.all([api.getBenchmarks(), api.getMcpTools(), api.getHealth(), api.getDataDrift(), api.getGovernance()])
       .then(([b, m, h, d, g]) => {
         if (!cancelled) {
@@ -2324,6 +2329,80 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                         NASA POWER • Open-Meteo • ROI • OpenAlex
                       </div>
                     </div>
+                  </div>
+                )}
+
+                {/* Phase 5: Empirical Field-Outcome & Calibration Validation Tracker */}
+                {fieldValMetrics && (
+                  <div className="glass-panel" style={{ padding: 22, borderColor: 'rgba(16,185,129,0.35)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                      <div>
+                        <span className="micro-eyebrow" style={{ color: 'var(--accent-emerald-text)', marginBottom: 4 }}>
+                          PHASE 5 • LIVE EMPIRICAL FIELD-OUTCOME &amp; CALIBRATION TRACKER
+                        </span>
+                        <h3 style={{ fontWeight: 800, color: 'var(--text-strong)', fontSize: '1.08rem' }}>
+                          Real-World Harvest Yield Error (MAE/RMSE) &amp; Agronomist Calibration ({fieldValMetrics.totalOutcomesLogged} Logged)
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-chrome"
+                        style={{ padding: '7px 14px', fontSize: '0.76rem' }}
+                        onClick={async () => {
+                          try {
+                            const blob = await api.downloadFieldValidationCsv();
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'TerraMind-Field-Validation-Outcomes.csv';
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          } catch {
+                            /* ignore download cancellation */
+                          }
+                        }}
+                      >
+                        <IconDownload size={14} /> Export Field Outcomes CSV
+                      </button>
+                    </div>
+                    {fieldValMetrics.totalOutcomesLogged === 0 ? (
+                      <div style={{ padding: '14px 16px', borderRadius: 10, background: 'var(--card-inner)', border: '1px solid var(--border)', fontSize: '0.82rem', color: 'var(--muted)' }}>
+                        No real-world harvest outcomes logged yet for your account. Open any soil report → <strong>Rotation &amp; Field Log</strong> to enter harvested yield (t/ha), post-season lab EC/pH, and blind agronomist verdicts—live MAE, RMSE, Brier score, and ECE compute automatically here.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                        <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+                          <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>YIELD MAE / RMSE</div>
+                          <div className="font-mono" style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-strong)', marginTop: 4 }}>
+                            {fieldValMetrics.yieldMaeTHa != null ? `${fieldValMetrics.yieldMaeTHa} / ${fieldValMetrics.yieldRmseTHa} t/ha` : 'Awaiting pairs'}
+                          </div>
+                        </div>
+                        <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+                          <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>TOP-1 / TOP-3 MATCH</div>
+                          <div className="font-mono" style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--accent-emerald-text)', marginTop: 4 }}>
+                            {fieldValMetrics.top1CropMatchRatePct != null ? `${fieldValMetrics.top1CropMatchRatePct}% / ${fieldValMetrics.top3CropMatchRatePct}%` : '—'}
+                          </div>
+                        </div>
+                        <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+                          <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>AGRONOMIST AGREEMENT</div>
+                          <div className="font-mono" style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--accent-emerald-text)', marginTop: 4 }}>
+                            {fieldValMetrics.agronomistAgreementRatePct != null ? `${fieldValMetrics.agronomistAgreementRatePct}% (n=${fieldValMetrics.agronomistReviewedCount})` : 'Pending reviews'}
+                          </div>
+                        </div>
+                        <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+                          <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>BRIER SCORE / ECE</div>
+                          <div className="font-mono" style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--info)', marginTop: 4 }}>
+                            {fieldValMetrics.brierScore != null ? `${fieldValMetrics.brierScore} / ${fieldValMetrics.expectedCalibrationError}` : 'Pending reviews'}
+                          </div>
+                        </div>
+                        <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+                          <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>POST-SEASON ΔEC</div>
+                          <div className="font-mono" style={{ fontSize: '0.96rem', fontWeight: 700, color: (fieldValMetrics.meanPostSeasonEcDeltaDsM ?? 0) <= 0 ? 'var(--accent-emerald-text)' : 'var(--accent-crimson-text)', marginTop: 4 }}>
+                            {fieldValMetrics.meanPostSeasonEcDeltaDsM != null ? `${fieldValMetrics.meanPostSeasonEcDeltaDsM > 0 ? '+' : ''}${fieldValMetrics.meanPostSeasonEcDeltaDsM} dS/m` : 'No re-tests'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

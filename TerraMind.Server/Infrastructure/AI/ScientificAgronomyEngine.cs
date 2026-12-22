@@ -327,11 +327,44 @@ public static class ScientificAgronomyEngine
             constraints.Add(new { axis = "Moisture Regime", severity = "Moderate", rule_id = "FAO-MOIST-LIMITED", diagnosis = $"Moisture-limited / rainfed regime ({s.Rainfall:F0} mm rainfall): scale fertilizer conservatively unless irrigation is confirmed." });
         }
 
-        // Irrigation Water Quality Evaluation (FAO-29 / WAPDA Pakistan Standards)
+        // Irrigation Water Quality Evaluation + FAO-29 Leaching Requirement (LR) & 3-Season Salinity Accumulation Model
+        double lfAssumed = texLow.Contains("clay") ? 0.10 : (texLow.Contains("sand") ? 0.25 : 0.15);
+        double concFactor = texLow.Contains("clay") ? 2.1 : (texLow.Contains("sand") ? 1.1 : 1.5);
+        double relaxRate = texLow.Contains("clay") ? 0.38 : (texLow.Contains("sand") ? 0.55 : 0.45);
+        double? lrModPct = null, lrTolPct = null, extraWaterPct = null, eceEq = null, eceS1 = null, eceS3 = null, waterGypsumKg1000m3 = null;
+        string accumRisk = "Not Measured";
+        if (s.WaterEcDsM.HasValue)
+        {
+            double ecwVal = Math.Max(0.0, s.WaterEcDsM.Value);
+            double denomMod = 5.0 * 3.0 - ecwVal;
+            lrModPct = denomMod <= 0 ? 100.0 : Math.Round(Math.Clamp(100.0 * ecwVal / denomMod, 0.0, 85.0), 1);
+            double denomTol = 5.0 * 6.0 - ecwVal;
+            lrTolPct = denomTol <= 0 ? 100.0 : Math.Round(Math.Clamp(100.0 * ecwVal / denomTol, 0.0, 85.0), 1);
+            double lrFrac = lrModPct.Value / 100.0;
+            extraWaterPct = lrFrac < 0.85 ? Math.Round((lrFrac / (1.0 - lrFrac)) * 100.0, 1) : null;
+            eceEq = Math.Round(concFactor * ecwVal, 2);
+            if (eceEq.Value > s.Ec)
+            {
+                eceS1 = Math.Round(s.Ec + (eceEq.Value - s.Ec) * (1.0 - Math.Exp(-relaxRate * 1.0)), 2);
+                eceS3 = Math.Round(s.Ec + (eceEq.Value - s.Ec) * (1.0 - Math.Exp(-relaxRate * 3.0)), 2);
+            }
+            else
+            {
+                eceS1 = Math.Round(s.Ec + (eceEq.Value - s.Ec) * 0.25, 2);
+                eceS3 = Math.Round(s.Ec + (eceEq.Value - s.Ec) * 0.55, 2);
+            }
+        }
+        if (s.WaterRscMeqL is > 1.25)
+            waterGypsumKg1000m3 = Math.Round((s.WaterRscMeqL.Value - 1.25) * 86.1, 1);
+
         bool wqCrit = false, wqHigh = false, wqMod = false;
         string wqStatus = "Not Measured";
         if (s.WaterEcDsM.HasValue || s.WaterSar.HasValue || s.WaterRscMeqL.HasValue)
         {
+            accumRisk =
+                ((eceS3 is >= 6.0) || (lrModPct is >= 40.0) || (s.WaterRscMeqL is > 2.5) || (s.WaterSar is > 15.0)) ? "Critical" :
+                ((eceS3 is >= 4.0) || (lrModPct is >= 20.0) || (s.WaterSar is > 10.0)) ? "High" :
+                ((eceS3 is >= 2.0) || (lrModPct is >= 10.0) || (s.WaterRscMeqL is >= 1.25)) ? "Moderate" : "Low";
             wqStatus = "Safe";
             if (s.WaterEcDsM is > 3.0)
             {
@@ -529,6 +562,25 @@ public static class ScientificAgronomyEngine
             ["soil_reaction"] = new { @class = reactionClass, severity = reactionSev, ph = Math.Round(s.Ph, 2), method = s.PhMethod ?? "Assumed H2O" },
             ["salinity"] = new { @class = salinityClass, severity = salinitySev, ec_dsm = Math.Round(s.Ec, 2) },
             ["sodicity"] = new { @class = sodicityClass, severity = sodicitySev, measured = sodicityMeasured, confirmed_sodic = confirmedSodic, suspected_sodic = suspectedSodic, sar = s.Sar, esp_pct = s.EspPct, estimated_esp_pct = estimatedEspPct, estimated_sar = estimatedSar, sar_esp_inconsistent = sarEspInconsistent },
+            ["irrigation_water_quality"] = new
+            {
+                irrigation_source = string.IsNullOrEmpty(irrLow) ? "unspecified" : irrLow,
+                water_ec_ds_m = s.WaterEcDsM,
+                water_sar = s.WaterSar,
+                water_rsc_meq_l = s.WaterRscMeqL,
+                assumed_leaching_fraction = lfAssumed,
+                concentration_factor_x = concFactor,
+                projected_root_zone_ece_ds_m = eceEq,
+                projected_ece_season_1_ds_m = eceS1,
+                projected_ece_season_3_ds_m = eceS3,
+                leaching_requirement_moderate_crop_pct = lrModPct,
+                leaching_requirement_tolerant_crop_pct = lrTolPct,
+                extra_leaching_water_pct = extraWaterPct,
+                water_gypsum_kg_per_1000m3 = waterGypsumKg1000m3,
+                three_season_accumulation_risk = accumRisk,
+                formula_reference = "FAO Irrigation & Drainage Paper 29 (Ayers & Westcot, 1985): LR = ECw / (5*ECe_crop - ECw)",
+                status = wqStatus
+            },
             ["constraints"] = constraints,
             ["extended_findings"] = extended,
             ["missing_parameters"] = missing,

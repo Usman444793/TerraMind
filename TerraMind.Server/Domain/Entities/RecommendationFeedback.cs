@@ -19,6 +19,11 @@ public sealed class RecommendationFeedback
     public double? ActualAmendmentTonsHa { get; set; }
     public double? ActualInputCostPerHa { get; set; }
     public double? ActualHarvestedYieldTHa { get; set; }
+    public double? PredictedYieldTHa { get; set; }
+    public double? PostSeasonPh { get; set; }
+    public double? PostSeasonEc { get; set; }
+    public double? PostSeasonEspPct { get; set; }
+    public string AgronomistVerdict { get; set; } = "Pending";
     public string Currency { get; set; } = "PKR";
     public string? EncryptedOutcomeNotes { get; set; }
     public string VerificationStatus { get; set; } = "Farmer_Reported";

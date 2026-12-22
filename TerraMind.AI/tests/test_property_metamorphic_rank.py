@@ -466,3 +466,34 @@ def test_v21_scientific_consistency_confidence_aez_rainfall_and_tiers(engine: Te
         p_swe["soil_constraints"]["uncertainty_profile"]["crop_suitability_confidence_pct"],
     }
     assert len(confs) >= 4, f"Crop confidence must vary across diverse regimes, got {confs}"
+
+
+def test_bucket_b_sqi_consistency_cap_and_fao29_leaching_model(engine: TerraMindInferenceEngine):
+    """Bucket B: SQI-vs-SEVERE consistency cap + FAO-29 Leaching Requirement & 3-season salt drift."""
+    # 1. SEVERE acidity (Southern Sweden pH 4.5): SQI must be capped <= 49.0 (never ~60 'Moderate')
+    p_swe = engine.predict({
+        "region": "Southern Sweden", "nitrogen": 90, "phosphorus": 18, "potassium": 100,
+        "ph": 4.5, "ec": 0.2, "organic_carbon": 3.0, "temperature": 11, "humidity": 75,
+        "rainfall": 700, "soil_texture": "Sandy", "season": "Rabi", "irrigation_source": "rainfed",
+        "sar": 1, "esp_pct": 1, "cec_cmol_kg": 12,
+    })
+    assert p_swe["soil_constraints"]["diagnostic_state"] == "SEVERE"
+    assert p_swe["soil_health_score"] <= 49.0
+    assert p_swe["soil_constraints"]["sqi_breakdown"]["severity_cap_applied"] is True
+
+    # 2. FAO-29 Leaching Requirement exact hand-check: ECw=3.0 on Clay (LF=0.10, X=2.1), RSC=3.25
+    # LR_mod = 3.0 / (5*3.0 - 3.0) = 25.0%, LR_tol = 3.0 / (5*6.0 - 3.0) = 11.1%
+    # Extra water = 0.25 / 0.75 = 33.3%, Water gypsum = (3.25 - 1.25) * 86.1 = 172.2 kg/1000m3
+    diag = classify_soil_constraints(
+        ph=8.0, ec=1.2, organic_carbon=0.65, nitrogen=55, phosphorus=28, potassium=60,
+        soil_texture="Clay", irrigation_source="tubewell",
+        water_ec_ds_m=3.0, water_sar=12.0, water_rsc_meq_l=3.25,
+    )
+    wq = diag["irrigation_water_quality"]
+    assert math.isclose(wq["leaching_requirement_moderate_crop_pct"], 25.0, abs_tol=0.1)
+    assert math.isclose(wq["leaching_requirement_tolerant_crop_pct"], 11.1, abs_tol=0.1)
+    assert math.isclose(wq["extra_leaching_water_pct"], 33.3, abs_tol=0.2)
+    assert math.isclose(wq["projected_root_zone_ece_ds_m"], 6.30, abs_tol=0.02)
+    assert wq["projected_ece_season_3_ds_m"] > wq["projected_ece_season_1_ds_m"] > 1.2
+    assert math.isclose(wq["water_gypsum_kg_per_1000m3"], 172.2, abs_tol=0.2)
+    assert wq["three_season_accumulation_risk"] == "Critical"

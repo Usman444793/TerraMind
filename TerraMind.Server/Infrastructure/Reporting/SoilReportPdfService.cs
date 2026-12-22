@@ -206,6 +206,40 @@ public sealed class SoilReportPdfService : ISoilReportPdfService
                         }
                     }
 
+                    // Section 1C: FAO-29 Irrigation Water Quality & 3-Season Salinity Accumulation (when measured)
+                    if (!string.IsNullOrWhiteSpace(sample.SoilConstraintsJson))
+                    {
+                        try
+                        {
+                            using var scDoc = JsonDocument.Parse(sample.SoilConstraintsJson);
+                            if (scDoc.RootElement.TryGetProperty("irrigation_water_quality", out var wqEl)
+                                && wqEl.ValueKind == JsonValueKind.Object)
+                            {
+                                bool hasWaterData =
+                                    (wqEl.TryGetProperty("water_ec_ds_m", out var ecwEl) && ecwEl.ValueKind == JsonValueKind.Number)
+                                    || (wqEl.TryGetProperty("water_sar", out var sarwEl) && sarwEl.ValueKind == JsonValueKind.Number)
+                                    || (wqEl.TryGetProperty("water_rsc_meq_l", out var rscEl) && rscEl.ValueKind == JsonValueKind.Number);
+                                if (hasWaterData)
+                                {
+                                    var wqStatus = wqEl.TryGetProperty("status", out var st) ? st.GetString() : "Measured";
+                                    var accumRisk = wqEl.TryGetProperty("three_season_accumulation_risk", out var ar) ? ar.GetString() : "Low";
+                                    var lrMod = wqEl.TryGetProperty("leaching_requirement_moderate_crop_pct", out var lm) && lm.ValueKind == JsonValueKind.Number ? $"{lm.GetDouble():F1}%" : "N/A";
+                                    var lrTol = wqEl.TryGetProperty("leaching_requirement_tolerant_crop_pct", out var lt) && lt.ValueKind == JsonValueKind.Number ? $"{lt.GetDouble():F1}%" : "N/A";
+                                    var s1Ec = wqEl.TryGetProperty("projected_ece_season_1_ds_m", out var s1) && s1.ValueKind == JsonValueKind.Number ? $"{s1.GetDouble():F2}" : "-";
+                                    var s3Ec = wqEl.TryGetProperty("projected_ece_season_3_ds_m", out var s3) && s3.ValueKind == JsonValueKind.Number ? $"{s3.GetDouble():F2}" : "-";
+                                    var gypW = wqEl.TryGetProperty("water_gypsum_kg_per_1000m3", out var gw) && gw.ValueKind == JsonValueKind.Number ? $" | Water Gypsum (RSC): {gw.GetDouble():F1} kg/1000m³" : "";
+
+                                    col.Item().BorderLeft(3).BorderColor(emerald).PaddingLeft(8)
+                                        .Text("1C. FAO-29 Irrigation Water Intelligence & 3-Season Root-Zone Salinity Drift").FontSize(11).Bold().FontColor(obsidian);
+                                    col.Item().Background(lightBg).Border(0.5f).BorderColor(borderHairline).Padding(8)
+                                        .Text($"Water Quality: {wqStatus} | 3-Season Accumulation Risk: {accumRisk} | FAO-29 Leaching Req (Mod/Tol Crop): {lrMod} / {lrTol} | Projected Root-Zone ECe (Season 1 → Season 3): {s1Ec} → {s3Ec} dS/m{gypW}")
+                                        .FontSize(8.5f).FontColor(ink);
+                                }
+                            }
+                        }
+                        catch { /* optional telemetry block */ }
+                    }
+
                     // Section 2: Top Crop Suitability Rankings (Absolute Suitability + Tie Band)
                     col.Item().BorderLeft(3).BorderColor(emerald).PaddingLeft(8)
                         .Text("2. Biophysical Crop Suitability Rankings (Absolute Suitability & Tie Band)").FontSize(11.5f).Bold().FontColor(obsidian);

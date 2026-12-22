@@ -553,6 +553,32 @@ public sealed class SoilSamplesController(
         var sample = await db.SoilSamples.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId, ct);
         if (sample is null) return NotFound();
 
+        // Auto-resolve predicted yield (t/ha) from latest advisory ROI if not explicitly provided
+        double? predictedYield = request.PredictedYieldTHa;
+        if (!predictedYield.HasValue)
+        {
+            var latestAdv = await db.AdvisoryReports.AsNoTracking()
+                .Where(a => a.SoilSampleId == sample.Id)
+                .OrderByDescending(a => a.CreatedAtUtc)
+                .FirstOrDefaultAsync(ct);
+            if (latestAdv is not null && !string.IsNullOrWhiteSpace(latestAdv.EconomicRoiJson))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(latestAdv.EconomicRoiJson);
+                    if (doc.RootElement.TryGetProperty("crop_profit_rankings", out var rankings)
+                        && rankings.ValueKind == JsonValueKind.Array
+                        && rankings.GetArrayLength() > 0)
+                    {
+                        var first = rankings[0];
+                        if (first.TryGetProperty("expected_yield_t_ha", out var yEl) && yEl.TryGetDouble(out var yVal))
+                            predictedYield = Math.Round(yVal, 2);
+                    }
+                }
+                catch { /* ignore optional ROI parse */ }
+            }
+        }
+
         var feedback = new RecommendationFeedback
         {
             SoilSampleId = sample.Id,
@@ -567,6 +593,11 @@ public sealed class SoilSamplesController(
             ActualAmendmentTonsHa = request.ActualAmendmentTonsHa,
             ActualInputCostPerHa = request.ActualInputCostPerHa,
             ActualHarvestedYieldTHa = request.ActualHarvestedYieldTHa,
+            PredictedYieldTHa = predictedYield,
+            PostSeasonPh = request.PostSeasonPh,
+            PostSeasonEc = request.PostSeasonEc,
+            PostSeasonEspPct = request.PostSeasonEspPct,
+            AgronomistVerdict = string.IsNullOrWhiteSpace(request.AgronomistVerdict) ? "Pending" : request.AgronomistVerdict,
             Currency = request.Currency,
             EncryptedOutcomeNotes = string.IsNullOrWhiteSpace(request.OutcomeNotes)
                 ? null
@@ -582,6 +613,11 @@ public sealed class SoilSamplesController(
             feedback.FollowedRecommendation,
             feedback.ActualCropPlanted,
             feedback.ActualHarvestedYieldTHa,
+            feedback.PredictedYieldTHa,
+            feedback.PostSeasonPh,
+            feedback.PostSeasonEc,
+            feedback.PostSeasonEspPct,
+            feedback.AgronomistVerdict,
             feedback.ActualInputCostPerHa,
             feedback.Currency,
             outcomeNotes = feedback.EncryptedOutcomeNotes,
@@ -610,6 +646,11 @@ public sealed class SoilSamplesController(
                 f.ActualMopKgHa,
                 f.ActualInputCostPerHa,
                 f.ActualHarvestedYieldTHa,
+                f.PredictedYieldTHa,
+                f.PostSeasonPh,
+                f.PostSeasonEc,
+                f.PostSeasonEspPct,
+                f.AgronomistVerdict,
                 f.Currency,
                 outcomeNotes = f.EncryptedOutcomeNotes,
                 f.VerificationStatus,
@@ -618,6 +659,186 @@ public sealed class SoilSamplesController(
             .ToListAsync(ct);
 
         return Ok(new { sampleId = id, count = items.Count, items });
+    }
+
+    /// <summary>
+    /// Phase 5 Empirical Field-Outcome &amp; Calibration Metrics: computes live MAE, RMSE, Top-1/Top-3 match rate,
+    /// Agronomist agreement, Brier Score, ECE, and post-season salinity/pH recovery strictly from logged field records.
+    /// </summary>
+    [HttpGet("validation-metrics")]
+    public async Task<IActionResult> GetFieldValidationMetrics(CancellationToken ct)
+    {
+        var userId = GetUserId();
+        var rows = await db.RecommendationFeedbacks.AsNoTracking()
+            .Include(f => f.SoilSample)
+            .Where(f => f.UserId == userId && f.SoilSample.UserId == userId)
+            .OrderByDescending(f => f.RecordedAtUtc)
+            .ToListAsync(ct);
+
+        int total = rows.Count;
+        var yieldErrors = new List<double>();
+        var signedYieldErrors = new List<double>();
+        int top1Hits = 0, top3Hits = 0, cropEvalCount = 0;
+        int adoptedCount = rows.Count(r => r.FollowedRecommendation);
+        var agroScores = new List<(double Prob, double Target)>();
+        var ecDeltas = new List<double>();
+        var phDeltas = new List<double>();
+
+        foreach (var r in rows)
+        {
+            if (r.ActualHarvestedYieldTHa.HasValue && r.PredictedYieldTHa.HasValue)
+            {
+                double diff = r.ActualHarvestedYieldTHa.Value - r.PredictedYieldTHa.Value;
+                yieldErrors.Add(Math.Abs(diff));
+                signedYieldErrors.Add(diff);
+            }
+            if (!string.IsNullOrWhiteSpace(r.ActualCropPlanted))
+            {
+                cropEvalCount++;
+                var actualNorm = r.ActualCropPlanted.Trim().ToLowerInvariant();
+                if (actualNorm == (r.SoilSample.TopRecommendedCrop ?? "").Trim().ToLowerInvariant())
+                    top1Hits++;
+                bool inTop3 = actualNorm == (r.SoilSample.TopRecommendedCrop ?? "").Trim().ToLowerInvariant();
+                if (!inTop3 && !string.IsNullOrWhiteSpace(r.SoilSample.TopCropsJson))
+                {
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(r.SoilSample.TopCropsJson);
+                        if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var el in doc.RootElement.EnumerateArray())
+                            {
+                                if (el.TryGetProperty("crop", out var cEl)
+                                    && string.Equals(cEl.GetString()?.Trim(), actualNorm, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    inTop3 = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    catch { /* ignore malformed legacy json */ }
+                }
+                if (inTop3) top3Hits++;
+            }
+            if (!string.Equals(r.AgronomistVerdict, "Pending", StringComparison.OrdinalIgnoreCase))
+            {
+                double target = r.AgronomistVerdict.Equals("Agreed", StringComparison.OrdinalIgnoreCase) ? 1.0
+                    : r.AgronomistVerdict.Equals("Partially_Agreed", StringComparison.OrdinalIgnoreCase) ? 0.5
+                    : 0.0;
+                double prob = Math.Clamp(r.SoilSample.FertilityConfidence, 0.05, 0.99);
+                agroScores.Add((prob, target));
+            }
+            if (r.PostSeasonEc.HasValue) ecDeltas.Add(r.PostSeasonEc.Value - r.SoilSample.Ec);
+            if (r.PostSeasonPh.HasValue) phDeltas.Add(r.PostSeasonPh.Value - r.SoilSample.Ph);
+        }
+
+        double? yieldMae = yieldErrors.Count > 0 ? Math.Round(yieldErrors.Average(), 3) : null;
+        double? yieldRmse = yieldErrors.Count > 0 ? Math.Round(Math.Sqrt(yieldErrors.Select(e => e * e).Average()), 3) : null;
+        double? yieldBias = signedYieldErrors.Count > 0 ? Math.Round(signedYieldErrors.Average(), 3) : null;
+        double? brierScore = agroScores.Count > 0
+            ? Math.Round(agroScores.Select(x => Math.Pow(x.Prob - x.Target, 2)).Average(), 4)
+            : null;
+        double? ece = null;
+        if (agroScores.Count > 0)
+        {
+            double eceSum = 0.0;
+            for (int b = 0; b < 5; b++)
+            {
+                double lo = b * 0.2, hi = (b + 1) * 0.2 + (b == 4 ? 0.01 : 0.0);
+                var bin = agroScores.Where(x => x.Prob >= lo && x.Prob < hi).ToList();
+                if (bin.Count > 0)
+                    eceSum += ((double)bin.Count / agroScores.Count) * Math.Abs(bin.Average(x => x.Prob) - bin.Average(x => x.Target));
+            }
+            ece = Math.Round(eceSum, 4);
+        }
+
+        return Ok(new
+        {
+            totalOutcomesLogged = total,
+            yieldComparisonPairs = yieldErrors.Count,
+            yieldMaeTHa = yieldMae,
+            yieldRmseTHa = yieldRmse,
+            meanYieldBiasTHa = yieldBias,
+            cropEvaluatedCount = cropEvalCount,
+            top1CropMatchRatePct = cropEvalCount > 0 ? Math.Round(100.0 * top1Hits / cropEvalCount, 1) : (double?)null,
+            top3CropMatchRatePct = cropEvalCount > 0 ? Math.Round(100.0 * top3Hits / cropEvalCount, 1) : (double?)null,
+            recommendationAdoptionRatePct = total > 0 ? Math.Round(100.0 * adoptedCount / total, 1) : (double?)null,
+            agronomistReviewedCount = agroScores.Count,
+            agronomistAgreementRatePct = agroScores.Count > 0 ? Math.Round(100.0 * agroScores.Average(x => x.Target), 1) : (double?)null,
+            brierScore,
+            expectedCalibrationError = ece,
+            postSeasonSoilRetestCount = Math.Max(ecDeltas.Count, phDeltas.Count),
+            meanPostSeasonEcDeltaDsM = ecDeltas.Count > 0 ? Math.Round(ecDeltas.Average(), 2) : (double?)null,
+            meanPostSeasonPhDelta = phDeltas.Count > 0 ? Math.Round(phDeltas.Average(), 2) : (double?)null,
+            ruleEngineVersion = ScientificAgronomyEngine.RuleEngineVersion,
+            cropKbVersion = EcoCropSqiEngine.CropKbVersion,
+            recentOutcomes = rows.Take(10).Select(r => new
+            {
+                r.Id,
+                r.SoilSampleId,
+                sampleCode = r.SoilSample.SampleCode,
+                region = r.SoilSample.Region,
+                predictedCrop = r.SoilSample.TopRecommendedCrop,
+                r.ActualCropPlanted,
+                r.PredictedYieldTHa,
+                r.ActualHarvestedYieldTHa,
+                baselineEc = r.SoilSample.Ec,
+                r.PostSeasonEc,
+                baselinePh = r.SoilSample.Ph,
+                r.PostSeasonPh,
+                r.PostSeasonEspPct,
+                r.AgronomistVerdict,
+                r.FollowedRecommendation,
+                r.RecordedAtUtc
+            })
+        });
+    }
+
+    /// <summary>
+    /// CSV-injection-safe export of empirical field outcomes for university / professor statistical evaluation.
+    /// </summary>
+    [HttpGet("validation-outcomes.csv")]
+    public async Task<IActionResult> ExportFieldValidationCsv(CancellationToken ct)
+    {
+        var userId = GetUserId();
+        var rows = await db.RecommendationFeedbacks.AsNoTracking()
+            .Include(f => f.SoilSample)
+            .Where(f => f.UserId == userId && f.SoilSample.UserId == userId)
+            .OrderByDescending(f => f.RecordedAtUtc)
+            .ToListAsync(ct);
+
+        static string CsvSafe(string? raw)
+        {
+            var s = (raw ?? string.Empty).Replace("\"", "\"\"");
+            if (s.Length > 0 && (s[0] == '=' || s[0] == '+' || s[0] == '-' || s[0] == '@' || s[0] == '\t' || s[0] == '\r'))
+                s = "'" + s;
+            return $"\"{s}\"";
+        }
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("SampleCode,Region,RecordedAtUtc,PredictedCrop,ActualCropPlanted,FollowedAI,PredictedYieldTHa,ActualYieldTHa,BaselinePh,PostSeasonPh,BaselineEc,PostSeasonEc,PostSeasonEspPct,AgronomistVerdict,ModelVersion,RuleEngineVersion");
+        foreach (var r in rows)
+        {
+            sb.AppendLine(string.Join(",",
+                CsvSafe(r.SoilSample.SampleCode),
+                CsvSafe(r.SoilSample.Region),
+                CsvSafe(r.RecordedAtUtc.ToString("O")),
+                CsvSafe(r.SoilSample.TopRecommendedCrop),
+                CsvSafe(r.ActualCropPlanted),
+                r.FollowedRecommendation ? "true" : "false",
+                r.PredictedYieldTHa?.ToString(CultureInfo.InvariantCulture) ?? "",
+                r.ActualHarvestedYieldTHa?.ToString(CultureInfo.InvariantCulture) ?? "",
+                r.SoilSample.Ph.ToString(CultureInfo.InvariantCulture),
+                r.PostSeasonPh?.ToString(CultureInfo.InvariantCulture) ?? "",
+                r.SoilSample.Ec.ToString(CultureInfo.InvariantCulture),
+                r.PostSeasonEc?.ToString(CultureInfo.InvariantCulture) ?? "",
+                r.PostSeasonEspPct?.ToString(CultureInfo.InvariantCulture) ?? "",
+                CsvSafe(r.AgronomistVerdict),
+                CsvSafe(r.SoilSample.ModelVersionUsed),
+                CsvSafe(r.SoilSample.RuleEngineVersion)));
+        }
+        return File(System.Text.Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", "TerraMind-Field-Validation-Outcomes.csv");
     }
 
     /// <summary>

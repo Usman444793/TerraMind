@@ -39,6 +39,10 @@ export function RotationAndFeedbackPanel({ sample, currency = 'PKR' }) {
     actualDapKgHa: '',
     actualInputCostPerHa: '',
     actualHarvestedYieldTHa: '',
+    postSeasonPh: '',
+    postSeasonEc: '',
+    postSeasonEspPct: '',
+    agronomistVerdict: 'Pending',
     outcomeNotes: ''
   });
 
@@ -75,12 +79,25 @@ export function RotationAndFeedbackPanel({ sample, currency = 'PKR' }) {
         actualDapKgHa: optNum(fb.actualDapKgHa),
         actualInputCostPerHa: optNum(fb.actualInputCostPerHa),
         actualHarvestedYieldTHa: optNum(fb.actualHarvestedYieldTHa),
+        postSeasonPh: optNum(fb.postSeasonPh),
+        postSeasonEc: optNum(fb.postSeasonEc),
+        postSeasonEspPct: optNum(fb.postSeasonEspPct),
+        agronomistVerdict: fb.agronomistVerdict || 'Pending',
         currency,
         outcomeNotes: fb.outcomeNotes || null
       });
       setFeedbacks((prev) => [created, ...prev]);
-      setNotice('Harvest outcome logged securely to your private LIMS feedback loop!');
-      setFb((prev) => ({ ...prev, actualInputCostPerHa: '', actualHarvestedYieldTHa: '', outcomeNotes: '' }));
+      setNotice('Harvest outcome & post-season lab re-test logged securely to your empirical validation tracker!');
+      setFb((prev) => ({
+        ...prev,
+        actualInputCostPerHa: '',
+        actualHarvestedYieldTHa: '',
+        postSeasonPh: '',
+        postSeasonEc: '',
+        postSeasonEspPct: '',
+        agronomistVerdict: 'Pending',
+        outcomeNotes: ''
+      }));
     } catch (err) {
       setError(err.message || 'Unable to record outcome feedback.');
     } finally {
@@ -175,6 +192,54 @@ export function RotationAndFeedbackPanel({ sample, currency = 'PKR' }) {
                 />
               </div>
             </div>
+            <div>
+              <label className="field-label">Post-Season Lab Re-Test (pH / EC / ESP)</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="2.5"
+                  max="11.5"
+                  className="input-dark font-mono"
+                  value={fb.postSeasonPh}
+                  onChange={(e) => setFb({ ...fb, postSeasonPh: e.target.value })}
+                  placeholder="pH"
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="30"
+                  className="input-dark font-mono"
+                  value={fb.postSeasonEc}
+                  onChange={(e) => setFb({ ...fb, postSeasonEc: e.target.value })}
+                  placeholder="EC"
+                />
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="100"
+                  className="input-dark font-mono"
+                  value={fb.postSeasonEspPct}
+                  onChange={(e) => setFb({ ...fb, postSeasonEspPct: e.target.value })}
+                  placeholder="ESP%"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="field-label">Agronomist Blind Verdict</label>
+              <select
+                className="select-dark"
+                value={fb.agronomistVerdict}
+                onChange={(e) => setFb({ ...fb, agronomistVerdict: e.target.value })}
+              >
+                <option value="Pending">Pending Expert Review</option>
+                <option value="Agreed">Agreed (Valid Recommendation)</option>
+                <option value="Partially_Agreed">Partially Agreed (Needs Tuning)</option>
+                <option value="Disagreed">Disagreed (Invalid)</option>
+              </select>
+            </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
@@ -202,9 +267,9 @@ export function RotationAndFeedbackPanel({ sample, currency = 'PKR' }) {
                 <tr>
                   <th>Planted Crop</th>
                   <th>Followed AI?</th>
-                  <th>Harvested Yield</th>
-                  <th>Actual Cost</th>
-                  <th>Status</th>
+                  <th>Yield (Act / Pred)</th>
+                  <th>Post-Season pH / EC</th>
+                  <th>Agronomist Verdict</th>
                 </tr>
               </thead>
               <tbody>
@@ -212,9 +277,17 @@ export function RotationAndFeedbackPanel({ sample, currency = 'PKR' }) {
                   <tr key={item.id}>
                     <td style={{ fontWeight: 600, textTransform: 'capitalize' }}>{item.actualCropPlanted || '—'}</td>
                     <td>{item.followedRecommendation ? 'Yes' : 'Modified'}</td>
-                    <td className="font-mono">{item.actualHarvestedYieldTHa ?? '—'} t/ha</td>
-                    <td className="font-mono">{item.actualInputCostPerHa ? `${item.currency} ${Number(item.actualInputCostPerHa).toLocaleString()}` : '—'}</td>
-                    <td><span className="pill pill-emerald">{item.verificationStatus || 'Recorded'}</span></td>
+                    <td className="font-mono">
+                      {item.actualHarvestedYieldTHa ?? '—'} / {item.predictedYieldTHa ?? '—'} t/ha
+                    </td>
+                    <td className="font-mono">
+                      {item.postSeasonPh ?? '—'} / {item.postSeasonEc != null ? `${item.postSeasonEc} dS/m` : '—'}
+                    </td>
+                    <td>
+                      <span className={`pill ${item.agronomistVerdict === 'Agreed' ? 'pill-emerald' : item.agronomistVerdict === 'Disagreed' ? 'pill-crimson' : 'pill-amber'}`}>
+                        {String(item.agronomistVerdict || 'Pending').replace('_', ' ')}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

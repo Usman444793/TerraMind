@@ -105,6 +105,7 @@ public sealed class TerraMindDbContext : DbContext
             entity.HasKey(f => f.Id);
             entity.HasIndex(f => new { f.SoilSampleId, f.RecordedAtUtc });
             entity.Property(f => f.ActualCropPlanted).HasMaxLength(80);
+            entity.Property(f => f.AgronomistVerdict).HasMaxLength(40).IsRequired();
             entity.Property(f => f.Currency).HasMaxLength(12).IsRequired();
             entity.Property(f => f.VerificationStatus).HasMaxLength(64).IsRequired();
             entity.Property(f => f.EncryptedOutcomeNotes).HasConversion(nullableEncryptedConverter);

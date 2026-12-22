@@ -262,6 +262,7 @@ class TerraMindInferenceEngine:
             zinc_mg_kg=payload.get("zinc_mg_kg"),
             iron_mg_kg=payload.get("iron_mg_kg"),
             boron_mg_kg=payload.get("boron_mg_kg"),
+            diagnostic_state=soil_constraints.get("diagnostic_state"),
         )
         soil_health_score = sqi_result["overall_sqi"]
 

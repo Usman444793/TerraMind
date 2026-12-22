@@ -864,8 +864,9 @@ public sealed class PythonAiClient : IPythonAiClient
             score = 67.8;
         }
 
-        // USDA-NRCS Nonlinear Soil Quality Index (smooth, monotonic, zero floor plateaus) + FAO EcoCrop / Maas-Hoffman Top-3
-        var (sqiScore, hasNutrientDeficiency, sqiBreakdown) = EcoCropSqiEngine.ComputeSoilQualityIndex(s);
+        // USDA-NRCS Nonlinear Soil Quality Index (smooth, monotonic, zero floor plateaus) + Diagnostic Consistency Cap
+        var diagStateStr = diag.Payload.TryGetValue("diagnostic_state", out var dsObj) ? dsObj?.ToString() : null;
+        var (sqiScore, hasNutrientDeficiency, sqiBreakdown) = EcoCropSqiEngine.ComputeSoilQualityIndex(s, diagStateStr);
         score = sqiScore;
         diag.Payload["sqi_breakdown"] = sqiBreakdown;
         // Liebig Nutrient Cap: never label a soil "Optimal" when any critical macro- or micro-nutrient (P, K, Zn, Fe, B) is deficient!
