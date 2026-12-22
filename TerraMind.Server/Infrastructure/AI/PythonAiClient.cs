@@ -341,11 +341,17 @@ public sealed class PythonAiClient : IPythonAiClient
     private static string GetCropGrowthStageLabel(string crop) => (crop ?? "").Trim().ToLowerInvariant() switch
     {
         "cotton" => "basal, squaring, and boll-formation",
-        "wheat" or "barley" => "basal, crown-root initiation/tillering, and booting",
+        "wheat" or "barley" or "rye" or "oats" => "basal, crown-root initiation/tillering, and booting",
         "rice" => "basal, active tillering, and panicle initiation",
         "maize" => "basal, V6 knee-high vegetative, and pre-tasseling",
         "sugarcane" => "basal, tillering, and grand growth",
-        "mustard" => "basal, rosette/vegetative, and pre-flowering",
+        "mustard" or "canola" => "basal, rosette/stem-elongation, and pre-flowering",
+        "soybean" or "cowpea" or "faba_bean" or "chickpea" or "lentil" => "basal starter (with Rhizobium inoculation), early branching, and pod-set",
+        "sunflower" => "basal, star-bud initiation, and pre-anthesis",
+        "potato" => "basal, tuber initiation (hilling), and tuber bulking",
+        "sugar_beet" => "basal, 4–6 leaf thinning, and canopy closure",
+        "cassava" => "basal establishment, 2-month canopy development, and 4-month root bulking",
+        "date_palm" => "post-harvest winter organic incorporation, pollination/fruit-set, and kimri-stage fruit growth",
         _ => "basal, early vegetative, and pre-flowering"
     };
 

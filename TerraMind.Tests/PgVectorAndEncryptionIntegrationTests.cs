@@ -587,5 +587,29 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         Assert.That(wqEl.GetProperty("projected_ece_season_3_ds_m").GetDouble(), Is.GreaterThan(wqEl.GetProperty("projected_ece_season_1_ds_m").GetDouble()));
         Assert.That(wqEl.GetProperty("water_gypsum_kg_per_1000m3").GetDouble(), Is.EqualTo(172.2).Within(0.2));
         Assert.That(wqEl.GetProperty("three_season_accumulation_risk").GetString(), Is.EqualTo("Critical"));
+
+        // 3. Global 40-Crop FAO EcoCrop parity checks (Sweden Rye/Oats/Potato, Saudi Date Palm, Saskatchewan Spring Cereals, Nigeria Cassava)
+        var sweTop = swePred.TopCrops.Select(c => c.Crop).ToHashSet();
+        Assert.That(sweTop.Overlaps(new[] { "rye", "oats", "potato" }), Is.True, $"Expected acid-tolerant Nordic crop, got: {string.Join(", ", sweTop)}");
+
+        var saudiReq = new AnalyzeSoilRequest
+        {
+            Region = "Al-Qassim, Saudi Arabia", Nitrogen = 80, Phosphorus = 20, Potassium = 180,
+            Ph = 8.2, Ec = 3.5, OrganicCarbon = 0.4, Temperature = 39, Humidity = 20,
+            Rainfall = 45, SoilTexture = "Sandy", Season = "Perennial", IrrigationSource = "drip",
+            Sar = 8, EspPct = 9, CecCmolKg = 9, WaterEcDsM = 2.5
+        };
+        Assert.That(EcoCropSqiEngine.EvaluateEcoCropTop3(saudiReq, false).Select(c => c.Crop), Does.Contain("date_palm"));
+
+        var saskReq = new AnalyzeSoilRequest
+        {
+            Region = "Saskatchewan, Canada", Nitrogen = 110, Phosphorus = 25, Potassium = 160,
+            Ph = 7.4, Ec = 0.6, OrganicCarbon = 2.2, Temperature = 13, Humidity = 55,
+            Rainfall = 400, SoilTexture = "Loamy", Season = "Kharif", IrrigationSource = "rainfed",
+            Sar = 2, EspPct = 3, CecCmolKg = 23
+        };
+        var saskTop = EcoCropSqiEngine.EvaluateEcoCropTop3(saskReq, false).Select(c => c.Crop).ToHashSet();
+        Assert.That(saskTop.Overlaps(new[] { "wheat", "canola", "barley" }), Is.True, $"Expected temperate spring cereal, got: {string.Join(", ", saskTop)}");
+        Assert.That(saskTop, Does.Not.Contain("maize"));
     }
 }

@@ -531,7 +531,7 @@ def test_v2_phase1_scientific_intelligence_rules(loaded_engine: TerraMindInferen
     r_shallow = loaded_engine.predict({**BASE_SAMPLE, "ph": 7.4, "ec": 0.9, "season": "Kharif", "temperature": 30.0, "rainfall": 90.0, "soil_depth_cm": 8.0, "region": "Punjab, Pakistan"})
     excl_shallow = {e["crop"]: e for e in r_shallow["soil_constraints"]["crop_evaluation_summary"]["excluded_crops"]}
     assert "cotton" in excl_shallow and excl_shallow["cotton"]["limiting_axis"] == "Rooting Depth"
-    assert "jute" in excl_shallow and excl_shallow["jute"]["limiting_axis"] == "Agro-Ecological Zone"
+    assert "jute" in excl_shallow and excl_shallow["jute"]["limiting_axis"] == "Hydro-Climatic AEZ"
 
     # 2. Workstream B: All 6 formal diagnostic states reachable via clean scientific rules
     d_norm = classify_soil_constraints(ph=7.0, ec=0.8, organic_carbon=1.1, nitrogen=85, phosphorus=45, potassium=75, sar=2.0, esp_pct=2.0, region="Punjab, Pakistan")

@@ -449,16 +449,48 @@ def test_v21_scientific_consistency_confidence_aez_rainfall_and_tiers(engine: Te
     })
     assert "maize" not in [c["crop"] for c in p_can["top_crops"]]
 
-    # 4. Southern Sweden (pH 4.5, 11 C): Marginal/Unsuitable tiers (NEVER presented as 'Suitable')
+    # 4. Southern Sweden (pH 4.5, 11 C): acid-tolerant Nordic crops (rye, oats, potato) now lead;
+    #    ultra-acidic pH 3.9 verifies Marginal/Unsuitable tiers
     p_swe = engine.predict({
         "region": "Southern Sweden", "nitrogen": 90, "phosphorus": 18, "potassium": 100,
         "ph": 4.5, "ec": 0.2, "organic_carbon": 3.0, "temperature": 11, "humidity": 75,
         "rainfall": 700, "soil_texture": "Sandy", "season": "Rabi", "irrigation_source": "rainfed",
         "sar": 1, "esp_pct": 1, "cec_cmol_kg": 12,
     })
-    assert all(c["suitability_tier"] != "Suitable" for c in p_swe["top_crops"])
+    assert set(c["crop"] for c in p_swe["top_crops"]) & {"rye", "oats", "potato"}
+    p_ultra_acid = engine.predict({
+        "region": "Southern Sweden", "nitrogen": 90, "phosphorus": 18, "potassium": 100,
+        "ph": 3.9, "ec": 0.2, "organic_carbon": 3.0, "temperature": 11, "humidity": 75,
+        "rainfall": 700, "soil_texture": "Sandy", "season": "Rabi", "irrigation_source": "rainfed",
+        "sar": 1, "esp_pct": 1, "cec_cmol_kg": 12,
+    })
+    assert all(c["suitability_tier"] != "Suitable" for c in p_ultra_acid["top_crops"])
 
-    # 5. Dynamic non-constant Crop Fit Confidence across diverse regions & stress levels
+    # 5. Global 40-crop expansion checks: Saskatchewan spring cereals, Saudi Date Palm, Nigeria Cassava, Brazil/Iowa Soybean
+    assert set(c["crop"] for c in p_can["top_crops"]) & {"wheat", "canola", "barley"}
+    p_saudi = engine.predict({
+        "region": "Al-Qassim, Saudi Arabia", "nitrogen": 80, "phosphorus": 20, "potassium": 180,
+        "ph": 8.2, "ec": 3.5, "organic_carbon": 0.4, "temperature": 39, "humidity": 20,
+        "rainfall": 45, "soil_texture": "Sandy", "season": "Perennial", "irrigation_source": "drip",
+        "sar": 8, "esp_pct": 9, "cec_cmol_kg": 9, "water_ec_ds_m": 2.5,
+    })
+    assert "date_palm" in [c["crop"] for c in p_saudi["top_crops"]]
+    p_nigeria = engine.predict({
+        "region": "Ibadan, Nigeria", "nitrogen": 55, "phosphorus": 10, "potassium": 75,
+        "ph": 5.0, "ec": 0.2, "organic_carbon": 1.3, "temperature": 28, "humidity": 82,
+        "rainfall": 1500, "soil_texture": "Sandy", "season": "Kharif", "irrigation_source": "rainfed",
+        "sar": 1, "esp_pct": 2, "cec_cmol_kg": 9,
+    })
+    assert "cassava" in [c["crop"] for c in p_nigeria["top_crops"]]
+    p_brazil = engine.predict({
+        "region": "Mato Grosso, Brazil", "nitrogen": 100, "phosphorus": 12, "potassium": 100,
+        "ph": 4.7, "ec": 0.3, "organic_carbon": 1.6, "temperature": 27, "humidity": 70,
+        "rainfall": 1100, "soil_texture": "Sandy", "season": "Kharif", "irrigation_source": "rainfed",
+        "sar": 1, "esp_pct": 2, "cec_cmol_kg": 8,
+    })
+    assert set(c["crop"] for c in p_brazil["top_crops"]) & {"soybean", "cassava", "maize"}
+
+    # 6. Dynamic non-constant Crop Fit Confidence across diverse regions & stress levels
     confs = {
         p_kenya["soil_constraints"]["uncertainty_profile"]["crop_suitability_confidence_pct"],
         p_iowa["soil_constraints"]["uncertainty_profile"]["crop_suitability_confidence_pct"],

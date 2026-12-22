@@ -187,7 +187,7 @@ export function SoilHealthGauge({ sample }) {
                 <div key={c.crop}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 5, fontSize: '0.88rem', flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: isPrimary ? 700 : 500, color: isPrimary ? 'var(--text-strong)' : 'var(--chrome)', textTransform: 'capitalize', display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span>#{c.rank || idx + 1} {c.crop} {c.is_provisional ? '• Provisional' : ''}</span>
+                      <span>#{c.rank || idx + 1} {String(c.crop || '').replace(/_/g, ' ')} {c.is_provisional ? '• Provisional' : ''}</span>
                       <span
                         className="font-mono"
                         style={{
@@ -286,7 +286,7 @@ export function SoilHealthGauge({ sample }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {(showAllExcluded ? excludedCrops : excludedCrops.slice(0, 3)).map((ex, idx) => (
               <div key={`${ex.crop}-${idx}`} style={{ fontSize: '0.72rem', color: 'var(--muted)', lineHeight: 1.4 }}>
-                <strong style={{ color: 'var(--text-strong)', textTransform: 'capitalize' }}>{ex.crop}</strong>{' '}
+                <strong style={{ color: 'var(--text-strong)', textTransform: 'capitalize' }}>{String(ex.crop || '').replace(/_/g, ' ')}</strong>{' '}
                 <span className="font-mono" style={{ fontSize: '0.64rem', color: 'var(--accent-crimson-text)' }}>[{ex.limiting_axis}]</span>: {ex.reason}
               </div>
             ))}

@@ -273,7 +273,7 @@ public sealed class SoilReportPdfService : ISoilReportPdfService
                                 ? (crop.Rank == 1 ? "Top Match" : "Alternative")
                                 : crop.TieBand;
                             table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text($"#{crop.Rank}").Bold().FontColor(obsidian);
-                            table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text(crop.Crop.ToUpperInvariant()).SemiBold();
+                            table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text(crop.Crop.Replace("_", " ").ToUpperInvariant()).SemiBold();
                             table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text($"{absSuit:F1}%").FontColor(tierColor).Bold();
                             table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text(tier).FontColor(tierColor).SemiBold().FontSize(8.4f);
                             table.Cell().BorderBottom(0.5f).BorderColor(borderHairline).Padding(6).Text(tieBand).FontColor(slate).FontSize(8.4f);

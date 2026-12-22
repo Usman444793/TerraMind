@@ -1,9 +1,9 @@
-# TerraMind Model Card (`terramind-ml-v2.4.0-dev`)
+# TerraMind Model Card (`terramind-ml-v3.0.0-global`)
 
 ## 1. Status & Intended Use
 - **Approval Status**: `DEVELOPMENT_BENCHMARK_PENDING_PROFESSOR_LAB_SIGNOFF`
-- **Agronomy Rules Engine**: `TM-AGRO-2.0.0` (USDA Handbook 60 / FAO-29 / WAPDA / NFDC-PARC deterministic layer; independent of Gemini LLM)
-- **Crop Knowledge Base**: `TM-CROP-KB-2.4.0` — **29-crop** biophysical Maas-Hoffman, USDA Handbook 60 ESP, FAO-29 Table 16 Boron, and FAO EcoCrop thermal/moisture registry (with 3-stage hard eligibility + explicit excluded-crop reasons + absolute suitability & tie bands)
+- **Agronomy Rules Engine**: `TM-AGRO-2.0.0` (USDA Handbook 60 / FAO-29 Leaching & Salt Drift / WAPDA / NFDC-PARC deterministic layer; independent of Gemini LLM)
+- **Crop Knowledge Base**: `TM-CROP-KB-3.0.0` — **40-crop** global biophysical Maas-Hoffman, USDA Handbook 60 ESP, FAO-29 Table 16 Boron, and FAO EcoCrop thermal/moisture registry (with 3-stage hard hydro-climatic eligibility, cool-temperate spring cereal physics, explicit excluded-crop reasons, absolute suitability, 3-tier viability & tie bands)
 - **Intended Use**: Decision-support workbench for soil laboratories, researchers, and agronomists.
 - **Out-of-Scope Use**: Unsupervised commercial farm procurement or gypsum/lime field application without agronomist sign-off and laboratory SAR/ESP/SMP buffer testing.
 
