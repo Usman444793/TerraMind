@@ -21,8 +21,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=server-build /app/publish .
-RUN adduser --disabled-password --gecos "" appuser && chown -R appuser:appuser /app
-USER appuser
+RUN chown -R app:app /app
+USER app
 
 ENV PORT=8080
 ENV ASPNETCORE_ENVIRONMENT=Production
