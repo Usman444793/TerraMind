@@ -1,0 +1,102 @@
+{
+  "schema_version": "TM-DATA-V3.1.0",
+  "governance_policy": "Strictly separate laboratory observations, gridded spatial predictions, climate series, modeled suitability references, actual harvested yield observations, and fertilizer-response field trials. Never train or validate across contaminated collections.",
+  "universal_provenance_columns": [
+    "source_name",
+    "dataset_version",
+    "latitude",
+    "longitude",
+    "sampling_date",
+    "original_units",
+    "qc_flag",
+    "license_spdx"
+  ],
+  "collections": {
+    "soil_lab_observations": {
+      "purpose": "Direct laboratory-measured soil horizon profiles (ISRIC WoSIS, EU LUCAS, Professor/University Lab Assays).",
+      "is_ground_truth": true,
+      "forbidden_source_tokens": ["soilgrids", "gaez", "ecocrop", "synthetic", "predicted_raster"],
+      "required_columns": [
+        "profile_id", "source_name", "dataset_version", "country_iso",
+        "latitude", "longitude", "sampling_date", "depth_cm",
+        "ph", "extraction_method_ph", "original_units", "qc_flag", "license_spdx"
+      ],
+      "optional_columns": [
+        "ec_dsm", "organic_carbon_pct", "cec_cmol_kg", "sar", "esp_pct",
+        "caco3_pct", "nitrogen", "phosphorus", "extraction_method_p",
+        "potassium", "extraction_method_k", "zinc_mg_kg", "iron_mg_kg",
+        "boron_mg_kg", "sand_pct", "silt_pct", "clay_pct", "bulk_density_g_cm3",
+        "measurement_uncertainty", "lab_batch_id", "district"
+      ],
+      "extraction_method_rules": {
+        "phosphorus_requires_column": "extraction_method_p",
+        "allowed_p_methods": ["Olsen", "AB-DTPA", "Mehlich-3", "Bray-1", "Bray-2", "Morgan", "Water"],
+        "allowed_ph_methods": ["H2O_1:1", "H2O_1:2.5", "H2O_1:5", "CaCl2_0.01M", "KCl_1M", "Saturated_Paste"]
+      }
+    },
+    "soil_spatial_predictions": {
+      "purpose": "Gridded spatial ML predictions (SoilGrids 2.0 250m/1km) used ONLY as spatial covariates or gap-filling — NEVER as independent laboratory ground truth.",
+      "is_ground_truth": false,
+      "required_columns": [
+        "grid_cell_id", "source_name", "dataset_version", "latitude", "longitude",
+        "depth_cm", "spatial_resolution_m", "property_name", "predicted_mean",
+        "uncertainty_q05", "uncertainty_q95", "original_units", "qc_flag", "license_spdx"
+      ]
+    },
+    "climate_observations": {
+      "purpose": "Historical and growing-season meteorological time series (NASA POWER, CHIRPS 0.05 deg, synoptic stations).",
+      "is_ground_truth": true,
+      "required_columns": [
+        "station_or_grid_id", "source_name", "dataset_version", "latitude", "longitude",
+        "sampling_date", "temp_mean_c", "rainfall_mm", "original_units", "qc_flag", "license_spdx"
+      ],
+      "optional_columns": [
+        "temp_min_c", "temp_max_c", "humidity_pct", "solar_mj_m2_day", "et0_mm_day", "wind_ms"
+      ]
+    },
+    "crop_suitability_reference": {
+      "purpose": "Modeled biophysical crop suitability benchmarks (FAO GAEZ v5, FAO EcoCrop) — suitability reference ONLY, never field harvest ground truth.",
+      "is_ground_truth": false,
+      "is_modeled_reference": true,
+      "required_columns": [
+        "record_id", "source_name", "dataset_version", "latitude", "longitude",
+        "crop_name", "water_supply_regime", "suitability_index_0_100",
+        "attainable_yield_t_ha", "original_units", "qc_flag", "license_spdx"
+      ]
+    },
+    "crop_yield_observations": {
+      "purpose": "Independent real-world harvested crop yield records paired with soil lab observations (separate modeling objective from crop suitability).",
+      "is_ground_truth": true,
+      "forbidden_source_tokens": ["gaez", "ecocrop", "soilgrids", "synthetic", "modeled_suitability"],
+      "required_columns": [
+        "trial_or_plot_id", "source_name", "dataset_version", "latitude", "longitude",
+        "sampling_date", "crop_planted", "season", "irrigation_regime",
+        "actual_yield_t_ha", "crop_outcome_success", "original_units", "qc_flag", "license_spdx"
+      ],
+      "optional_columns": [
+        "crop_variety", "planting_date", "harvest_date", "ph", "ec_dsm",
+        "organic_carbon_pct", "nitrogen", "phosphorus", "extraction_method_p",
+        "potassium", "sar", "esp_pct", "cec_cmol_kg", "soil_texture",
+        "temp_season_c", "rainfall_season_mm", "humidity_season_pct",
+        "management_notes", "region", "agronomist_verdict"
+      ]
+    },
+    "fertilizer_response_trials": {
+      "purpose": "Controlled field fertilizer & amendment response experiments (control vs treated yield) for calibrating N/P/K/Gypsum/Lime dose-response curves.",
+      "is_ground_truth": true,
+      "forbidden_source_tokens": ["gaez", "ecocrop", "synthetic", "rule_generated"],
+      "required_columns": [
+        "experiment_id", "source_name", "dataset_version", "latitude", "longitude",
+        "sampling_date", "crop_planted", "control_yield_t_ha", "treated_yield_t_ha",
+        "n_applied_kg_ha", "p2o5_applied_kg_ha", "k2o_applied_kg_ha",
+        "original_units", "qc_flag", "license_spdx"
+      ],
+      "optional_columns": [
+        "gypsum_applied_t_ha", "lime_applied_t_ha", "zn_applied_kg_ha",
+        "baseline_ph", "baseline_ec_dsm", "baseline_esp_pct",
+        "baseline_p", "extraction_method_p", "baseline_oc_pct",
+        "agronomic_efficiency_kg_per_kg", "district", "replicates"
+      ]
+    }
+  }
+}

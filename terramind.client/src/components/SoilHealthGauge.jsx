@@ -300,8 +300,21 @@ export function SoilHealthGauge({ sample }) {
             <span className="font-mono" style={{ fontSize: '0.64rem', color: 'var(--muted)' }}>
               DYNAMIC USDA-NRCS SOIL QUALITY INDEX (SQI) BREAKDOWN
             </span>
-            <span className="font-mono" style={{ fontSize: '0.66rem', color: 'var(--accent-crimson-text)', fontWeight: 700 }}>
-              Limiting Factor: {sc.sqi_breakdown.limiting_factor} ({sc.sqi_breakdown.limiting_factor_score}/100)
+            <span
+              className="font-mono"
+              style={{
+                fontSize: '0.66rem',
+                color: Number(sc.sqi_breakdown.limiting_factor_score) >= 85
+                  ? 'var(--accent-emerald-text)'
+                  : Number(sc.sqi_breakdown.limiting_factor_score) >= 65
+                    ? 'var(--accent-amber-text)'
+                    : 'var(--accent-crimson-text)',
+                fontWeight: 700
+              }}
+            >
+              {Number(sc.sqi_breakdown.limiting_factor_score) >= 85
+                ? `No Material Limitation (Lowest Axis: ${sc.sqi_breakdown.limiting_factor} ${sc.sqi_breakdown.limiting_factor_score}/100)`
+                : `Limiting Factor: ${sc.sqi_breakdown.limiting_factor} (${sc.sqi_breakdown.limiting_factor_score}/100)`}
             </span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 6 }}>

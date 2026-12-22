@@ -526,6 +526,10 @@ def compute_soil_quality_index(
         factors[micro_label] = micro_min_score
 
     limiting_name, limiting_val = min(factors.items(), key=lambda kv: kv[1])
+    limiting_severity = (
+        "None (Optimal)" if limiting_val >= 85.0
+        else ("Mild" if limiting_val >= 70.0 else ("Moderate" if limiting_val >= 50.0 else "Severe"))
+    )
 
     # Composite SQI (55% geometric multi-axis + 45% Liebig limiting factor)
     raw_sqi = round(max(1.0, min(99.5, 0.55 * g_mean + 0.45 * limiting_val)), 1)
@@ -554,6 +558,8 @@ def compute_soil_quality_index(
         "severity_cap_reason": severity_cap_reason,
         "limiting_factor": limiting_name,
         "limiting_factor_score": round(limiting_val, 1),
+        "limiting_factor_severity": limiting_severity,
+        "has_material_limitation": limiting_val < 85.0,
         "has_nutrient_deficiency": len(nutrient_deficiencies) > 0,
         "nutrient_deficiencies": nutrient_deficiencies,
         "components": {

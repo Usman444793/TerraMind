@@ -159,6 +159,7 @@ public static class EcoCropSqiEngine
             pairs.Add((microLbl, microMin));
         }
         var limiting = pairs.OrderBy(p => p.Val).First();
+        string limitingSeverity = limiting.Val >= 85.0 ? "None (Optimal)" : (limiting.Val >= 70.0 ? "Mild" : (limiting.Val >= 50.0 ? "Moderate" : "Severe"));
         double rawSqi = Math.Round(Math.Clamp(0.55 * gMean + 0.45 * limiting.Val, 1.0, 99.5), 1);
 
         // Diagnostic Severity Consistency Compression (smooth, strictly monotonic — NEVER flat plateaus!)
@@ -189,6 +190,8 @@ public static class EcoCropSqiEngine
             severity_cap_reason = severityCapReason,
             limiting_factor = limiting.Name,
             limiting_factor_score = Math.Round(limiting.Val, 1),
+            limiting_factor_severity = limitingSeverity,
+            has_material_limitation = limiting.Val < 85.0,
             has_nutrient_deficiency = nutrientDeficiencies.Count > 0,
             nutrient_deficiencies = nutrientDeficiencies,
             components = new
