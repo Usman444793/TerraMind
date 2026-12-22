@@ -2,7 +2,7 @@ services:
   - type: web
     name: terramind
     runtime: docker
-    dockerfilePath: ./TerraMind.Server/Dockerfile
+    dockerfilePath: ./Dockerfile
     dockerContext: .
     plan: free
     region: singapore
