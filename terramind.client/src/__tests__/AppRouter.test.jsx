@@ -43,20 +43,22 @@ describe('App Full End-to-End Router & Auth Flow', () => {
     api.logout.mockResolvedValue({});
   });
 
-  it('navigates Landing -> Sign In -> Demo Login -> Farmer Portal -> Back Home seamlessly', async () => {
+  it('navigates Landing -> Sign In -> Credential Login -> Farmer Portal -> Back Home seamlessly (zero demo button)', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     // 1. Starts on Landing Page
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/THE NEXT\s+SOIL\s+INTELLIGENCE/i);
 
-    // 2. Click Sign In button -> navigates to AuthPage
+    // 2. Click Sign In button -> navigates to AuthPage (must NOT expose any demo quick-fill button)
     await user.click(screen.getByRole('button', { name: /Sign In/i }));
     expect(window.location.pathname).toBe('/login');
-    expect(await screen.findByRole('button', { name: /Fill Demo Agronomist/i })).toBeInTheDocument();
+    const emailInput = await screen.findByPlaceholderText(/name@organization\.com/i);
+    expect(screen.queryByRole('button', { name: /Fill Demo Agronomist/i })).not.toBeInTheDocument();
 
-    // 3. Click Fill Demo Agronomist & Submit -> logs in & opens DashboardPage
-    await user.click(screen.getByRole('button', { name: /Fill Demo Agronomist/i }));
+    // 3. Enter credentials & Submit -> logs in & opens DashboardPage
+    await user.type(emailInput, 'agronomist@terramind.ai');
+    await user.type(screen.getByPlaceholderText(/Min 10 chars/i), 'TerraMind@2026!');
     await user.click(screen.getByRole('button', { name: /Sign In Securely|Access Soil Workbench|Sign In to TerraMind/i }));
 
     await waitFor(() => {

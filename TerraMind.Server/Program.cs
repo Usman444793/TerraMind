@@ -353,10 +353,11 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// Trust reverse-proxy headers (Google Cloud Run, Render, Nginx, Cloudflare) so HTTPS, OAuth callbacks & client IPs resolve accurately
+// Trust reverse-proxy headers (Render, Google Cloud Run, Nginx, Cloudflare) so HTTPS, OAuth callbacks & client IPs resolve accurately
 var forwardedOptions = new ForwardedHeadersOptions
 {
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost,
+    ForwardLimit = null
 };
 forwardedOptions.KnownIPNetworks.Clear();
 forwardedOptions.KnownProxies.Clear();
@@ -366,10 +367,15 @@ app.UseMiddleware<ObservabilityMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseResponseCompression();
 
+// Skip in-container HTTPS redirection when behind Render / Cloud Run TLS-terminating edge proxy ($PORT set)
+var behindTlsProxy = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PORT"));
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
 {
     app.UseHsts();
-    app.UseHttpsRedirection();
+    if (!behindTlsProxy)
+    {
+        app.UseHttpsRedirection();
+    }
 }
 else if (app.Environment.IsDevelopment())
 {
@@ -403,6 +409,13 @@ app.UseRateLimiter();
 app.UseOutputCache();
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapGet("/healthz", () => Results.Ok(new
+{
+    status = "ok",
+    service = "TerraMind.Server",
+    utc = DateTime.UtcNow
+})).AllowAnonymous();
 
 app.MapGet("/metrics", (TelemetryMetricsStore metrics) =>
     Results.Text(metrics.RenderPrometheusText(), "text/plain; version=0.0.4")).AllowAnonymous();

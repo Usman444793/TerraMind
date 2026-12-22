@@ -42,7 +42,6 @@ export function AuthPage({ mode = 'login', onSwitchMode, onSuccess, onBackHome }
 
   const isRegister = mode === 'register';
   const pwScore = evaluatePasswordStrength(form.password);
-  const showDemoLogin = Boolean(import.meta.env.DEV || import.meta.env.MODE === 'test');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -130,17 +129,6 @@ export function AuthPage({ mode = 'login', onSwitchMode, onSuccess, onBackHome }
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const fillDemoAgronomist = () => {
-    onSwitchMode('login');
-    setForm((f) => ({
-      ...f,
-      email: 'agronomist@terramind.ai',
-      password: 'TerraMind@2026!'
-    }));
-    setError('');
-    setInfoNotice('Demo Lead Agronomist credentials filled. Click Sign In to launch the workbench.');
   };
 
   return (
@@ -527,20 +515,6 @@ export function AuthPage({ mode = 'login', onSwitchMode, onSuccess, onBackHome }
                       </button>
                     </form>
                   )}
-                </div>
-              )}
-
-              {showDemoLogin && (
-                <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>Local Dev / Test Sandbox?</span>
-                  <button
-                    type="button"
-                    onClick={fillDemoAgronomist}
-                    className="font-mono"
-                    style={{ fontSize: '0.74rem', color: 'var(--accent-emerald-text)', fontWeight: 600 }}
-                  >
-                    Fill Demo Agronomist →
-                  </button>
                 </div>
               )}
             </div>
