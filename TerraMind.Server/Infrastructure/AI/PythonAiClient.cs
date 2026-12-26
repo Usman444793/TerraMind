@@ -346,12 +346,15 @@ public sealed class PythonAiClient : IPythonAiClient
         "maize" => "basal, V6 knee-high vegetative, and pre-tasseling",
         "sugarcane" => "basal, tillering, and grand growth",
         "mustard" or "canola" => "basal, rosette/stem-elongation, and pre-flowering",
-        "soybean" or "cowpea" or "faba_bean" or "chickpea" or "lentil" => "basal starter (with Rhizobium inoculation), early branching, and pod-set",
+        "soybean" or "cowpea" or "faba_bean" or "chickpea" or "lentil" or "groundnut" => "basal starter (with Rhizobium inoculation), early branching, and pod-set",
         "sunflower" => "basal, star-bud initiation, and pre-anthesis",
         "potato" => "basal, tuber initiation (hilling), and tuber bulking",
         "sugar_beet" => "basal, 4–6 leaf thinning, and canopy closure",
         "cassava" => "basal establishment, 2-month canopy development, and 4-month root bulking",
         "date_palm" => "post-harvest winter organic incorporation, pollination/fruit-set, and kimri-stage fruit growth",
+        "tea" => "spring flush, monsoon active-plucking, and post-monsoon recovery",
+        "pineapple" => "basal planting, 3-month vegetative rosette, and pre-floral induction",
+        "oil_palm" or "rubber" => "pre-monsoon ring-placement, mid-monsoon active canopy, and post-monsoon maintenance",
         _ => "basal, early vegetative, and pre-flowering"
     };
 
@@ -881,14 +884,25 @@ public sealed class PythonAiClient : IPythonAiClient
             fertility = "Moderate";
         }
 
-        var isOod = s.Ec > 10.0 || s.Ph > 9.8 || s.Ph < 3.8 || s.OrganicCarbon >= 12.0 || (s.Ec == 0.0 && s.OrganicCarbon == 0.0);
-        var isProvisional = isOod || diag.OverallRiskLevel == "Critical";
+        var isOod = s.Ec > 10.0 || s.Ph > 9.8 || s.Ph < 3.8 || s.OrganicCarbon >= 12.0 || (s.Ec == 0.0 && s.OrganicCarbon == 0.0) || s.Temperature >= 44.0 || s.Temperature <= 0.0;
+        var (topCrops, cropEvalSummary) = EcoCropSqiEngine.EvaluateEcoCropDetailed(s, isOod || diag.OverallRiskLevel == "Critical");
+        diag.Payload["crop_evaluation_summary"] = cropEvalSummary;
+        bool insufficientCrops = topCrops.Count < 3;
+        var isProvisional = isOod
+            || diagStateStr is ("SEVERE" or "OUT_OF_DOMAIN" or "EXPERT_REVIEW")
+            || diag.OverallRiskLevel == "Critical"
+            || insufficientCrops;
+        if (isProvisional)
+        {
+            foreach (var tc in topCrops)
+            {
+                tc.IsProvisional = true;
+                tc.EvidenceLevel = "Provisional-Stress-Constrained";
+            }
+        }
         var recStatus = isProvisional
             ? "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"
             : (diag.HumanReviewRequired ? "HUMAN_REVIEW_RECOMMENDED" : "STANDARD_BENCHMARK");
-
-        var (topCrops, cropEvalSummary) = EcoCropSqiEngine.EvaluateEcoCropDetailed(s, isProvisional);
-        diag.Payload["crop_evaluation_summary"] = cropEvalSummary;
 
         var shapList = new List<AiShapAttribution>
         {

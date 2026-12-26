@@ -244,6 +244,29 @@ public sealed class SoilReportPdfService : ISoilReportPdfService
                     col.Item().BorderLeft(3).BorderColor(emerald).PaddingLeft(8)
                         .Text("2. Biophysical Crop Suitability Rankings (Absolute Suitability & Tie Band)").FontSize(11.5f).Bold().FontColor(obsidian);
 
+                    if (!string.IsNullOrWhiteSpace(sample.SoilConstraintsJson))
+                    {
+                        try
+                        {
+                            using var csDoc = JsonDocument.Parse(sample.SoilConstraintsJson);
+                            if (csDoc.RootElement.TryGetProperty("crop_evaluation_summary", out var cesEl) && cesEl.ValueKind == JsonValueKind.Object)
+                            {
+                                var calCtx = cesEl.TryGetProperty("planting_calendar_context", out var cc) ? cc.GetString() : null;
+                                var eligStat = cesEl.TryGetProperty("eligibility_status", out var es) ? es.GetString() : null;
+                                var viableCnt = cesEl.TryGetProperty("viable_candidates_count", out var vc) && vc.ValueKind == JsonValueKind.Number ? vc.GetInt32() : topCrops.Count;
+                                if (!string.IsNullOrWhiteSpace(calCtx))
+                                    col.Item().Text($"Planting Calendar Context: {calCtx}").FontSize(8.2f).FontColor(slate);
+                                if (string.Equals(eligStat, "INSUFFICIENT_ELIGIBLE_CROPS", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    col.Item().Border(0.8f).BorderColor("#D97706").Background("#FFFBEB").Padding(6)
+                                        .Text($"INSUFFICIENT ELIGIBLE CROPS ({viableCnt}/3 viable): Severe soil or climate constraints eliminated most candidates. Prioritize remediation before routine cropping.")
+                                        .FontSize(8.2f).SemiBold().FontColor("#92400E");
+                                }
+                            }
+                        }
+                        catch { /* optional summary metadata */ }
+                    }
+
                     col.Item().Table(table =>
                     {
                         table.ColumnsDefinition(cols =>

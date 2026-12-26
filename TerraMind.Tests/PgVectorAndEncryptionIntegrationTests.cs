@@ -612,4 +612,73 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         Assert.That(saskTop.Overlaps(new[] { "wheat", "canola", "barley" }), Is.True, $"Expected temperate spring cereal, got: {string.Join(", ", saskTop)}");
         Assert.That(saskTop, Does.Not.Contain("maize"));
     }
+
+    [Test]
+    public void V32_Batch2Defects_And45CropGlobalParity_MatchPythonRules()
+    {
+        // C1 + M4: Kerala tropical Perennial -> tropical plantations lead, apple excluded
+        var keralaReq = new AnalyzeSoilRequest
+        {
+            Region = "Kerala, India", Nitrogen = 160, Phosphorus = 50, Potassium = 200,
+            Ph = 5.5, Ec = 0.4, OrganicCarbon = 3.8, Temperature = 28, Humidity = 88, Rainfall = 300,
+            SoilTexture = "Clay", Season = "Perennial", IrrigationSource = "rainfed", Sar = 2, EspPct = 3, CecCmolKg = 32
+        };
+        var keralaCrops = EcoCropSqiEngine.EvaluateEcoCropTop3(keralaReq, false).Select(c => c.Crop).ToList();
+        Assert.That(keralaCrops, Does.Not.Contain("apple"));
+        Assert.That(keralaCrops.Any(c => c is "tea" or "pineapple" or "oil_palm" or "rubber" or "coconut" or "banana"), Is.True);
+
+        // C2 + N1: Strict monotonicity (#1 >= #2 >= #3) + unified sodicity keys
+        var multanReq = new AnalyzeSoilRequest
+        {
+            Region = "Multan, Punjab, Pakistan", Nitrogen = 90, Phosphorus = 22, Potassium = 110,
+            Ph = 8.4, Ec = 4.5, OrganicCarbon = 0.40, Temperature = 39, Humidity = 30, Rainfall = 20,
+            SoilTexture = "Sandy", Season = "Kharif", IrrigationSource = "tubewell",
+            Sar = 16, EspPct = 19, CecCmolKg = 10, WaterEcDsM = 3.0, WaterRscMeqL = 5.0
+        };
+        var multanTop = EcoCropSqiEngine.EvaluateEcoCropTop3(multanReq, true);
+        for (int i = 0; i < multanTop.Count - 1; i++)
+            Assert.That(multanTop[i].AbsoluteSuitabilityPct, Is.GreaterThanOrEqualTo(multanTop[i + 1].AbsoluteSuitabilityPct));
+        Assert.That(multanTop[0].SuitabilityFactors!.ContainsKey("sodicity_esp_fit"), Is.True);
+        Assert.That(multanTop[0].SuitabilityFactors!.ContainsKey("sodicity_tolerance"), Is.True);
+
+        // C3: Starvation + arid rainfed Balochistan must NOT score >= 70% Suitable
+        var balochReq = new AnalyzeSoilRequest
+        {
+            Region = "Balochistan, Pakistan", Nitrogen = 8, Phosphorus = 2, Potassium = 5,
+            Ph = 7.8, Ec = 0.5, OrganicCarbon = 0.15, Temperature = 30, Humidity = 20, Rainfall = 10,
+            SoilTexture = "Sandy", Season = "Kharif", IrrigationSource = "rainfed", Sar = 3, EspPct = 4, CecCmolKg = 5
+        };
+        var balochTop = EcoCropSqiEngine.EvaluateEcoCropTop3(balochReq, false);
+        Assert.That(balochTop[0].AbsoluteSuitabilityPct, Is.LessThan(70.0));
+        Assert.That(balochTop[0].SuitabilityTier, Is.Not.EqualTo("Suitable"));
+
+        // M2: Mutually-confirmed extreme alkali (SAR 35, ESP 45) computes staged gypsum, NOT hold
+        var haryanaReq = new AnalyzeSoilRequest
+        {
+            Region = "Haryana, India", Nitrogen = 85, Phosphorus = 20, Potassium = 100,
+            Ph = 10.2, Ec = 3.0, OrganicCarbon = 0.30, Temperature = 34, Humidity = 40, Rainfall = 40,
+            SoilTexture = "Clay", Season = "Kharif", IrrigationSource = "tubewell",
+            Sar = 35, EspPct = 45, CecCmolKg = 35, WaterEcDsM = 1.5, WaterRscMeqL = 8.0
+        };
+        var haryanaDiag = ScientificAgronomyEngine.ClassifySoilConstraints(haryanaReq);
+        var haryanaRx = ScientificAgronomyEngine.CalculatePrescription(haryanaReq, "cotton", haryanaDiag);
+        var haryanaAmendIds = System.Text.Json.JsonSerializer.SerializeToElement(haryanaRx.Amendments)
+            .EnumerateArray().Select(a => a.GetProperty("rule_id").GetString()).ToList();
+        Assert.That(haryanaAmendIds, Does.Contain("AMEND-GYPSUM-SODIC"));
+        Assert.That(haryanaAmendIds, Does.Not.Contain("AMEND-GYPSUM-HOLD"));
+
+        // M3: Lethal heat 48 C (Riyadh) -> OUT_OF_DOMAIN, SQI < 39, PROVISIONAL, INSUFFICIENT_ELIGIBLE_CROPS
+        var riyadhReq = new AnalyzeSoilRequest
+        {
+            Region = "Riyadh, Saudi Arabia", Nitrogen = 100, Phosphorus = 25, Potassium = 120,
+            Ph = 8.1, Ec = 1.5, OrganicCarbon = 0.4, Temperature = 48, Humidity = 12, Rainfall = 2,
+            SoilTexture = "Sandy", Season = "Kharif", IrrigationSource = "drip", Sar = 4, EspPct = 5, CecCmolKg = 9
+        };
+        var riyadhPred = PythonAiClient.BuildFallbackPrediction(riyadhReq);
+        Assert.That(riyadhPred.SoilConstraints!["diagnostic_state"]?.ToString(), Is.EqualTo("OUT_OF_DOMAIN"));
+        Assert.That(riyadhPred.SoilHealthScore, Is.LessThan(39.0));
+        Assert.That(riyadhPred.RecommendationStatus, Is.EqualTo("PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"));
+        var cesEl = System.Text.Json.JsonSerializer.SerializeToElement(riyadhPred.SoilConstraints["crop_evaluation_summary"]);
+        Assert.That(cesEl.GetProperty("eligibility_status").GetString(), Is.EqualTo("INSUFFICIENT_ELIGIBLE_CROPS"));
+    }
 }

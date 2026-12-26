@@ -66,6 +66,11 @@ public static class ScientificAgronomyEngine
         ["cowpea"]      = new(25,  45, 40,  5.2, 7.2, 4.9, 1.5,  740,  42,  45, 125,  48),
         ["faba_bean"]   = new(25,  50, 45,  6.0, 7.8, 1.6, 2.6,  480,  72,  65, 155,  58),
         ["sugar_beet"]  = new(130, 60, 110, 6.5, 8.0, 7.0, 52.0,  48, 145, 190, 330, 175),
+        ["tea"]         = new(120, 40, 80,  4.2, 5.6, 1.2, 2.2, 2100, 380, 140, 720, 260),
+        ["pineapple"]   = new(120, 45, 140, 4.2, 5.8, 1.5, 42.0, 220, 620, 210, 540, 290),
+        ["oil_palm"]    = new(130, 50, 160, 4.5, 6.5, 2.5, 18.0, 175, 350, 120, 480, 240),
+        ["rubber"]      = new(85,  40, 85,  4.4, 6.2, 1.5, 1.6, 1650, 320,  95, 520, 190),
+        ["groundnut"]   = new(25,  50, 45,  5.3, 7.4, 3.2, 2.0,  780,  95,  85, 210,  75),
     };
 
     public sealed record ConstraintSummary(
@@ -222,15 +227,30 @@ public static class ScientificAgronomyEngine
             double expectedEsp = gapon > -0.95 ? Math.Clamp(100.0 * gapon / (1.0 + gapon), 0.0, 100.0) : 0.0;
             if (Math.Abs(s.EspPct.Value - expectedEsp) >= 7.5)
             {
-                sarEspInconsistent = true;
-                constraints.Add(new
+                bool mutuallyConfirmedExtremeAlkali = s.Sar.Value >= 20.0 && s.EspPct.Value >= 25.0;
+                if (mutuallyConfirmedExtremeAlkali)
                 {
-                    axis = "Data Consistency",
-                    severity = "High",
-                    rule_id = "USDA-SAR-ESP-MISMATCH",
-                    diagnosis = $"Chemical inconsistency between SAR ({s.Sar.Value:F1}) and ESP ({s.EspPct.Value:F1}%): USDA Gapon equilibrium predicts ESP ≈ {expectedEsp:F1}%. Verify lab units before applying gypsum."
-                });
-                reviewReasons.Add($"SAR ({s.Sar.Value:F1}) vs ESP ({s.EspPct.Value:F1}%) mismatch (expected ESP ≈ {expectedEsp:F1}%): re-verify lab sheet before gypsum.");
+                    constraints.Add(new
+                    {
+                        axis = "Data Consistency",
+                        severity = "Moderate",
+                        rule_id = "USDA-SAR-ESP-HIGH-ALKALI-SHIFT",
+                        diagnosis = $"Both SAR ({s.Sar.Value:F1}) and ESP ({s.EspPct.Value:F1}%) independently confirm severe sodicity (Gapon predicts ESP ≈ {expectedEsp:F1}%; carbonate alkalinity can shift Gapon K_G). Computing staged provisional gypsum — confirm Schoonover GR in lab."
+                    });
+                    reviewReasons.Add($"Extreme alkali SAR ({s.Sar.Value:F1}) / ESP ({s.EspPct.Value:F1}%) divergence: confirm lab Schoonover GR before bulk gypsum.");
+                }
+                else
+                {
+                    sarEspInconsistent = true;
+                    constraints.Add(new
+                    {
+                        axis = "Data Consistency",
+                        severity = "High",
+                        rule_id = "USDA-SAR-ESP-MISMATCH",
+                        diagnosis = $"Chemical inconsistency between SAR ({s.Sar.Value:F1}) and ESP ({s.EspPct.Value:F1}%): USDA Gapon equilibrium predicts ESP ≈ {expectedEsp:F1}%. Verify lab units before applying gypsum."
+                    });
+                    reviewReasons.Add($"SAR ({s.Sar.Value:F1}) vs ESP ({s.EspPct.Value:F1}%) mismatch (expected ESP ≈ {expectedEsp:F1}%): re-verify lab sheet before gypsum.");
+                }
             }
         }
         else if (s.Sar.HasValue && !s.EspPct.HasValue)
@@ -417,7 +437,12 @@ public static class ScientificAgronomyEngine
             }
             extended.Add($"Irrigation water quality ({(string.IsNullOrEmpty(irrLow) ? "measured" : irrLow)}): {wqStatus} (ECw={s.WaterEcDsM}, SARw={s.WaterSar}, RSC={s.WaterRscMeqL} meq/L).");
         }
-        if (s.Temperature >= 40.0)
+        if (s.Temperature >= 44.0)
+        {
+            constraints.Add(new { axis = "Thermal Stress", severity = "Critical", rule_id = "FAO-HEAT-LETHAL", diagnosis = $"Lethal extreme heat ({s.Temperature:F1}°C >= 44°C, FAO EcoCrop): exceeds survival envelope of conventional annual crops; only oasis perennials (date palm) or protected shade-house systems are feasible." });
+            reviewReasons.Add($"Lethal extreme heat ({s.Temperature:F1}°C >= 44°C) renders standard annual crop recommendations unsafe.");
+        }
+        else if (s.Temperature >= 40.0)
             constraints.Add(new { axis = "Thermal Stress", severity = "High", rule_id = "FAO-HEAT-STRESS", diagnosis = $"Extreme heat stress ({s.Temperature:F1}°C >= 40°C): prioritize heat-tolerant crops and early-morning irrigation." });
         else if (s.Temperature <= 5.0)
             constraints.Add(new { axis = "Thermal Stress", severity = "Moderate", rule_id = "FAO-COLD-FROST", diagnosis = $"Cold / frost highland stress ({s.Temperature:F1}°C <= 5°C): restrict sowing to frost-hardy Rabi crops." });
@@ -462,7 +487,7 @@ public static class ScientificAgronomyEngine
 
         bool highClimateOrDrain = s.Temperature >= 40.0 || (s.Rainfall >= 200.0 && texLow.Contains("clay"));
         string overallRisk =
-            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical" || wqCrit || s.BoronMgKg is >= 3.0) ? "Critical" :
+            (plausibilityBlocked || isHistosol || reactionSev == "Critical" || salinitySev == "Critical" || sodicitySev == "Critical" || wqCrit || s.BoronMgKg is >= 3.0 || s.Temperature >= 44.0) ? "Critical" :
             (reactionSev == "High" || salinitySev == "High" || sodicitySev == "High" || sarEspInconsistent || s.BoronMgKg is > 2.0 || highClimateOrDrain || s.Phosphorus < 20.0 || wqHigh) ? "High" :
             (reactionSev == "Moderate" || salinitySev == "Moderate" || s.OrganicCarbon < 0.40 || s.BulkDensityGCm3 is >= 1.60 || s.SoilDepthCm is < 10.0 || s.Temperature <= 5.0 || (s.Rainfall <= 25.0 && !confirmedIrrigated) || s.Nitrogen < 40.0 || s.Potassium < 30.0 || wqMod) ? "Moderate" : "Low";
 
@@ -479,7 +504,7 @@ public static class ScientificAgronomyEngine
         bool mehlichCalcWarn = pMeth.Contains("mehlich") && (s.Ph >= 7.5 || s.CaCo3Pct is >= 5.0);
 
         string diagnosticState =
-            (isHistosol || s.Ec > 10.0 || s.Ph > 9.8 || s.Ph < 3.8) ? "OUT_OF_DOMAIN" :
+            (isHistosol || s.Ec > 10.0 || s.Ph > 9.8 || s.Ph < 3.8 || s.Temperature >= 46.0) ? "OUT_OF_DOMAIN" :
             (plausibilityBlocked || sarEspInconsistent || mehlichCalcWarn || (suspectedSodic && !sodicityMeasured)) ? "EXPERT_REVIEW" :
             (overallRisk == "Critical" || s.Ec >= 8.0 || confirmedSodic || s.Ph < 5.0 || s.Ph > 8.8) ? "SEVERE" :
             (overallRisk == "High" || s.Ec >= 4.0 || s.Ph < 5.5 || anyNutrientDef || s.Nitrogen < 40.0 || s.OrganicCarbon < 0.40) ? "CONSTRAINED" :

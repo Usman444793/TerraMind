@@ -612,7 +612,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "barley"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Sodic (Non-Saline \u2014 USDA Confirmed)",
     "py_sqi": 39.2,
     "py_urea": 57.7,
@@ -1542,7 +1542,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "maize"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Acid-Saline Hazard",
     "py_sqi": 22.8,
     "py_urea": 182.0,
@@ -5448,7 +5448,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "maize"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Acid-Saline Hazard",
     "py_sqi": 21.5,
     "py_urea": 103.1,
@@ -5727,7 +5727,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "maize"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Sodic (Non-Saline \u2014 USDA Confirmed)",
     "py_sqi": 34.7,
     "py_urea": 69.1,
@@ -6471,7 +6471,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "barley"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Sodic (Non-Saline \u2014 USDA Confirmed)",
     "py_sqi": 29.4,
     "py_urea": 0.0,
@@ -6843,7 +6843,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "maize"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Saline-Sodic (USDA Confirmed)",
     "py_sqi": 30.3,
     "py_urea": 116.4,
@@ -9325,7 +9325,7 @@
     },
     "py_diag_state": "CONSTRAINED",
     "py_primary_class": "Normal / No Major Salt-Acid Hazard",
-    "py_sqi": 91.6,
+    "py_sqi": 85.8,
     "py_urea": 106.6,
     "py_dap": 0.0,
     "py_mop": 4.8
@@ -11059,7 +11059,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "sorghum"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Saline-Sodic (USDA Confirmed)",
     "py_sqi": 25.5,
     "py_urea": 0.0,
@@ -11989,7 +11989,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "chickpea"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Acidic Soil Constraint",
     "py_sqi": 29.9,
     "py_urea": 0.0,
@@ -14097,7 +14097,7 @@
       "BulkDensityGCm3": 1.4,
       "TargetCrop": "maize"
     },
-    "py_diag_state": "EXPERT_REVIEW",
+    "py_diag_state": "SEVERE",
     "py_primary_class": "Saline-Sodic (USDA Confirmed)",
     "py_sqi": 18.6,
     "py_urea": 138.0,

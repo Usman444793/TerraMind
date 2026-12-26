@@ -32,7 +32,7 @@ public static class EcoCropSqiEngine
         new("guar",        ["Kharif", "Zaid"],  8.8, 17.0, 5.6, 6.4, 8.4, 9.2, 18, 26, 40, 47,   5,  12,  500,  950,  20, 35,  25, 25),
         new("maize",       ["Kharif"],          1.7, 12.0, 4.6, 5.5, 7.6, 8.5, 14.5, 20, 32, 40,  40,  75, 1200, 2200, 120, 55,  45, 14),
         new("sugarcane",   ["Kharif"],          1.7,  5.9, 5.0, 5.8, 7.8, 8.7, 15, 24, 36, 43,  70, 130, 1800, 3200, 150, 70,  80, 18),
-        new("jute",        ["Kharif"],          2.2, 11.0, 4.8, 5.6, 7.3, 8.2, 20, 25, 35, 42, 900, 1200, 2200, 3500,  80, 40,  40, 15),
+        new("jute",        ["Kharif"],          2.2, 11.0, 4.8, 5.6, 7.6, 8.3, 20, 25, 35, 42, 140,  200, 2200, 3500,  80, 40,  40, 15),
         new("pigeonpeas",  ["Kharif"],          2.0, 11.5, 4.8, 5.5, 7.6, 8.4, 14, 22, 35, 44,  30,  75, 1100, 2000,  25, 50,  30, 11),
         new("blackgram",   ["Kharif", "Zaid"],  1.8, 13.0, 5.2, 6.0, 7.6, 8.4, 15, 24, 35, 43,  28,  55,  900, 1700,  25, 45,  30, 10),
         new("mungbean",    ["Kharif", "Zaid"],  1.8, 14.0, 5.4, 6.2, 7.6, 8.4, 16, 25, 36, 44,  22,  45,  850, 1600,  25, 45,  30, 10),
@@ -41,25 +41,30 @@ public static class EcoCropSqiEngine
         new("watermelon",  ["Zaid"],            2.2, 11.0, 5.2, 6.0, 7.5, 8.3, 16, 24, 34, 42,  20,  40,   95,  240,  95, 45,  65, 15),
         new("muskmelon",   ["Zaid"],            2.2, 10.5, 5.4, 6.0, 7.6, 8.4, 16, 24, 35, 43,  15,  30,   85,  220,  90, 45,  60, 15),
         new("pomegranate", ["Perennial"],       4.5,  8.0, 5.2, 6.0, 8.2, 9.0,  8, 18, 34, 44,  25,  70,  150,  350,  60, 35,  60, 22),
-        new("banana",      ["Perennial"],       1.5, 14.0, 5.0, 5.8, 7.2, 8.2, 15, 24, 33, 40,  70, 100, 2200, 3800, 140, 65, 120, 12),
-        new("mango",       ["Perennial"],       2.0, 12.0, 5.0, 5.6, 7.6, 8.5, 12, 24, 36, 45,  40,  85, 2000, 3500,  80, 40,  75, 15),
+        new("banana",      ["Perennial"],       1.5, 14.0, 4.2, 5.0, 7.4, 8.2, 15, 24, 33, 40,  70, 120, 2200, 3800, 140, 65, 120, 12),
+        new("mango",       ["Perennial"],       2.0, 12.0, 4.4, 5.2, 7.6, 8.5, 12, 24, 36, 45,  40,  85, 2000, 3500,  80, 40,  75, 15),
         new("grapes",      ["Perennial"],       2.5,  9.6, 5.2, 6.0, 7.6, 8.5,  6, 16, 30, 40,  30,  60,  900, 1600,  70, 60, 100, 18),
         new("apple",       ["Perennial"],       1.7, 13.0, 5.0, 5.8, 7.0, 7.8,  2, 12, 24, 32,  50,  95, 1100, 1800,  75, 50,  90, 10),
         new("orange",      ["Perennial"],       1.7, 16.0, 5.2, 6.0, 7.5, 8.3,  8, 16, 30, 40,  50,  90, 1600, 2600,  85, 45,  75, 12),
         new("papaya",      ["Perennial"],       2.0, 12.0, 5.2, 6.0, 7.2, 8.0, 15, 24, 35, 42,  60, 110, 2200, 3600, 110, 55,  95, 12),
-        new("coconut",     ["Perennial"],       4.0,  7.5, 5.0, 5.6, 7.8, 8.6, 20, 25, 34, 41, 900, 1200, 2500, 4200,  80, 40,  95, 22),
-        new("coffee",      ["Perennial"],       1.2, 18.0, 4.5, 5.2, 6.5, 7.0, 14, 18, 25, 29, 1000, 1300, 2400, 3600, 100, 40,  80, 10),
-        new("soybean",     ["Kharif"],          5.0, 20.0, 4.5, 5.5, 7.2, 8.2, 12, 20, 30, 38,  220,  450, 1350, 2000,  35, 60,  70, 15),
-        new("canola",      ["Rabi"],            6.5, 13.0, 5.2, 5.8, 7.8, 8.6,  2, 12, 22, 29,  150,  320,  850, 1400, 105, 45,  45, 22),
-        new("sunflower",   ["Rabi", "Kharif"],  4.8,  5.0, 5.2, 6.0, 7.8, 8.6,  8, 17, 28, 36,  180,  350,  650, 1100,  90, 45,  60, 20),
-        new("date_palm",   ["Perennial"],       4.0,  3.6, 5.5, 6.8, 8.5, 9.5, 15, 25, 42, 50,   10,   20,  350,  700,  90, 40, 110, 40),
-        new("cassava",     ["Kharif", "Perennial"], 1.5, 14.0, 4.2, 4.8, 6.8, 7.8, 16, 24, 32, 38, 600, 1000, 2200, 3500, 65, 30, 95, 10),
-        new("rye",         ["Rabi"],           11.4, 10.8, 4.0, 4.5, 7.0, 8.0, -2,  8, 18, 26,  250,  450,  950, 1500,  75, 35,  40, 35),
-        new("oats",        ["Rabi"],            5.0,  7.0, 4.2, 4.7, 7.0, 8.0,  0,  9, 19, 27,  300,  500, 1000, 1600,  80, 35,  45, 30),
-        new("potato",      ["Rabi"],            1.7, 12.0, 4.2, 4.8, 6.5, 7.6,  5, 11, 21, 27,  250,  450,  950, 1500, 130, 70, 130, 12),
-        new("cowpea",      ["Kharif"],          4.9, 12.0, 4.5, 5.2, 7.2, 8.2, 16, 22, 33, 40,  180,  320, 1500, 2200,  25, 40,  45, 14),
-        new("faba_bean",   ["Rabi"],            1.6,  9.6, 5.0, 6.0, 7.8, 8.5,  3, 12, 22, 29,  200,  400,  950, 1400,  25, 50,  50, 14),
-        new("sugar_beet",  ["Rabi"],            7.0,  5.9, 5.8, 6.5, 8.0, 8.8,  4, 14, 26, 33,   85,  180,  800, 1200, 125, 60, 110, 40),
+        new("coconut",     ["Perennial"],       4.0,  7.5, 4.5, 5.0, 7.8, 8.6, 20, 25, 34, 41, 140, 220, 2500, 4200,  80, 40,  95, 22),
+        new("coffee",      ["Perennial"],       1.2, 18.0, 4.4, 5.0, 6.5, 7.0, 14, 18, 27, 31, 160, 240, 2400, 3600, 100, 40,  80, 10),
+        new("soybean",     ["Kharif"],          5.0, 20.0, 4.5, 5.5, 7.2, 8.2, 12, 20, 30, 38, 150, 220, 1350, 2000,  35, 60,  70, 15),
+        new("canola",      ["Rabi"],            6.5, 13.0, 5.2, 5.8, 7.8, 8.6,  2, 11, 22, 29,  45,  75,  850, 1400, 105, 45,  45, 22),
+        new("sunflower",   ["Rabi", "Kharif"],  4.8,  5.0, 5.2, 6.0, 7.8, 8.6,  8, 17, 28, 36, 180, 350,  650, 1100,  90, 45,  60, 20),
+        new("date_palm",   ["Perennial"],       4.0,  3.6, 5.5, 6.8, 8.5, 9.5, 15, 25, 42, 50,  10,  20,  350,  700,  90, 40, 110, 40),
+        new("cassava",     ["Kharif", "Perennial"], 1.5, 14.0, 4.2, 4.8, 6.8, 7.8, 16, 24, 32, 38, 140, 210, 2200, 3500, 65, 30, 95, 10),
+        new("rye",         ["Rabi"],           11.4, 10.8, 4.0, 4.5, 7.0, 8.0, -2,  8, 18, 26, 250, 450,  950, 1500,  75, 35,  40, 35),
+        new("oats",        ["Rabi"],            5.0,  7.0, 4.2, 4.7, 7.0, 8.0,  0,  9, 19, 27, 300, 500, 1000, 1600,  80, 35,  45, 30),
+        new("potato",      ["Rabi"],            1.7, 12.0, 4.2, 4.8, 6.5, 7.6,  5, 11, 21, 27, 250, 450,  950, 1500, 130, 70, 130, 12),
+        new("cowpea",      ["Kharif"],          4.9, 12.0, 4.5, 5.2, 7.2, 8.2, 16, 22, 33, 40, 180, 320, 1500, 2200,  25, 40,  45, 14),
+        new("faba_bean",   ["Rabi"],            1.6,  9.6, 5.0, 6.0, 7.8, 8.5,  3, 12, 22, 29, 200, 400,  950, 1400,  25, 50,  50, 14),
+        new("sugar_beet",  ["Rabi"],            7.0,  5.9, 5.8, 6.5, 8.0, 8.8,  4, 14, 26, 33,  85, 180,  800, 1200, 125, 60, 110, 40),
+        new("tea",         ["Perennial", "Kharif"], 1.2, 16.0, 3.8, 4.2, 5.6, 6.3, 12, 18, 29, 34, 150, 220, 2600, 4000, 110, 35,  70,  8),
+        new("pineapple",   ["Perennial", "Kharif"], 1.5, 14.0, 3.8, 4.2, 5.8, 6.6, 16, 22, 32, 37, 140, 220, 2200, 3500, 110, 40, 130, 10),
+        new("oil_palm",    ["Perennial"],       2.5, 12.0, 4.0, 4.5, 6.5, 7.4, 20, 25, 33, 38, 160, 240, 2800, 4200, 120, 45, 150, 12),
+        new("rubber",      ["Perennial"],       1.5, 15.0, 4.0, 4.4, 6.2, 7.0, 18, 24, 32, 37, 160, 240, 2800, 4200,  80, 35,  80, 10),
+        new("groundnut",   ["Kharif"],          3.2, 29.0, 4.8, 5.3, 7.4, 8.2, 16, 24, 33, 40,  90, 180, 1200, 1900,  25, 45,  45, 12),
     ];
 
     private static double Trapezoid(double x, double absMin, double optMin, double optMax, double absMax)
@@ -158,6 +163,28 @@ public static class EcoCropSqiEngine
             string microLbl = s.ZincMgKg is < 0.6 ? "Zinc (DTPA-Zn) Deficiency" : (s.IronMgKg is < 4.5 ? "Iron (DTPA-Fe) Deficiency" : "Boron (B) Deficiency");
             pairs.Add((microLbl, microMin));
         }
+        if (s.BoronMgKg is > 2.0)
+        {
+            double bToxScore = Math.Max(12.0, 100.0 / (1.0 + Math.Pow((s.BoronMgKg.Value - 1.5) / 1.8, 2.2)));
+            pairs.Add(($"Boron Toxicity (B={s.BoronMgKg.Value:F1} mg/kg)", bToxScore));
+            microMin = Math.Min(microMin, bToxScore);
+        }
+        if (s.WaterEcDsM is > 3.0 || s.WaterRscMeqL is > 2.5 || s.WaterSar is > 10.0)
+        {
+            double wqMin = 100.0;
+            if (s.WaterEcDsM is > 3.0)
+                wqMin = Math.Min(wqMin, Math.Max(12.0, 100.0 / (1.0 + Math.Pow(s.WaterEcDsM.Value / 3.2, 2.1))));
+            if (s.WaterRscMeqL is > 2.5)
+                wqMin = Math.Min(wqMin, Math.Max(14.0, 100.0 / (1.0 + Math.Pow(s.WaterRscMeqL.Value / 3.2, 2.0))));
+            if (s.WaterSar is > 10.0)
+                wqMin = Math.Min(wqMin, Math.Max(16.0, 100.0 / (1.0 + Math.Pow(s.WaterSar.Value / 11.0, 2.0))));
+            pairs.Add(("Irrigation Water Hazard (ECw/RSC/SARw)", wqMin));
+        }
+        if (s.Temperature >= 44.0)
+        {
+            double heatScore = Math.Max(10.0, 100.0 / (1.0 + Math.Pow((s.Temperature - 38.0) / 3.5, 2.5)));
+            pairs.Add(($"Extreme Lethal Heat ({s.Temperature:F1}°C)", heatScore));
+        }
         var limiting = pairs.OrderBy(p => p.Val).First();
         string limitingSeverity = limiting.Val >= 85.0 ? "None (Optimal)" : (limiting.Val >= 70.0 ? "Mild" : (limiting.Val >= 50.0 ? "Moderate" : "Severe"));
         double rawSqi = Math.Round(Math.Clamp(0.55 * gMean + 0.45 * limiting.Val, 1.0, 99.5), 1);
@@ -211,7 +238,7 @@ public static class EcoCropSqiEngine
         return (overall, nutrientDeficiencies.Count > 0, breakdown);
     }
 
-    public const string CropKbVersion = "TM-CROP-KB-3.0.0";
+    public const string CropKbVersion = "TM-CROP-KB-3.2.0";
     private static readonly Dictionary<string, double> BoronToleranceMgKg = new(StringComparer.OrdinalIgnoreCase)
     {
         ["barley"] = 6.0, ["cotton"] = 6.0,
@@ -219,8 +246,8 @@ public static class EcoCropSqiEngine
         ["date_palm"] = 4.0, ["sugar_beet"] = 4.0, ["rye"] = 3.0, ["oats"] = 3.0,
         ["maize"] = 2.0, ["rice"] = 2.0, ["mustard"] = 2.0, ["canola"] = 2.0, ["sunflower"] = 2.0, ["faba_bean"] = 2.0,
         ["watermelon"] = 2.0, ["muskmelon"] = 2.0, ["mothbeans"] = 2.0, ["pomegranate"] = 2.0, ["jute"] = 2.0, ["coconut"] = 2.0,
-        ["cassava"] = 1.5, ["potato"] = 1.5, ["cowpea"] = 1.5,
-        ["soybean"] = 1.0, ["chickpea"] = 1.0, ["lentil"] = 1.0, ["mungbean"] = 1.0, ["blackgram"] = 1.0,
+        ["cassava"] = 1.5, ["potato"] = 1.5, ["cowpea"] = 1.5, ["groundnut"] = 1.5, ["oil_palm"] = 1.5, ["rubber"] = 1.5, ["pineapple"] = 1.5,
+        ["soybean"] = 1.0, ["chickpea"] = 1.0, ["lentil"] = 1.0, ["mungbean"] = 1.0, ["blackgram"] = 1.0, ["tea"] = 1.0,
         ["pigeonpeas"] = 1.0, ["kidneybeans"] = 0.75, ["orange"] = 0.75, ["apple"] = 0.75,
         ["grapes"] = 0.75, ["banana"] = 1.0, ["mango"] = 1.0, ["papaya"] = 1.0, ["coffee"] = 1.0
     };
@@ -246,7 +273,8 @@ public static class EcoCropSqiEngine
         ["papaya"] = 60, ["coconut"] = 90, ["coffee"] = 90,
         ["soybean"] = 45, ["canola"] = 40, ["sunflower"] = 60, ["date_palm"] = 120,
         ["cassava"] = 50, ["rye"] = 40, ["oats"] = 35, ["potato"] = 35,
-        ["cowpea"] = 40, ["faba_bean"] = 45, ["sugar_beet"] = 55
+        ["cowpea"] = 40, ["faba_bean"] = 45, ["sugar_beet"] = 55,
+        ["tea"] = 90, ["pineapple"] = 35, ["oil_palm"] = 100, ["rubber"] = 120, ["groundnut"] = 40
     };
 
     public static List<AiCropCandidate> EvaluateEcoCropTop3(AnalyzeSoilRequest s, bool isProvisional) =>
@@ -272,18 +300,23 @@ public static class EcoCropSqiEngine
 
         var excluded = new List<object>(4);
 
-        // Stage 1A: Hydro-Climatic Agro-Ecological Filter (true climate physics — never country-name string hacks!)
-        bool isHumidMonsoonClimate = s.Humidity >= 65.0 && s.Rainfall >= 900.0 && s.Temperature >= 22.0;
-        bool isTropicalCoffeeClimate = s.Humidity >= 60.0 && s.Rainfall >= 1000.0 && s.Temperature is >= 14.0 and <= 28.0 && s.Ph <= 6.8;
-        bool isTropicalCassavaClimate = s.Rainfall >= 650.0 && s.Temperature >= 20.0 && s.Ph <= 7.6;
-        bool isAridDateClimate = s.Temperature >= 22.0 && !(s.Humidity >= 75.0 && s.Rainfall >= 1000.0);
+        // Stage 1A: Hydro-Climatic Agro-Ecological Filter (supports BOTH monthly & annual tropical rainfall via RH + rain physics!)
+        double effHum = s.Humidity;
+        bool isHumidMonsoonClimate = s.Temperature >= 22.0 && ((effHum >= 65.0 && s.Rainfall >= 900.0) || (effHum >= 76.0 && s.Rainfall >= 180.0));
+        bool isTropicalCoffeeClimate = s.Temperature is >= 14.0 and <= 30.0 && s.Ph <= 6.8 && ((effHum >= 60.0 && s.Rainfall >= 1000.0) || (effHum >= 78.0 && s.Rainfall >= 220.0));
+        bool isTropicalCassavaClimate = s.Temperature >= 20.0 && s.Ph <= 7.6 && (s.Rainfall >= 650.0 || (effHum >= 72.0 && s.Rainfall >= 180.0));
+        bool isAcidTropicalPlantation = s.Temperature >= 18.0 && s.Ph <= 6.5 && ((effHum >= 65.0 && s.Rainfall >= 900.0) || (effHum >= 76.0 && s.Rainfall >= 180.0));
+        bool isAridDateClimate = s.Temperature >= 22.0 && !(effHum >= 75.0 && s.Rainfall >= 300.0);
+        bool isTemperateChillClimate = !(s.Temperature >= 26.0 && effHum >= 70.0);
         int aezEligibleCount = 0;
         foreach (var c in eligible)
         {
             bool drop = (c.Crop is ("jute" or "coconut") && !isHumidMonsoonClimate)
                 || (c.Crop == "coffee" && !isTropicalCoffeeClimate)
                 || (c.Crop == "cassava" && !isTropicalCassavaClimate)
-                || (c.Crop == "date_palm" && !isAridDateClimate);
+                || (c.Crop is ("tea" or "pineapple" or "oil_palm" or "rubber") && !isAcidTropicalPlantation)
+                || (c.Crop == "date_palm" && !isAridDateClimate)
+                || (c.Crop == "apple" && !isTemperateChillClimate);
             if (!drop) aezEligibleCount++;
         }
         bool applyAezFilter = aezEligibleCount >= 2;
@@ -308,31 +341,43 @@ public static class EcoCropSqiEngine
             : irrLow is "drip" or "sprinkler"
                 ? Math.Max(s.Rainfall, s.Rainfall + 95.0)
                 : s.Rainfall;
-        var scored = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SBoron, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(eligible.Length);
+        var scored = new List<(EcoCropSpec Spec, double Score, double Mech, bool Viable, double SSal, double SSod, double SBoron, double SRsc, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(eligible.Length);
         foreach (var p in eligible)
         {
             if (applyAezFilter && p.Crop is ("jute" or "coconut") && !isHumidMonsoonClimate)
             {
                 humidRemovedCount++;
-                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires humid tropical/monsoon climate (RH>=65%, rain>=900 mm, T>=22°C); observed RH={s.Humidity:F0}%, rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C." });
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires humid tropical/monsoon climate (T>=22°C with RH>=76% & rain>=180 mm/mo OR RH>=65% & rain>=900 mm/yr); observed RH={effHum:F0}%, rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C." });
                 continue;
             }
             if (applyAezFilter && p.Crop == "coffee" && !isTropicalCoffeeClimate)
             {
                 humidRemovedCount++;
-                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires humid tropical highland regime (RH>=60%, rain>=1000 mm, 14–28°C, pH<=6.8); observed RH={s.Humidity:F0}%, rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C, pH={s.Ph:F1}." });
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires humid tropical highland/equatorial regime (14–30°C, pH<=6.8, humid rain); observed RH={effHum:F0}%, rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C, pH={s.Ph:F1}." });
                 continue;
             }
             if (applyAezFilter && p.Crop == "cassava" && !isTropicalCassavaClimate)
             {
                 humidRemovedCount++;
-                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires warm tropical rainfed regime (rain>=650 mm, T>=20°C, pH<=7.6); observed rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C, pH={s.Ph:F1}." });
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires warm tropical rainfed regime (T>=20°C, pH<=7.6, rain>=650 mm/yr or RH>=72% & rain>=180 mm/mo); observed RH={effHum:F0}%, rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C, pH={s.Ph:F1}." });
+                continue;
+            }
+            if (applyAezFilter && p.Crop is ("tea" or "pineapple" or "oil_palm" or "rubber") && !isAcidTropicalPlantation)
+            {
+                humidRemovedCount++;
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires humid acidic tropical plantation regime (T>=18°C, pH<=6.5, RH>=76% & rain>=180 mm/mo or >=900 mm/yr); observed RH={effHum:F0}%, rain={s.Rainfall:F0} mm, T={s.Temperature:F1}°C, pH={s.Ph:F1}." });
                 continue;
             }
             if (applyAezFilter && p.Crop == "date_palm" && !isAridDateClimate)
             {
                 humidRemovedCount++;
-                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires warm arid/semi-arid oasis climate (T>=22°C, non-rainforest); observed T={s.Temperature:F1}°C, RH={s.Humidity:F0}%, rain={s.Rainfall:F0} mm." });
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires warm arid/semi-arid oasis climate (T>=22°C, non-rainforest); observed T={s.Temperature:F1}°C, RH={effHum:F0}%, rain={s.Rainfall:F0} mm." });
+                continue;
+            }
+            if (applyAezFilter && p.Crop == "apple" && !isTemperateChillClimate)
+            {
+                humidRemovedCount++;
+                excluded.Add(new { crop = p.Crop, limiting_axis = "Hydro-Climatic AEZ", reason = $"Requires temperate winter chill hours (incompatible with humid tropical lowlands T>=26°C, RH>=70%); observed T={s.Temperature:F1}°C, RH={effHum:F0}%." });
                 continue;
             }
             double sSal = effEc <= p.EcT
@@ -364,9 +409,13 @@ public static class EcoCropSqiEngine
                 if (!hasPaddyWater && irrLow is "rainfed" or "drip" or "sprinkler")
                     sTex *= 0.52;
             }
-            else if (p.Crop is "cotton" or "chickpea" or "lentil" or "mungbean" or "blackgram" or "pigeonpeas" or "maize" or "soybean" or "cassava" or "potato" or "canola" or "sunflower" or "cowpea" or "faba_bean" or "sugar_beet" or "rye" or "oats")
+            else if (p.Crop is ("sorghum" or "millet") && effHum >= 72.0 && s.Rainfall >= 150.0)
             {
-                if (texLow.Contains("clay") && s.Rainfall >= 200.0) sTex = 0.78;
+                sTex = 0.84;
+            }
+            else if (p.Crop is not ("jute" or "sugarcane") && texLow.Contains("clay") && s.Rainfall >= 200.0)
+            {
+                sTex = 0.78;
             }
 
             double sDepth = 1.0;
@@ -384,15 +433,21 @@ public static class EcoCropSqiEngine
                 ? Math.Max(0.04, Math.Exp(-0.55 * (s.BoronMgKg.Value - bTol)))
                 : 1.0;
 
+            double sRsc = (s.WaterRscMeqL is > 2.5)
+                ? (s.WaterRscMeqL.Value > 5.0 ? 0.82 : 0.90)
+                : 1.0;
+
             double sMechGeom = Math.Min(1.0,
                 Math.Pow(sSal, 0.30)
                 * Math.Pow(sPh, 0.18)
                 * Math.Pow(sSod, 0.20)
                 * Math.Pow(sTemp, 0.12)
                 * Math.Pow(sRain, 0.12)
-                * Math.Pow(sNpk, 0.08) * sTex * sDepth);
+                * Math.Pow(sNpk, 0.08) * sTex * sDepth * sRsc);
             double thermalCeiling = sTemp < 0.04 ? sTemp * 2.5 : 1.0;
-            double sMech = Math.Min(sMechGeom, Math.Min(Math.Min(sSal, sSod), Math.Min(sBoron, thermalCeiling)));
+            double npkCeiling = sNpk < 0.55 ? (0.25 + 0.90 * sNpk) : 1.0;
+            double aridCeiling = (effRain < 20.0 && irrLow is "" or "rainfed") ? 0.60 : 1.0;
+            double sMech = Math.Min(sMechGeom, Math.Min(Math.Min(sSal, sSod), Math.Min(sBoron, Math.Min(thermalCeiling, Math.Min(npkCeiling, aridCeiling)))));
 
             bool frostOrHeatFail = sTemp < 0.039;
             bool boronHardFail = sBoron < 0.25;
@@ -416,15 +471,16 @@ public static class EcoCropSqiEngine
                                     : $"Compound biophysical stress (suitability {sMech * 100:F0}% < 22% viable floor).";
                 excluded.Add(new { crop = p.Crop, limiting_axis = axis, reason });
             }
-            scored.Add((p.Crop, sMech * salBuffer, sMech, viable, sSal, sSod, sBoron, sPh, sTemp, sRain, sTex, sDepth, sNpk));
+            scored.Add((p, sMech * salBuffer, sMech, viable, sSal, sSod, sBoron, sRsc, sPh, sTemp, sRain, sTex, sDepth, sNpk));
         }
 
-        scored.Sort((a, b) => b.Score.CompareTo(a.Score));
-        var viableList = new List<(string Crop, double Score, double Mech, bool Viable, double SSal, double SSod, double SBoron, double SPh, double STemp, double SRain, double STex, double SDepth, double SNpk)>(scored.Count);
-        foreach (var item in scored)
+        // Defect C2 fix: sort strictly by displayed absolute suitability FIRST, breaking exact ties by Score -> guarantees #1 >= #2 >= #3 ALWAYS!
+        scored.Sort((a, b) =>
         {
-            if (item.Viable) viableList.Add(item);
-        }
+            int cmp = Math.Round(b.Mech * 100.0, 1).CompareTo(Math.Round(a.Mech * 100.0, 1));
+            return cmp != 0 ? cmp : b.Score.CompareTo(a.Score);
+        });
+        var viableList = scored.Where(item => item.Viable).ToList();
         var selected = viableList.Count > 0 ? viableList.Take(3).ToList() : scored.Take(1).ToList();
 
         double top1Abs = Math.Round(selected[0].Mech * 100.0, 1);
@@ -435,6 +491,7 @@ public static class EcoCropSqiEngine
         for (int idx = 0; idx < selected.Count; idx++)
         {
             var item = selected[idx];
+            var p = item.Spec;
             double absPct = Math.Round(item.Mech * 100.0, 1);
             if (severeStress) absPct = Math.Min(absPct, 66.0);
             string suitabilityTier = absPct >= 70.0
@@ -468,7 +525,7 @@ public static class EcoCropSqiEngine
 
             topCrops.Add(new AiCropCandidate
             {
-                Crop = item.Crop,
+                Crop = p.Crop,
                 Confidence = Math.Round(absPct / 100.0, 4),
                 AbsoluteSuitabilityPct = absPct,
                 SuitabilityTier = suitabilityTier,
@@ -478,14 +535,21 @@ public static class EcoCropSqiEngine
                 PrimaryLimitingFactor = limFactor,
                 EvidenceLevel = (item.Viable && !isProvisional) ? "Mechanistic-Verified (FAO EcoCrop + USDA)" : "Provisional-Stress-Constrained",
                 ThresholdSource = "FAO EcoCrop / Maas-Hoffman (1977) / USDA Handbook 60",
-                SuitabilityFactors = new Dictionary<string, double>(9)
+                SuitabilityFactors = new Dictionary<string, double>(16)
                 {
                     ["maas_hoffman_salinity_yield"] = Math.Round(item.SSal, 3),
+                    ["salinity_ec_threshold_dsm"] = p.EcT,
+                    ["salinity_slope_pct_per_dsm"] = p.EcSlope,
                     ["sodicity_esp_fit"] = Math.Round(item.SSod, 3),
+                    ["sodicity_tolerance"] = Math.Round(item.SSod, 3),
                     ["boron_tolerance"] = Math.Round(item.SBoron, 3),
+                    ["water_rsc_factor"] = Math.Round(item.SRsc, 3),
                     ["ph_niche_match"] = Math.Round(item.SPh, 3),
+                    ["ph_opt_min"] = p.PhOptMin,
+                    ["ph_opt_max"] = p.PhOptMax,
                     ["temperature_niche_match"] = Math.Round(item.STemp, 3),
                     ["rainfall_niche_match"] = Math.Round(item.SRain, 3),
+                    ["humidity_pct_observed"] = Math.Round(effHum, 1),
                     ["climate_combined_score"] = Math.Round(Math.Sqrt(Math.Max(0.0, item.STemp * item.SRain)), 3),
                     ["texture_drainage_fit"] = Math.Round(item.STex, 3),
                     ["rooting_depth_fit"] = Math.Round(item.SDepth, 3),
@@ -495,15 +559,28 @@ public static class EcoCropSqiEngine
         }
 
         int regionalEligibleCount = eligible.Length - humidRemovedCount;
+        string eligibilityStatus = viableList.Count >= 3 ? "SUFFICIENT_ELIGIBLE_CROPS" : "INSUFFICIENT_ELIGIBLE_CROPS";
+        var regLowCal = (s.Region ?? "").Trim().ToLowerInvariant();
+        string calendarContext =
+            (regLowCal.Contains("australia") || regLowCal.Contains("brazil") || regLowCal.Contains("south africa") || regLowCal.Contains("argentina") || regLowCal.Contains("chile"))
+                ? $"Southern Hemisphere / Non-South-Asian Calendar ({reqSeason} mapped biophysically via local T={s.Temperature:F1}°C & rain={s.Rainfall:F0} mm)"
+                : (regLowCal.Contains("germany") || regLowCal.Contains("france") || regLowCal.Contains("ukraine") || regLowCal.Contains("sweden") || regLowCal.Contains("spain") || regLowCal.Contains("turkey") || regLowCal.Contains("canada") || regLowCal.Contains("usa") || regLowCal.Contains("united states") || regLowCal.Contains("california") || regLowCal.Contains("iowa") || regLowCal.Contains("manitoba") || regLowCal.Contains("saskatchewan"))
+                    ? $"Northern Temperate Calendar ({reqSeason} mapped biophysically via local T={s.Temperature:F1}°C; spring cereals unlock at T<=19.5°C)"
+                    : reqSeason.Equals("Perennial", StringComparison.OrdinalIgnoreCase)
+                        ? "Year-Round Perennial / Tropical Plantation Calendar"
+                        : $"South Asian / Subtropical {reqSeason} Cropping Calendar";
+
         var summary = new
         {
             crop_kb_version = CropKbVersion,
             season_evaluated = reqSeason,
+            planting_calendar_context = calendarContext,
+            eligibility_status = eligibilityStatus,
             eligible_candidates_count = regionalEligibleCount,
             viable_candidates_count = viableList.Count,
             excluded_crops = excluded,
             explanation_note = excluded.Count > 0
-                ? $"Returned {topCrops.Count} viable {reqSeason} crop(s) out of {regionalEligibleCount} regional candidates; {excluded.Count} candidate(s) explicitly excluded due to hard biological/chemical limits."
+                ? $"Returned {topCrops.Count} viable {reqSeason} crop(s) out of {regionalEligibleCount} regional candidates ({eligibilityStatus}); {excluded.Count} candidate(s) explicitly excluded due to hard biological/chemical limits."
                 : $"All {regionalEligibleCount} regional {reqSeason} candidates passed Stage 1 hard eligibility constraints."
         };
         return (topCrops, summary);

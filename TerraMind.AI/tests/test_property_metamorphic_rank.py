@@ -319,12 +319,12 @@ def test_independent_fao_ecocrop_and_parc_expert_rank_reference(engine: TerraMin
             "ph": 8.2, "rainfall": 12, "ec": 1.6, "organic_carbon": 0.22, "soil_texture": "Sandy",
             "season": "Kharif", "region": "Bahawalpur, Punjab, Pakistan", "sar": 3.0, "esp_pct": 3.0, "irrigation_source": "rainfed",
         }, {"millet", "guar", "sorghum"}, {"rice", "sugarcane", "maize"}, None),
-        # 6. Strongly acidic humid tropical Kharif (pH 4.6, 180 mm): FAO EcoCrop -> rice/maize/pigeonpeas, NOT cotton
+        # 6. Strongly acidic humid tropical Kharif (pH 4.6, 180 mm): FAO EcoCrop -> tea/pineapple/cassava/rice/maize/pigeonpeas, NOT cotton
         ({
             "nitrogen": 60, "phosphorus": 25, "potassium": 40, "temperature": 25, "humidity": 82,
             "ph": 4.6, "rainfall": 180, "ec": 0.3, "organic_carbon": 2.4, "soil_texture": "Clay",
             "season": "Kharif", "region": "Kenya Highlands", "sar": 1.0, "esp_pct": 1.0,
-        }, {"rice", "maize", "pigeonpeas"}, {"cotton", "barley"}, None),
+        }, {"tea", "pineapple", "cassava", "rice", "maize", "pigeonpeas"}, {"cotton", "barley"}, None),
     ]
 
     hits = 0
@@ -529,3 +529,76 @@ def test_bucket_b_sqi_consistency_cap_and_fao29_leaching_model(engine: TerraMind
     assert wq["projected_ece_season_3_ds_m"] > wq["projected_ece_season_1_ds_m"] > 1.2
     assert math.isclose(wq["water_gypsum_kg_per_1000m3"], 172.2, abs_tol=0.2)
     assert wq["three_season_accumulation_risk"] == "Critical"
+
+
+def test_v32_batch2_scientific_consistency_and_45crop_rules(engine: TerraMindInferenceEngine):
+    """Permanent regression guard for all 8 Batch 2 defects (C1-C3, M1-M4, N1) & Scientific Consistency Audit V2."""
+    # C1 + M4: Humid tropical Perennial (Kerala / Sumatra / Singapore) -> tropical plantations rank top; apple NEVER recommended
+    p_kerala = engine.predict({
+        "region": "Kerala, India", "nitrogen": 160, "phosphorus": 50, "potassium": 200,
+        "ph": 5.5, "ec": 0.4, "organic_carbon": 3.8, "temperature": 28, "humidity": 88, "rainfall": 300,
+        "soil_texture": "Clay", "season": "Perennial", "irrigation_source": "rainfed",
+        "sar": 2, "esp_pct": 3, "cec_cmol_kg": 32,
+    })
+    kerala_crops = [c["crop"] for c in p_kerala["top_crops"]]
+    assert "apple" not in kerala_crops, f"Apple must NEVER be recommended in tropical Kerala: {kerala_crops}"
+    assert set(kerala_crops) & {"coconut", "banana", "tea", "pineapple", "oil_palm", "rubber"}
+
+    # C2 + N1: Strict rank monotonicity (#1 >= #2 >= #3) + unified sodicity keys across Python & C#
+    p_multan = engine.predict({
+        "region": "Multan, Punjab, Pakistan", "nitrogen": 90, "phosphorus": 22, "potassium": 110,
+        "ph": 8.4, "ec": 4.5, "organic_carbon": 0.40, "temperature": 39, "humidity": 30, "rainfall": 20,
+        "soil_texture": "Sandy", "season": "Kharif", "irrigation_source": "tubewell",
+        "sar": 16, "esp_pct": 19, "cec_cmol_kg": 10, "water_ec_ds_m": 3.0, "water_rsc_meq_l": 5.0,
+    })
+    pcts = [c["absolute_suitability_pct"] for c in p_multan["top_crops"]]
+    assert pcts == sorted(pcts, reverse=True), f"Rank inversion detected: {pcts}"
+    for tc in p_multan["top_crops"]:
+        sf = tc["suitability_factors"]
+        assert "sodicity_esp_fit" in sf and "sodicity_tolerance" in sf
+        assert sf["sodicity_esp_fit"] == sf["sodicity_tolerance"]
+
+    # C3: Severe NPK starvation + rainfed arid (Balochistan N=8/P=2/K=5, 10mm) must NOT score >= 70% 'Suitable'
+    p_baloch = engine.predict({
+        "region": "Balochistan, Pakistan", "nitrogen": 8, "phosphorus": 2, "potassium": 5,
+        "ph": 7.8, "ec": 0.5, "organic_carbon": 0.15, "temperature": 30, "humidity": 20, "rainfall": 10,
+        "soil_texture": "Sandy", "season": "Kharif", "irrigation_source": "rainfed",
+        "sar": 3, "esp_pct": 4, "cec_cmol_kg": 5,
+    })
+    assert p_baloch["top_crops"][0]["absolute_suitability_pct"] < 70.0
+    assert p_baloch["top_crops"][0]["suitability_tier"] != "Suitable"
+
+    # M1: Chemically NORMAL healthy soils (Sialkot / Manitoba) must NEVER be marked PROVISIONAL by Kaggle IsolationForest
+    p_manitoba = engine.predict({
+        "region": "Manitoba, Canada", "nitrogen": 120, "phosphorus": 35, "potassium": 140,
+        "ph": 6.7, "ec": 0.4, "organic_carbon": 3.0, "temperature": 12, "humidity": 65, "rainfall": 90,
+        "soil_texture": "Loamy", "season": "Rabi", "irrigation_source": "rainfed",
+        "sar": 2, "esp_pct": 3, "cec_cmol_kg": 26,
+    })
+    assert p_manitoba["soil_constraints"]["diagnostic_state"] == "NORMAL"
+    assert p_manitoba["recommendation_status"] == "STANDARD_BENCHMARK"
+    assert "canola" in [c["crop"] for c in p_manitoba["top_crops"]]
+
+    # M2: Mutually-confirmed extreme alkali (SAR=35, ESP=45%) computes staged gypsum (NOT AMEND-GYPSUM-HOLD)
+    rx_haryana = calculate_scientific_prescription(
+        current_n=85, current_p=20, current_k=100, current_ph=10.2, current_ec=3.0,
+        organic_carbon=0.30, target_crop="cotton", sar=35, esp_pct=45, cec_cmol_kg=35,
+        soil_texture="Clay", temperature=34, rainfall=40, region="Haryana, India",
+        irrigation_source="tubewell", water_ec_ds_m=1.5, water_rsc_meq_l=8.0,
+    )
+    amend_ids = [a["rule_id"] for a in rx_haryana["soil_amendments"]]
+    assert "AMEND-GYPSUM-SODIC" in amend_ids
+    assert "AMEND-GYPSUM-HOLD" not in amend_ids
+
+    # M3: Lethal heat 48 C (Riyadh) -> OUT_OF_DOMAIN, FAO-HEAT-LETHAL, SQI < 39, INSUFFICIENT_ELIGIBLE_CROPS, PROVISIONAL
+    p_riyadh = engine.predict({
+        "region": "Riyadh, Saudi Arabia", "nitrogen": 100, "phosphorus": 25, "potassium": 120,
+        "ph": 8.1, "ec": 1.5, "organic_carbon": 0.4, "temperature": 48, "humidity": 12, "rainfall": 2,
+        "soil_texture": "Sandy", "season": "Kharif", "irrigation_source": "drip",
+        "sar": 4, "esp_pct": 5, "cec_cmol_kg": 9,
+    })
+    assert p_riyadh["soil_constraints"]["diagnostic_state"] == "OUT_OF_DOMAIN"
+    assert p_riyadh["soil_health_score"] < 39.0
+    assert p_riyadh["recommendation_status"] == "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"
+    assert p_riyadh["soil_constraints"]["crop_evaluation_summary"]["eligibility_status"] == "INSUFFICIENT_ELIGIBLE_CROPS"
+    assert "FAO-HEAT-LETHAL" in {c["rule_id"] for c in p_riyadh["soil_constraints"]["constraints"]}

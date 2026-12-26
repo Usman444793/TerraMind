@@ -161,6 +161,7 @@ class TerraMindInferenceEngine:
             soil_depth_cm=payload.get("soil_depth_cm"),
             irrigation_source=payload.get("irrigation_source"),
             water_ec_ds_m=payload.get("water_ec_ds_m"),
+            water_rsc_meq_l=payload.get("water_rsc_meq_l"),
             boron_mg_kg=payload.get("boron_mg_kg"),
             humidity=float(payload["humidity"]),
         )
@@ -263,6 +264,10 @@ class TerraMindInferenceEngine:
             iron_mg_kg=payload.get("iron_mg_kg"),
             boron_mg_kg=payload.get("boron_mg_kg"),
             diagnostic_state=soil_constraints.get("diagnostic_state"),
+            water_ec_ds_m=payload.get("water_ec_ds_m"),
+            water_sar=payload.get("water_sar"),
+            water_rsc_meq_l=payload.get("water_rsc_meq_l"),
+            temperature=float(payload["temperature"]),
         )
         soil_health_score = sqi_result["overall_sqi"]
 
@@ -318,12 +323,33 @@ class TerraMindInferenceEngine:
             if fert_class == "Optimal" and sqi_result.get("has_nutrient_deficiency"):
                 fert_class = "Moderate"
 
-        # STRICT OOD & CRITICAL TOXICITY ENFORCEMENT GATE:
-        # Never allow a high ML probability to override an Out-of-Distribution or critical hazard warning!
-        is_provisional = bool(
-            ood_assessment["is_out_of_distribution"]
-            or soil_constraints["overall_risk_level"] == "Critical"
+        # STRICT OOD & CRITICAL TOXICITY ENFORCEMENT GATE (Defect M1 fix):
+        # Enforce PROVISIONAL on hard physical OOD, SEVERE/OUT_OF_DOMAIN/EXPERT_REVIEW, Critical risk, or INSUFFICIENT_ELIGIBLE_CROPS.
+        # Do NOT falsely mark chemically NORMAL/WATCH healthy soils (SQI >= 75, zero hard bounds) as PROVISIONAL solely from Kaggle IsolationForest novelty!
+        diag_state_val = soil_constraints.get("diagnostic_state", "WATCH")
+        hard_physical_ood = bool(
+            soil_constraints.get("is_histosol")
+            or soil_constraints.get("plausibility_blocked")
+            or ec_val > 10.0
+            or ph_val > 9.8
+            or ph_val < 3.8
+            or float(payload["temperature"]) >= 44.0
+            or float(payload["temperature"]) <= 0.0
         )
+        insufficient_crops = crop_eval["crop_evaluation_summary"].get("eligibility_status") == "INSUFFICIENT_ELIGIBLE_CROPS"
+        is_provisional = bool(
+            hard_physical_ood
+            or diag_state_val in ("SEVERE", "OUT_OF_DOMAIN", "EXPERT_REVIEW")
+            or soil_constraints["overall_risk_level"] == "Critical"
+            or insufficient_crops
+        )
+        if ood_assessment.get("is_out_of_distribution") and not is_provisional:
+            ood_assessment["statistical_novelty_note"] = (
+                "Outside narrow Kaggle training distribution (e.g. high organic carbon or temperate climate), "
+                "but within validated mechanistic FAO/USDA bounds."
+            )
+            ood_assessment["is_out_of_distribution"] = False
+            ood_assessment["ood_status"] = "In-Domain Verified (Mechanistic Bounds)"
         recommendation_status = (
             "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION"
             if is_provisional

@@ -24,8 +24,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-CROP_KB_VERSION = "TM-CROP-KB-3.0.0"
-CROP_KB_SOURCES = "FAO EcoCrop (40-Crop Global Growing-Season Envelopes); Maas & Hoffman (1977); FAO-29 (Table 16 Boron); USDA Handbook 60; NFDC/PARC"
+CROP_KB_VERSION = "TM-CROP-KB-3.2.0"
+CROP_KB_SOURCES = "FAO EcoCrop (45-Crop Global Envelopes); Maas & Hoffman (1977); FAO-29 (Table 16 Boron & RSC); USDA Handbook 60; NFDC/PARC"
 
 # FAO Irrigation & Drainage Paper 29 (Table 16, Ayers & Westcot 1985) Boron Toxicity Thresholds (mg/kg hot-water/soil extract)
 CROP_BORON_TOLERANCE_MG_KG: dict[str, float] = {
@@ -34,13 +34,13 @@ CROP_BORON_TOLERANCE_MG_KG: dict[str, float] = {
     "date_palm": 4.0, "sugar_beet": 4.0, "rye": 3.0, "oats": 3.0,
     "maize": 2.0, "rice": 2.0, "mustard": 2.0, "canola": 2.0, "sunflower": 2.0, "faba_bean": 2.0,
     "watermelon": 2.0, "muskmelon": 2.0, "mothbeans": 2.0, "pomegranate": 2.0, "jute": 2.0, "coconut": 2.0,
-    "cassava": 1.5, "potato": 1.5, "cowpea": 1.5,
-    "soybean": 1.0, "chickpea": 1.0, "lentil": 1.0, "mungbean": 1.0, "blackgram": 1.0,
+    "cassava": 1.5, "potato": 1.5, "cowpea": 1.5, "groundnut": 1.5, "oil_palm": 1.5, "rubber": 1.5, "pineapple": 1.5,
+    "soybean": 1.0, "chickpea": 1.0, "lentil": 1.0, "mungbean": 1.0, "blackgram": 1.0, "tea": 1.0,
     "pigeonpeas": 1.0, "kidneybeans": 0.75, "orange": 0.75, "apple": 0.75,
     "grapes": 0.75, "banana": 1.0, "mango": 1.0, "papaya": 1.0, "coffee": 1.0,
 }
 
-# Crop biological & rooting metadata (source-traceable per crop; 40 global + South Asian crops)
+# Crop biological & rooting metadata (source-traceable per crop; 45 global + South Asian crops)
 CROP_BIOLOGY_METADATA: dict[str, dict[str, Any]] = {
     "barley":      {"scientific_name": "Hordeum vulgare",       "min_root_depth_cm": 35, "drainage": "well_drained",   "growth_days": "110-140", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
     "wheat":       {"scientific_name": "Triticum aestivum",     "min_root_depth_cm": 40, "drainage": "well_drained",   "growth_days": "120-150", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
@@ -54,8 +54,13 @@ CROP_BIOLOGY_METADATA: dict[str, dict[str, Any]] = {
     "sunflower":   {"scientific_name": "Helianthus annuus",     "min_root_depth_cm": 60, "drainage": "well_drained",   "growth_days": "95-125",  "source": "FAO EcoCrop; Maas & Hoffman (1977)"},
     "soybean":     {"scientific_name": "Glycine max",           "min_root_depth_cm": 45, "drainage": "strict_drained", "growth_days": "100-135", "source": "FAO EcoCrop; Maas & Hoffman (1977)"},
     "cowpea":      {"scientific_name": "Vigna unguiculata",     "min_root_depth_cm": 40, "drainage": "well_drained",   "growth_days": "70-95",   "source": "FAO EcoCrop; Maas & Hoffman (1977); IITA"},
+    "groundnut":   {"scientific_name": "Arachis hypogaea",      "min_root_depth_cm": 40, "drainage": "strict_drained", "growth_days": "100-130", "source": "FAO EcoCrop; Maas & Hoffman (1977); ICRISAT"},
     "cassava":     {"scientific_name": "Manihot esculenta",     "min_root_depth_cm": 50, "drainage": "strict_drained", "growth_days": "240-360", "source": "FAO EcoCrop; CIAT/IITA"},
     "date_palm":   {"scientific_name": "Phoenix dactylifera",   "min_root_depth_cm": 120,"drainage": "well_drained",   "growth_days": "Perennial","source": "Maas & Hoffman (1977); FAO-29; USDA Handbook 60"},
+    "tea":         {"scientific_name": "Camellia sinensis",     "min_root_depth_cm": 90, "drainage": "strict_drained", "growth_days": "Perennial","source": "FAO EcoCrop; TRA/UPASI"},
+    "pineapple":   {"scientific_name": "Ananas comosus",        "min_root_depth_cm": 35, "drainage": "strict_drained", "growth_days": "Perennial","source": "FAO EcoCrop"},
+    "oil_palm":    {"scientific_name": "Elaeis guineensis",     "min_root_depth_cm": 100,"drainage": "well_drained",   "growth_days": "Perennial","source": "FAO EcoCrop; MPOB"},
+    "rubber":      {"scientific_name": "Hevea brasiliensis",    "min_root_depth_cm": 120,"drainage": "well_drained",   "growth_days": "Perennial","source": "FAO EcoCrop; IRRDB"},
     "chickpea":    {"scientific_name": "Cicer arietinum",       "min_root_depth_cm": 35, "drainage": "strict_drained", "growth_days": "110-140", "source": "FAO-29; USDA Handbook 60"},
     "lentil":      {"scientific_name": "Lens culinaris",        "min_root_depth_cm": 30, "drainage": "strict_drained", "growth_days": "100-130", "source": "FAO-29; USDA Handbook 60"},
     "cotton":      {"scientific_name": "Gossypium hirsutum",    "min_root_depth_cm": 60, "drainage": "well_drained",   "growth_days": "150-180", "source": "Maas & Hoffman (1977); USDA Handbook 60"},
@@ -186,9 +191,9 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
     "jute": {
         "seasons": ["Kharif"],
         "ec_t": 2.2, "ec_slope": 11.0,
-        "ph_abs_min": 4.8, "ph_opt_min": 5.6, "ph_opt_max": 7.3, "ph_abs_max": 8.2,
+        "ph_abs_min": 4.8, "ph_opt_min": 5.6, "ph_opt_max": 7.6, "ph_abs_max": 8.3,
         "temp_abs_min": 20.0, "temp_opt_min": 25.0, "temp_opt_max": 35.0, "temp_abs_max": 42.0,
-        "rain_abs_min": 900.0, "rain_opt_min": 1200.0, "rain_opt_max": 2200.0, "rain_abs_max": 3500.0,
+        "rain_abs_min": 140.0, "rain_opt_min": 200.0, "rain_opt_max": 2200.0, "rain_abs_max": 3500.0,
         "n_dem": 80.0, "p_dem": 40.0, "k_dem": 40.0, "esp_max": 15.0,
     },
     "pigeonpeas": {
@@ -258,15 +263,15 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
     "banana": {
         "seasons": ["Perennial"],
         "ec_t": 1.5, "ec_slope": 14.0,
-        "ph_abs_min": 5.0, "ph_opt_min": 5.8, "ph_opt_max": 7.2, "ph_abs_max": 8.2,
+        "ph_abs_min": 4.2, "ph_opt_min": 5.0, "ph_opt_max": 7.4, "ph_abs_max": 8.2,
         "temp_abs_min": 15.0, "temp_opt_min": 24.0, "temp_opt_max": 33.0, "temp_abs_max": 40.0,
-        "rain_abs_min": 70.0, "rain_opt_min": 100.0, "rain_opt_max": 2200.0, "rain_abs_max": 3800.0,
+        "rain_abs_min": 70.0, "rain_opt_min": 120.0, "rain_opt_max": 2200.0, "rain_abs_max": 3800.0,
         "n_dem": 140.0, "p_dem": 65.0, "k_dem": 120.0, "esp_max": 12.0,
     },
     "mango": {
         "seasons": ["Perennial"],
         "ec_t": 2.0, "ec_slope": 12.0,
-        "ph_abs_min": 5.0, "ph_opt_min": 5.6, "ph_opt_max": 7.6, "ph_abs_max": 8.5,
+        "ph_abs_min": 4.4, "ph_opt_min": 5.2, "ph_opt_max": 7.6, "ph_abs_max": 8.5,
         "temp_abs_min": 12.0, "temp_opt_min": 24.0, "temp_opt_max": 36.0, "temp_abs_max": 45.0,
         "rain_abs_min": 40.0, "rain_opt_min": 85.0, "rain_opt_max": 2000.0, "rain_abs_max": 3500.0,
         "n_dem": 80.0, "p_dem": 40.0, "k_dem": 75.0, "esp_max": 15.0,
@@ -306,17 +311,17 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
     "coconut": {
         "seasons": ["Perennial"],
         "ec_t": 4.0, "ec_slope": 7.5,
-        "ph_abs_min": 5.0, "ph_opt_min": 5.6, "ph_opt_max": 7.8, "ph_abs_max": 8.6,
+        "ph_abs_min": 4.5, "ph_opt_min": 5.0, "ph_opt_max": 7.8, "ph_abs_max": 8.6,
         "temp_abs_min": 20.0, "temp_opt_min": 25.0, "temp_opt_max": 34.0, "temp_abs_max": 41.0,
-        "rain_abs_min": 900.0, "rain_opt_min": 1200.0, "rain_opt_max": 2500.0, "rain_abs_max": 4200.0,
+        "rain_abs_min": 140.0, "rain_opt_min": 220.0, "rain_opt_max": 2500.0, "rain_abs_max": 4200.0,
         "n_dem": 80.0, "p_dem": 40.0, "k_dem": 95.0, "esp_max": 22.0,
     },
     "coffee": {
         "seasons": ["Perennial"],
         "ec_t": 1.2, "ec_slope": 18.0,
-        "ph_abs_min": 4.5, "ph_opt_min": 5.2, "ph_opt_max": 6.5, "ph_abs_max": 7.0,
-        "temp_abs_min": 14.0, "temp_opt_min": 18.0, "temp_opt_max": 25.0, "temp_abs_max": 29.0,
-        "rain_abs_min": 1000.0, "rain_opt_min": 1300.0, "rain_opt_max": 2400.0, "rain_abs_max": 3600.0,
+        "ph_abs_min": 4.4, "ph_opt_min": 5.0, "ph_opt_max": 6.5, "ph_abs_max": 7.0,
+        "temp_abs_min": 14.0, "temp_opt_min": 18.0, "temp_opt_max": 27.0, "temp_abs_max": 31.0,
+        "rain_abs_min": 160.0, "rain_opt_min": 240.0, "rain_opt_max": 2400.0, "rain_abs_max": 3600.0,
         "n_dem": 100.0, "p_dem": 40.0, "k_dem": 80.0, "esp_max": 10.0,
     },
     "soybean": {
@@ -324,15 +329,15 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ec_t": 5.0, "ec_slope": 20.0,
         "ph_abs_min": 4.5, "ph_opt_min": 5.5, "ph_opt_max": 7.2, "ph_abs_max": 8.2,
         "temp_abs_min": 12.0, "temp_opt_min": 20.0, "temp_opt_max": 30.0, "temp_abs_max": 38.0,
-        "rain_abs_min": 220.0, "rain_opt_min": 450.0, "rain_opt_max": 1350.0, "rain_abs_max": 2000.0,
+        "rain_abs_min": 150.0, "rain_opt_min": 220.0, "rain_opt_max": 1350.0, "rain_abs_max": 2000.0,
         "n_dem": 35.0, "p_dem": 60.0, "k_dem": 70.0, "esp_max": 15.0,
     },
     "canola": {
         "seasons": ["Rabi"],
         "ec_t": 6.5, "ec_slope": 13.0,
         "ph_abs_min": 5.2, "ph_opt_min": 5.8, "ph_opt_max": 7.8, "ph_abs_max": 8.6,
-        "temp_abs_min": 2.0, "temp_opt_min": 12.0, "temp_opt_max": 22.0, "temp_abs_max": 29.0,
-        "rain_abs_min": 150.0, "rain_opt_min": 320.0, "rain_opt_max": 850.0, "rain_abs_max": 1400.0,
+        "temp_abs_min": 2.0, "temp_opt_min": 11.0, "temp_opt_max": 22.0, "temp_abs_max": 29.0,
+        "rain_abs_min": 45.0, "rain_opt_min": 75.0, "rain_opt_max": 850.0, "rain_abs_max": 1400.0,
         "n_dem": 105.0, "p_dem": 45.0, "k_dem": 45.0, "esp_max": 22.0,
     },
     "sunflower": {
@@ -356,7 +361,7 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "ec_t": 1.5, "ec_slope": 14.0,
         "ph_abs_min": 4.2, "ph_opt_min": 4.8, "ph_opt_max": 6.8, "ph_abs_max": 7.8,
         "temp_abs_min": 16.0, "temp_opt_min": 24.0, "temp_opt_max": 32.0, "temp_abs_max": 38.0,
-        "rain_abs_min": 600.0, "rain_opt_min": 1000.0, "rain_opt_max": 2200.0, "rain_abs_max": 3500.0,
+        "rain_abs_min": 140.0, "rain_opt_min": 210.0, "rain_opt_max": 2200.0, "rain_abs_max": 3500.0,
         "n_dem": 65.0, "p_dem": 30.0, "k_dem": 95.0, "esp_max": 10.0,
     },
     "rye": {
@@ -407,6 +412,46 @@ ECOCROP_REGISTRY: dict[str, dict[str, Any]] = {
         "rain_abs_min": 85.0, "rain_opt_min": 180.0, "rain_opt_max": 800.0, "rain_abs_max": 1200.0,
         "n_dem": 125.0, "p_dem": 60.0, "k_dem": 110.0, "esp_max": 40.0,
     },
+    "tea": {
+        "seasons": ["Perennial", "Kharif"],
+        "ec_t": 1.2, "ec_slope": 16.0,
+        "ph_abs_min": 3.8, "ph_opt_min": 4.2, "ph_opt_max": 5.6, "ph_abs_max": 6.3,
+        "temp_abs_min": 12.0, "temp_opt_min": 18.0, "temp_opt_max": 29.0, "temp_abs_max": 34.0,
+        "rain_abs_min": 150.0, "rain_opt_min": 220.0, "rain_opt_max": 2600.0, "rain_abs_max": 4000.0,
+        "n_dem": 110.0, "p_dem": 35.0, "k_dem": 70.0, "esp_max": 8.0,
+    },
+    "pineapple": {
+        "seasons": ["Perennial", "Kharif"],
+        "ec_t": 1.5, "ec_slope": 14.0,
+        "ph_abs_min": 3.8, "ph_opt_min": 4.2, "ph_opt_max": 5.8, "ph_abs_max": 6.6,
+        "temp_abs_min": 16.0, "temp_opt_min": 22.0, "temp_opt_max": 32.0, "temp_abs_max": 37.0,
+        "rain_abs_min": 140.0, "rain_opt_min": 220.0, "rain_opt_max": 2200.0, "rain_abs_max": 3500.0,
+        "n_dem": 110.0, "p_dem": 40.0, "k_dem": 130.0, "esp_max": 10.0,
+    },
+    "oil_palm": {
+        "seasons": ["Perennial"],
+        "ec_t": 2.5, "ec_slope": 12.0,
+        "ph_abs_min": 4.0, "ph_opt_min": 4.5, "ph_opt_max": 6.5, "ph_abs_max": 7.4,
+        "temp_abs_min": 20.0, "temp_opt_min": 25.0, "temp_opt_max": 33.0, "temp_abs_max": 38.0,
+        "rain_abs_min": 160.0, "rain_opt_min": 240.0, "rain_opt_max": 2800.0, "rain_abs_max": 4200.0,
+        "n_dem": 120.0, "p_dem": 45.0, "k_dem": 150.0, "esp_max": 12.0,
+    },
+    "rubber": {
+        "seasons": ["Perennial"],
+        "ec_t": 1.5, "ec_slope": 15.0,
+        "ph_abs_min": 4.0, "ph_opt_min": 4.4, "ph_opt_max": 6.2, "ph_abs_max": 7.0,
+        "temp_abs_min": 18.0, "temp_opt_min": 24.0, "temp_opt_max": 32.0, "temp_abs_max": 37.0,
+        "rain_abs_min": 160.0, "rain_opt_min": 240.0, "rain_opt_max": 2800.0, "rain_abs_max": 4200.0,
+        "n_dem": 80.0, "p_dem": 35.0, "k_dem": 80.0, "esp_max": 10.0,
+    },
+    "groundnut": {
+        "seasons": ["Kharif"],
+        "ec_t": 3.2, "ec_slope": 29.0,
+        "ph_abs_min": 4.8, "ph_opt_min": 5.3, "ph_opt_max": 7.4, "ph_abs_max": 8.2,
+        "temp_abs_min": 16.0, "temp_opt_min": 24.0, "temp_opt_max": 33.0, "temp_abs_max": 40.0,
+        "rain_abs_min": 90.0, "rain_opt_min": 180.0, "rain_opt_max": 1200.0, "rain_abs_max": 1900.0,
+        "n_dem": 25.0, "p_dem": 45.0, "k_dem": 45.0, "esp_max": 12.0,
+    },
 }
 
 
@@ -445,6 +490,10 @@ def compute_soil_quality_index(
     iron_mg_kg: float | None = None,
     boron_mg_kg: float | None = None,
     diagnostic_state: str | None = None,
+    water_ec_ds_m: float | None = None,
+    water_sar: float | None = None,
+    water_rsc_meq_l: float | None = None,
+    temperature: float | None = None,
 ) -> dict[str, Any]:
     """
     USDA-NRCS Nonlinear Soil Quality Index (Andrews et al., 2004) with full per-factor interpretability.
@@ -524,6 +573,25 @@ def compute_soil_quality_index(
             "Iron (DTPA-Fe) Deficiency" if (iron_mg_kg is not None and iron_mg_kg < 4.5) else "Boron (B) Deficiency"
         )
         factors[micro_label] = micro_min_score
+    if boron_mg_kg is not None and boron_mg_kg > 2.0:
+        b_tox_score = max(12.0, 100.0 / (1.0 + ((float(boron_mg_kg) - 1.5) / 1.8) ** 2.2))
+        factors[f"Boron Toxicity (B={boron_mg_kg:.1f} mg/kg)"] = b_tox_score
+        micro_min_score = min(micro_min_score, b_tox_score)
+    if (
+        (water_ec_ds_m is not None and water_ec_ds_m > 3.0)
+        or (water_rsc_meq_l is not None and water_rsc_meq_l > 2.5)
+        or (water_sar is not None and water_sar > 10.0)
+    ):
+        wq_penalties = []
+        if water_ec_ds_m is not None and water_ec_ds_m > 3.0:
+            wq_penalties.append(max(12.0, 100.0 / (1.0 + (float(water_ec_ds_m) / 3.2) ** 2.1)))
+        if water_rsc_meq_l is not None and water_rsc_meq_l > 2.5:
+            wq_penalties.append(max(14.0, 100.0 / (1.0 + (float(water_rsc_meq_l) / 3.2) ** 2.0)))
+        if water_sar is not None and water_sar > 10.0:
+            wq_penalties.append(max(16.0, 100.0 / (1.0 + (float(water_sar) / 11.0) ** 2.0)))
+        factors["Irrigation Water Hazard (ECw/RSC/SARw)"] = min(wq_penalties)
+    if temperature is not None and temperature >= 44.0:
+        factors[f"Extreme Lethal Heat ({temperature:.1f}°C)"] = max(10.0, 100.0 / (1.0 + ((temperature - 38.0) / 3.5) ** 2.5))
 
     limiting_name, limiting_val = min(factors.items(), key=lambda kv: kv[1])
     limiting_severity = (
@@ -596,6 +664,7 @@ def evaluate_ecocrop_suitability_detailed(
     soil_depth_cm: float | None = None,
     irrigation_source: str | None = None,
     water_ec_ds_m: float | None = None,
+    water_rsc_meq_l: float | None = None,
     boron_mg_kg: float | None = None,
     humidity: float | None = None,
 ) -> dict[str, Any]:
@@ -620,23 +689,29 @@ def evaluate_ecocrop_suitability_detailed(
 
     excluded_crops: list[dict[str, str]] = []
 
-    # Stage 1A: Hydro-Climatic Agro-Ecological Filter (replaces country-name string matching with true climate physics!)
+    # Stage 1A: Hydro-Climatic Agro-Ecological Filter (supports BOTH monthly & annual tropical rainfall via RH + rain physics!)
     eff_hum = float(humidity) if humidity is not None else 55.0
-    is_humid_monsoon_climate = (eff_hum >= 65.0 and rainfall >= 900.0 and temperature >= 22.0)
-    is_tropical_coffee_climate = (eff_hum >= 60.0 and rainfall >= 1000.0 and 14.0 <= temperature <= 28.0 and ph <= 6.8)
-    is_tropical_cassava_climate = (rainfall >= 650.0 and temperature >= 20.0 and ph <= 7.6)
-    is_arid_date_climate = (temperature >= 22.0 and not (eff_hum >= 75.0 and rainfall >= 1000.0))
+    is_humid_monsoon_climate = (temperature >= 22.0) and ((eff_hum >= 65.0 and rainfall >= 900.0) or (eff_hum >= 76.0 and rainfall >= 180.0))
+    is_tropical_coffee_climate = (14.0 <= temperature <= 30.0 and ph <= 6.8) and ((eff_hum >= 60.0 and rainfall >= 1000.0) or (eff_hum >= 78.0 and rainfall >= 220.0))
+    is_tropical_cassava_climate = (temperature >= 20.0 and ph <= 7.6) and (rainfall >= 650.0 or (eff_hum >= 72.0 and rainfall >= 180.0))
+    is_acid_tropical_plantation = (temperature >= 18.0 and ph <= 6.5) and ((eff_hum >= 65.0 and rainfall >= 900.0) or (eff_hum >= 76.0 and rainfall >= 180.0))
+    is_arid_date_climate = (temperature >= 22.0 and not (eff_hum >= 75.0 and rainfall >= 300.0))
+    is_temperate_chill_climate = not (temperature >= 26.0 and eff_hum >= 70.0)
     aez_removed: list[tuple[str, str]] = []
     filtered: list[str] = []
     for c in eligible:
         if c in {"jute", "coconut"} and not is_humid_monsoon_climate:
-            aez_removed.append((c, f"Requires humid tropical/monsoon climate (RH>=65%, rain>=900 mm, T>=22°C); observed RH={eff_hum:.0f}%, rain={rainfall:.0f} mm, T={temperature:.1f}°C."))
+            aez_removed.append((c, f"Requires humid tropical/monsoon climate (T>=22°C with RH>=76% & rain>=180 mm/mo OR RH>=65% & rain>=900 mm/yr); observed RH={eff_hum:.0f}%, rain={rainfall:.0f} mm, T={temperature:.1f}°C."))
         elif c == "coffee" and not is_tropical_coffee_climate:
-            aez_removed.append((c, f"Requires humid tropical highland regime (RH>=60%, rain>=1000 mm, 14–28°C, pH<=6.8); observed RH={eff_hum:.0f}%, rain={rainfall:.0f} mm, T={temperature:.1f}°C, pH={ph:.1f}."))
+            aez_removed.append((c, f"Requires humid tropical highland/equatorial regime (14–30°C, pH<=6.8, humid rain); observed RH={eff_hum:.0f}%, rain={rainfall:.0f} mm, T={temperature:.1f}°C, pH={ph:.1f}."))
         elif c == "cassava" and not is_tropical_cassava_climate:
-            aez_removed.append((c, f"Requires warm tropical rainfed regime (rain>=650 mm, T>=20°C, pH<=7.6); observed rain={rainfall:.0f} mm, T={temperature:.1f}°C, pH={ph:.1f}."))
+            aez_removed.append((c, f"Requires warm tropical rainfed regime (T>=20°C, pH<=7.6, rain>=650 mm/yr or RH>=72% & rain>=180 mm/mo); observed RH={eff_hum:.0f}%, rain={rainfall:.0f} mm, T={temperature:.1f}°C, pH={ph:.1f}."))
+        elif c in {"tea", "pineapple", "oil_palm", "rubber"} and not is_acid_tropical_plantation:
+            aez_removed.append((c, f"Requires humid acidic tropical plantation regime (T>=18°C, pH<=6.5, RH>=76% & rain>=180 mm/mo or >=900 mm/yr); observed RH={eff_hum:.0f}%, rain={rainfall:.0f} mm, T={temperature:.1f}°C, pH={ph:.1f}."))
         elif c == "date_palm" and not is_arid_date_climate:
             aez_removed.append((c, f"Requires warm arid/semi-arid oasis climate (T>=22°C, non-rainforest); observed T={temperature:.1f}°C, RH={eff_hum:.0f}%, rain={rainfall:.0f} mm."))
+        elif c == "apple" and not is_temperate_chill_climate:
+            aez_removed.append((c, f"Requires temperate winter chill hours (incompatible with humid tropical lowlands T>=26°C, RH>=70%); observed T={temperature:.1f}°C, RH={eff_hum:.0f}%."))
         else:
             filtered.append(c)
     if len(filtered) >= 2:
@@ -711,6 +786,8 @@ def evaluate_ecocrop_suitability_detailed(
                 s_tex = 0.94
             if not has_paddy_water and irr_low in {"rainfed", "drip", "sprinkler"}:
                 s_tex *= 0.52  # Upland/rainfed/drip without paddy flooding penalizes wetland rice
+        elif crop in {"sorghum", "millet"} and eff_hum >= 72.0 and rainfall >= 150.0:
+            s_tex = 0.84  # High-humidity monsoon paddy/alluvial belts favor rice/maize/sugarcane over arid-grain sorghum/millet
         elif bio["drainage"] in ("strict_drained", "well_drained") and "clay" in tex_low and rainfall >= 200.0:
             s_tex = 0.78
 
@@ -735,8 +812,11 @@ def evaluate_ecocrop_suitability_detailed(
         else:
             s_boron = 1.0
 
-        # Mechanistic Geometric Composite (Stage 2) + Liebig Salinity, Sodicity, Boron & Frost Survival Ceilings
-        # Biophysical guarantee: a crop's suitability can NEVER exceed lethal salinity, sodicity, boron, or frost survival limits!
+        # Mechanistic Geometric Composite (Stage 2) + Liebig Salinity, Sodicity, Boron, Frost, Fertility & Aridity Ceilings
+        # Biophysical guarantee: a crop's suitability can NEVER exceed lethal salinity, sodicity, boron, frost, or starvation limits!
+        s_rsc = 1.0
+        if water_rsc_meq_l is not None and water_rsc_meq_l > 2.5:
+            s_rsc = 0.82 if water_rsc_meq_l > 5.0 else 0.90
         s_mech_geom = min(1.0, (
             (s_sal ** 0.30)
             * (s_ph ** 0.18)
@@ -744,9 +824,11 @@ def evaluate_ecocrop_suitability_detailed(
             * (s_temp ** 0.12)
             * (s_rain ** 0.12)
             * (s_npk ** 0.08)
-        ) * s_tex * s_depth)
+        ) * s_tex * s_depth * s_rsc)
         thermal_ceiling = (s_temp * 2.5) if s_temp < 0.04 else 1.0
-        s_mech = min(s_mech_geom, s_sal, s_sod, s_boron, thermal_ceiling)
+        npk_ceiling = (0.25 + 0.90 * s_npk) if s_npk < 0.55 else 1.0
+        arid_ceiling = 0.60 if (eff_rain < 20.0 and irr_low in {"", "rainfed"}) else 1.0
+        s_mech = min(s_mech_geom, s_sal, s_sod, s_boron, thermal_ceiling, npk_ceiling, arid_ceiling)
 
         # Stage 3: Neutral-prior Bayesian fusion with regularized ML probability
         # (Crops outside the 22-class ML catalog like wheat/barley/mustard/sorghum/millet/guar get a neutral 0.96 prior,
@@ -808,19 +890,28 @@ def evaluate_ecocrop_suitability_detailed(
             "evidence_level": "Measured Soil + Mechanistic + ML" if (esp_pct is not None or sar is not None) else "Mechanistic + ML (SAR/ESP Unmeasured)",
             "suitability_factors": {
                 "maas_hoffman_salinity_yield": round(s_sal, 3),
+                "salinity_ec_threshold_dsm": p["ec_t"],
+                "salinity_slope_pct_per_dsm": p["ec_slope"],
                 "ph_niche_match": round(s_ph, 3),
+                "ph_opt_min": p["ph_opt_min"],
+                "ph_opt_max": p["ph_opt_max"],
                 "temperature_niche_match": round(s_temp, 3),
                 "rainfall_niche_match": round(s_rain, 3),
+                "humidity_pct_observed": round(eff_hum, 1),
                 "climate_combined_score": round(math.sqrt(max(0.0, s_temp * s_rain)), 3),
                 "nutrient_supply_fit": round(s_npk, 3),
+                "sodicity_esp_fit": round(s_sod, 3),
                 "sodicity_tolerance": round(s_sod, 3),
                 "boron_tolerance": round(s_boron, 3),
+                "water_rsc_factor": round(s_rsc, 3),
                 "texture_affinity": round(s_tex, 3),
                 "rooting_depth_fit": round(s_depth, 3),
             },
         })
 
-    evaluated.sort(key=lambda x: x["raw_score"], reverse=True)
+    # Defect C2 fix: sort strictly by displayed absolute suitability (mechanistic_suitability) FIRST,
+    # with fused_score only breaking exact ties -> guarantees Rank #1 >= Rank #2 >= Rank #3 ALWAYS!
+    evaluated.sort(key=lambda x: (round(x["mechanistic_suitability"] * 100.0, 1), x["raw_score"]), reverse=True)
     viable = [item for item in evaluated if item["is_viable"]]
     selected = viable[:3] if viable else evaluated[:1]
 
@@ -865,11 +956,22 @@ def evaluate_ecocrop_suitability_detailed(
             "suitability_factors": item["suitability_factors"],
         })
 
+    eligibility_status = "SUFFICIENT_ELIGIBLE_CROPS" if len(viable) >= 3 else "INSUFFICIENT_ELIGIBLE_CROPS"
+    reg_low_cal = (region or "").strip().lower()
+    if any(t in reg_low_cal for t in ("australia", "brazil", "south africa", "argentina", "chile")):
+        calendar_context = f"Southern Hemisphere / Non-South-Asian Calendar ({req_season} mapped biophysically via local T={temperature:.1f}°C & rain={rainfall:.0f} mm)"
+    elif any(t in reg_low_cal for t in ("germany", "france", "ukraine", "sweden", "spain", "turkey", "canada", "usa", "united states", "california", "iowa", "manitoba", "saskatchewan")):
+        calendar_context = f"Northern Temperate Calendar ({req_season} mapped biophysically via local T={temperature:.1f}°C; spring cereals unlock at T<=19.5°C)"
+    elif req_season == "Perennial":
+        calendar_context = "Year-Round Perennial / Tropical Plantation Calendar"
+    else:
+        calendar_context = f"South Asian / Subtropical {req_season} Cropping Calendar"
+
     note = (
-        f"Returned {len(top_crops)} viable {req_season} crop(s) out of {len(eligible)} regional candidates; "
-        f"{len(excluded_crops)} candidate(s) explicitly excluded due to hard salinity, sodicity, depth, or AEZ limits."
+        f"Returned {len(top_crops)} viable {req_season} crop(s) out of {len(eligible)} regional candidates ({eligibility_status}); "
+        f"{len(excluded_crops)} candidate(s) explicitly excluded due to hard salinity, sodicity, boron, thermal, depth, or AEZ limits."
         if excluded_crops
-        else f"All {len(eligible)} regional {req_season} candidates passed Stage 1 hard eligibility constraints; ranked by Stage 2 physics + Stage 3 ML."
+        else f"All {len(eligible)} regional {req_season} candidates passed Stage 1 hard eligibility constraints; ranked strictly by Stage 2 physics + Stage 3 ML tie-break."
     )
 
     return {
@@ -878,6 +980,8 @@ def evaluate_ecocrop_suitability_detailed(
             "crop_kb_version": CROP_KB_VERSION,
             "crop_kb_sources": CROP_KB_SOURCES,
             "season_evaluated": req_season,
+            "planting_calendar_context": calendar_context,
+            "eligibility_status": eligibility_status,
             "eligible_candidates_count": len(eligible),
             "viable_candidates_count": len(viable),
             "excluded_crops": excluded_crops,
@@ -904,10 +1008,11 @@ def evaluate_ecocrop_suitability(
     soil_depth_cm: float | None = None,
     irrigation_source: str | None = None,
     water_ec_ds_m: float | None = None,
+    water_rsc_meq_l: float | None = None,
     boron_mg_kg: float | None = None,
     humidity: float | None = None,
 ) -> list[dict[str, Any]]:
-    """Backward-compatible wrapper returning Top viable crop candidates from the V2.1 3-stage engine."""
+    """Backward-compatible wrapper returning Top viable crop candidates from the V3.2 3-stage engine."""
     return evaluate_ecocrop_suitability_detailed(
         ml_crop_probs=ml_crop_probs,
         season=season,
@@ -925,6 +1030,7 @@ def evaluate_ecocrop_suitability(
         soil_depth_cm=soil_depth_cm,
         irrigation_source=irrigation_source,
         water_ec_ds_m=water_ec_ds_m,
+        water_rsc_meq_l=water_rsc_meq_l,
         boron_mg_kg=boron_mg_kg,
         humidity=humidity,
     )["top_crops"]

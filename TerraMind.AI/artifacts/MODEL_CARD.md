@@ -1,9 +1,9 @@
-# TerraMind Model Card (`terramind-ml-v3.0.0-global`)
+# TerraMind Model Card (`terramind-ml-v3.2.0-global`)
 
 ## 1. Status & Intended Use
 - **Approval Status**: `DEVELOPMENT_BENCHMARK_PENDING_PROFESSOR_LAB_SIGNOFF`
-- **Agronomy Rules Engine**: `TM-AGRO-2.0.0` (USDA Handbook 60 / FAO-29 Leaching & Salt Drift / WAPDA / NFDC-PARC deterministic layer; independent of Gemini LLM)
-- **Crop Knowledge Base**: `TM-CROP-KB-3.0.0` — **40-crop** global biophysical Maas-Hoffman, USDA Handbook 60 ESP, FAO-29 Table 16 Boron, and FAO EcoCrop thermal/moisture registry (with 3-stage hard hydro-climatic eligibility, cool-temperate spring cereal physics, explicit excluded-crop reasons, absolute suitability, 3-tier viability & tie bands)
+- **Agronomy Rules Engine**: `TM-AGRO-2.0.0` (USDA Handbook 60 / FAO-29 Leaching, Boron & Salt Drift / WAPDA RSC / NFDC-PARC deterministic layer; independent of Gemini LLM)
+- **Crop Knowledge Base**: `TM-CROP-KB-3.2.0` — **45-crop** global biophysical Maas-Hoffman, USDA Handbook 60 ESP, FAO-29 Table 16 Boron, and FAO EcoCrop thermal/moisture registry (with 3-stage hard monthly+annual hydro-climatic eligibility, tropical chill exclusion, cool-temperate spring cereal physics, Liebig NPK/aridity ceilings, strict rank monotonicity, `INSUFFICIENT_ELIGIBLE_CROPS` gating, planting calendar context, absolute suitability, 3-tier viability & tie bands)
 - **Intended Use**: Decision-support workbench for soil laboratories, researchers, and agronomists.
 - **Out-of-Scope Use**: Unsupervised commercial farm procurement or gypsum/lime field application without agronomist sign-off and laboratory SAR/ESP/SMP buffer testing.
 
@@ -30,6 +30,9 @@
 - **Dimension 3 (30 Hand-Calculated Fertilizer/Amendment Cases + 2 Bonus + 6 Sealed Holdouts)**:
   - Frozen Baseline (`dim3-baseline`, `cbf44b4`): **29/30** Core (`1` critical defect — Case 18 lime ignored CEC/Clay buffering), **2/2** Bonus, **6/6** Holdout.
   - Post-Fix (`v2.4.0-dim3-verified-prod`): **30/30** Core (`0` critical defects — CEC/texture-buffered lime, staged gypsum >5 t/ha, 9.0 kg/ha Borax ~1.0 kg B/ha, FAO-29 Boron tolerance & `AMEND-B-LEACH`, frost pulse exclusion, neutral ML prior for staple cereals), **2/2** Bonus (explicit `benefit_cost_ratio`), **6/6** Sealed Holdout.
+- **Batch 2 Global & Edge-Case Audit (30 Scenarios, `T25`–`T54`) & Scientific Consistency Audit V2**:
+  - Frozen Pre-Fix Baseline (`ea180a2`, `docs/TerraMind_Batch2_30Case_Honest_Audit.csv`): uncovered 8 real defects (`C1` monthly tropical AEZ & apple in Kerala, `C2` rank inversions, `C3` starvation/arid over-scoring, `M1` false Kaggle IsolationForest `PROVISIONAL` on healthy soils, `M2` false gypsum hold on mutually-confirmed extreme alkali, `M3` Boron/RSC/48 °C missing from SQI/OOD, `M4` 5 missing tropical crops & canola/humid-paddy calibration, `N1` Python/C# sodicity key name drift).
+  - Post-Fix V3.2 (`v3.2.0-scientific-consistency-v2`, `docs/TerraMind_Batch2_30Case_PostFix_Audit.csv` & `TerraMind.AI/artifacts/scientific_consistency_audit_v2.json`): **30/30 verified** (`18 PASS`, `12 REVIEW` for expected severe/OOD hazards, **`0 WARNING`, `0 FAIL`**) by the independent mathematical consistency checker (`run_scientific_consistency_audit_v2.py`).
 - **Cross-Engine Parity & Mutation Testing**: **500/500** Python↔C# differential parity (`0` mismatches), **12/12** mutation kill score (`100%`), **2,000-soil** property test (`0` violations).
 
 ## 3. Explicit Limitations

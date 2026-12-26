@@ -1,0 +1,580 @@
+{
+  "audit_version": "TerraMind-Scientific-Consistency-Audit-V2",
+  "crop_kb_version": "TM-CROP-KB-3.2.0",
+  "crop_catalog_count": 45,
+  "git_commit": "ea180a2",
+  "total_cases": 30,
+  "summary_counts": {
+    "PASS": 18,
+    "REVIEW": 12,
+    "WARNING": 0,
+    "FAIL": 0
+  },
+  "zero_consistency_failures": true,
+  "cases": [
+    {
+      "id": "T25",
+      "group": "A-Pakistan",
+      "region": "Faisalabad, Punjab, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "WATCH",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 15,
+      "sqi": 77.8,
+      "sqi_limiting": "Sodicity (SAR/ESP)",
+      "top_crops": [
+        "rice:100.0%(S)",
+        "sorghum:99.6%(S)",
+        "cotton:99.4%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T26",
+      "group": "A-Pakistan",
+      "region": "Multan, Punjab, Pakistan",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 11,
+      "sqi": 42.9,
+      "sqi_limiting": "Irrigation Water Hazard (ECw/RSC/SARw)",
+      "top_crops": [
+        "millet:87.4%(S)",
+        "cotton:86.5%(S)",
+        "sorghum:83.6%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T27",
+      "group": "A-Pakistan",
+      "region": "Sialkot, Punjab, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "NORMAL",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 17,
+      "sqi": 96.9,
+      "sqi_limiting": "Sodicity (SAR/ESP)",
+      "top_crops": [
+        "rice:100.0%(S)",
+        "cotton:99.8%(S)",
+        "maize:99.7%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T28",
+      "group": "A-Pakistan",
+      "region": "Chakwal, Punjab, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 12,
+      "sqi": 76.3,
+      "sqi_limiting": "Boron (B) Deficiency",
+      "top_crops": [
+        "mustard:99.0%(S)",
+        "barley:98.9%(S)",
+        "wheat:98.6%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T29",
+      "group": "A-Pakistan",
+      "region": "Hyderabad, Sindh, Pakistan",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 6,
+      "sqi": 33.3,
+      "sqi_limiting": "Salinity (EC)",
+      "top_crops": [
+        "cotton:86.1%(S)",
+        "millet:67.0%(M)",
+        "guar:65.5%(M)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T30",
+      "group": "B-Extreme",
+      "region": "Rajasthan, India",
+      "verdict": "REVIEW",
+      "diagnostic_state": "OUT_OF_DOMAIN",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "INSUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 1,
+      "sqi": 18.2,
+      "sqi_limiting": "Salinity (EC)",
+      "top_crops": [
+        "cotton:25.6%(U)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T31",
+      "group": "B-Extreme",
+      "region": "Haryana, India",
+      "verdict": "REVIEW",
+      "diagnostic_state": "OUT_OF_DOMAIN",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "INSUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 1,
+      "sqi": 21.3,
+      "sqi_limiting": "Sodicity (SAR/ESP)",
+      "top_crops": [
+        "cotton:32.1%(U)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T32",
+      "group": "B-Extreme",
+      "region": "Assam, India",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 19,
+      "sqi": 44.8,
+      "sqi_limiting": "Soil Reaction (pH)",
+      "top_crops": [
+        "tea:77.0%(S)",
+        "pineapple:76.3%(S)",
+        "jute:45.5%(M)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T33",
+      "group": "B-Extreme",
+      "region": "Ankara, Turkey",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 12,
+      "sqi": 61.4,
+      "sqi_limiting": "Zinc (DTPA-Zn) Deficiency",
+      "top_crops": [
+        "barley:95.2%(S)",
+        "wheat:91.1%(S)",
+        "mustard:89.1%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T34",
+      "group": "B-Extreme",
+      "region": "Kerala, India",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 13,
+      "sqi": 87.1,
+      "sqi_limiting": "Soil Reaction (pH)",
+      "top_crops": [
+        "oil_palm:78.0%(S)",
+        "tea:78.0%(S)",
+        "pineapple:78.0%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T35",
+      "group": "C-Global",
+      "region": "Mato Grosso, Brazil",
+      "verdict": "PASS",
+      "diagnostic_state": "WATCH",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 16,
+      "sqi": 94.4,
+      "sqi_limiting": "Soil Reaction (pH)",
+      "top_crops": [
+        "maize:99.5%(S)",
+        "sugarcane:99.1%(S)",
+        "cassava:97.9%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T36",
+      "group": "C-Global",
+      "region": "Manitoba, Canada",
+      "verdict": "PASS",
+      "diagnostic_state": "NORMAL",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 12,
+      "sqi": 98.2,
+      "sqi_limiting": "NPK Sufficiency",
+      "top_crops": [
+        "barley:99.8%(S)",
+        "wheat:99.6%(S)",
+        "canola:99.6%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T37",
+      "group": "C-Global",
+      "region": "Andalusia, Spain",
+      "verdict": "PASS",
+      "diagnostic_state": "WATCH",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 12,
+      "sqi": 93.5,
+      "sqi_limiting": "NPK Sufficiency",
+      "top_crops": [
+        "barley:99.3%(S)",
+        "mustard:99.3%(S)",
+        "wheat:99.1%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T38",
+      "group": "C-Global",
+      "region": "Sumatra, Indonesia",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 14,
+      "sqi": 46.1,
+      "sqi_limiting": "Soil Reaction (pH)",
+      "top_crops": [
+        "tea:78.0%(S)",
+        "pineapple:77.8%(S)",
+        "oil_palm:77.7%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T39",
+      "group": "C-Global",
+      "region": "South Australia, Australia",
+      "verdict": "PASS",
+      "diagnostic_state": "WATCH",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 12,
+      "sqi": 91.3,
+      "sqi_limiting": "Sodicity (SAR/ESP)",
+      "top_crops": [
+        "mustard:99.5%(S)",
+        "wheat:99.3%(S)",
+        "canola:99.3%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T40",
+      "group": "C-Global",
+      "region": "Kumasi, Ghana",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 19,
+      "sqi": 75.0,
+      "sqi_limiting": "Boron (B) Deficiency",
+      "top_crops": [
+        "cassava:99.3%(S)",
+        "tea:99.1%(S)",
+        "pineapple:98.8%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T41",
+      "group": "D-Nutrients",
+      "region": "Punjab, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 10,
+      "sqi": 57.1,
+      "sqi_limiting": "Phosphorus (P) Deficiency",
+      "top_crops": [
+        "wheat:98.1%(S)",
+        "barley:97.8%(S)",
+        "mustard:97.4%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T42",
+      "group": "D-Nutrients",
+      "region": "Punjab, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 15,
+      "sqi": 62.5,
+      "sqi_limiting": "Potassium (K) Deficiency",
+      "top_crops": [
+        "rice:100.0%(S)",
+        "sorghum:98.0%(S)",
+        "cotton:97.9%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T43",
+      "group": "D-Nutrients",
+      "region": "Bangladesh",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 16,
+      "sqi": 65.7,
+      "sqi_limiting": "Zinc (DTPA-Zn) Deficiency",
+      "top_crops": [
+        "rice:100.0%(S)",
+        "cotton:99.2%(S)",
+        "sugarcane:98.8%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T44",
+      "group": "D-Nutrients",
+      "region": "California, USA",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 5,
+      "sqi": 45.1,
+      "sqi_limiting": "Boron Toxicity (B=5.0 mg/kg)",
+      "top_crops": [
+        "cotton:99.2%(S)",
+        "sorghum:57.7%(M)",
+        "millet:57.7%(M)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T45",
+      "group": "D-Nutrients",
+      "region": "Punjab, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 15,
+      "sqi": 58.3,
+      "sqi_limiting": "Iron (DTPA-Fe) Deficiency",
+      "top_crops": [
+        "rice:97.5%(S)",
+        "cotton:93.9%(S)",
+        "millet:87.1%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T46",
+      "group": "E-Irrigation",
+      "region": "Bahawalpur, Pakistan",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 9,
+      "sqi": 44.4,
+      "sqi_limiting": "Irrigation Water Hazard (ECw/RSC/SARw)",
+      "top_crops": [
+        "cotton:97.1%(S)",
+        "sorghum:76.8%(S)",
+        "millet:75.2%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T47",
+      "group": "E-Irrigation",
+      "region": "Faisalabad, Pakistan",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 15,
+      "sqi": 44.4,
+      "sqi_limiting": "Irrigation Water Hazard (ECw/RSC/SARw)",
+      "top_crops": [
+        "rice:86.2%(S)",
+        "sorghum:81.5%(S)",
+        "cotton:81.3%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T48",
+      "group": "E-Irrigation",
+      "region": "Sindh, Pakistan",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 11,
+      "sqi": 42.1,
+      "sqi_limiting": "Salinity (EC)",
+      "top_crops": [
+        "cotton:98.4%(S)",
+        "sorghum:80.8%(S)",
+        "millet:78.0%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T49",
+      "group": "E-Irrigation",
+      "region": "Punjab, Pakistan",
+      "verdict": "REVIEW",
+      "diagnostic_state": "SEVERE",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 7,
+      "sqi": 40.7,
+      "sqi_limiting": "Irrigation Water Hazard (ECw/RSC/SARw)",
+      "top_crops": [
+        "cotton:78.6%(S)",
+        "millet:77.2%(S)",
+        "sorghum:75.0%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T50",
+      "group": "F-Uncertainty",
+      "region": "Faisalabad, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "NORMAL",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 9,
+      "sqi": 93.2,
+      "sqi_limiting": "Organic Carbon",
+      "top_crops": [
+        "barley:98.8%(S)",
+        "mustard:96.3%(S)",
+        "wheat:96.2%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T51",
+      "group": "F-Uncertainty",
+      "region": "Gujranwala, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "NORMAL",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 15,
+      "sqi": 92.8,
+      "sqi_limiting": "Sodicity (SAR/ESP)",
+      "top_crops": [
+        "rice:100.0%(S)",
+        "cotton:99.6%(S)",
+        "maize:99.5%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T52",
+      "group": "F-Uncertainty",
+      "region": "Balochistan, Pakistan",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 14,
+      "sqi": 40.2,
+      "sqi_limiting": "Phosphorus (P) Deficiency",
+      "top_crops": [
+        "guar:60.0%(M)",
+        "pigeonpeas:54.5%(M)",
+        "mungbean:53.7%(M)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T53",
+      "group": "F-Uncertainty",
+      "region": "Riyadh, Saudi Arabia",
+      "verdict": "REVIEW",
+      "diagnostic_state": "OUT_OF_DOMAIN",
+      "recommendation_status": "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION",
+      "eligibility_status": "INSUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 0,
+      "sqi": 35.6,
+      "sqi_limiting": "Extreme Lethal Heat (48.0\u00b0C)",
+      "top_crops": [
+        "millet:7.7%(U)"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "id": "T54",
+      "group": "F-Uncertainty",
+      "region": "Singapore",
+      "verdict": "PASS",
+      "diagnostic_state": "CONSTRAINED",
+      "recommendation_status": "STANDARD_BENCHMARK",
+      "eligibility_status": "SUFFICIENT_ELIGIBLE_CROPS",
+      "viable_candidates_count": 13,
+      "sqi": 72.6,
+      "sqi_limiting": "Soil Reaction (pH)",
+      "top_crops": [
+        "tea:78.0%(S)",
+        "pineapple:77.8%(S)",
+        "rubber:77.7%(S)"
+      ],
+      "failures": [],
+      "warnings": []
+    }
+  ]
+}

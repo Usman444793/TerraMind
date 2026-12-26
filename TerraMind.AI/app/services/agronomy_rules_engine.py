@@ -315,6 +315,41 @@ CROP_BENCHMARKS: dict[str, dict[str, Any]] = {
         "seed_usd_ha": 145, "irrigation_usd_ha": 190, "labour_machinery_usd_ha": 330, "prep_transport_usd_ha": 175,
         "seasons": ["Rabi"],
     },
+    "tea": {
+        "n_req": 120, "p2o5_req": 40, "k2o_req": 80,
+        "ph_min": 4.2, "ph_max": 5.6, "ec_max": 1.2,
+        "yield_t_ha": 2.2, "price_usd_t": 2100,
+        "seed_usd_ha": 380, "irrigation_usd_ha": 140, "labour_machinery_usd_ha": 720, "prep_transport_usd_ha": 260,
+        "seasons": ["Perennial", "Kharif"],
+    },
+    "pineapple": {
+        "n_req": 120, "p2o5_req": 45, "k2o_req": 140,
+        "ph_min": 4.2, "ph_max": 5.8, "ec_max": 1.5,
+        "yield_t_ha": 42.0, "price_usd_t": 220,
+        "seed_usd_ha": 620, "irrigation_usd_ha": 210, "labour_machinery_usd_ha": 540, "prep_transport_usd_ha": 290,
+        "seasons": ["Perennial", "Kharif"],
+    },
+    "oil_palm": {
+        "n_req": 130, "p2o5_req": 50, "k2o_req": 160,
+        "ph_min": 4.5, "ph_max": 6.5, "ec_max": 2.5,
+        "yield_t_ha": 18.0, "price_usd_t": 175,
+        "seed_usd_ha": 350, "irrigation_usd_ha": 120, "labour_machinery_usd_ha": 480, "prep_transport_usd_ha": 240,
+        "seasons": ["Perennial"],
+    },
+    "rubber": {
+        "n_req": 85, "p2o5_req": 40, "k2o_req": 85,
+        "ph_min": 4.4, "ph_max": 6.2, "ec_max": 1.5,
+        "yield_t_ha": 1.6, "price_usd_t": 1650,
+        "seed_usd_ha": 320, "irrigation_usd_ha": 95, "labour_machinery_usd_ha": 520, "prep_transport_usd_ha": 190,
+        "seasons": ["Perennial"],
+    },
+    "groundnut": {
+        "n_req": 25, "p2o5_req": 50, "k2o_req": 45,
+        "ph_min": 5.3, "ph_max": 7.4, "ec_max": 3.2,
+        "yield_t_ha": 2.0, "price_usd_t": 780,
+        "seed_usd_ha": 95, "irrigation_usd_ha": 85, "labour_machinery_usd_ha": 210, "prep_transport_usd_ha": 75,
+        "seasons": ["Kharif"],
+    },
 }
 
 # Reference fertilizer & soil amendment unit costs (USD per kg) — NFDC/PARC 2026Q1 reference
@@ -578,20 +613,38 @@ def classify_soil_constraints(
         gapon = -0.0126 + 0.01475 * float(sar)
         expected_esp = max(0.0, min(100.0, (100.0 * gapon) / (1.0 + gapon))) if gapon > -0.95 else 0.0
         if abs(float(esp_pct) - expected_esp) >= 7.5:
-            sar_esp_inconsistent = True
-            constraints.append({
-                "axis": "Data Consistency",
-                "severity": "High",
-                "rule_id": "USDA-SAR-ESP-MISMATCH",
-                "diagnosis": (
-                    f"Chemical inconsistency detected between SAR ({sar:.1f}) and ESP ({esp_pct:.1f}%): "
-                    f"USDA Gapon equilibrium predicts ESP ≈ {expected_esp:.1f}% for SAR {sar:.1f}. "
-                    "Verify laboratory units and repeat sodium extraction before applying gypsum."
-                ),
-            })
-            human_review_reasons.append(
-                f"SAR ({sar:.1f}) vs ESP ({esp_pct:.1f}%) mismatch (expected ESP ≈ {expected_esp:.1f}%): re-verify lab sheet before gypsum."
-            )
+            # Defect M2 fix: distinguish directional/moderate contradiction (e.g. SAR 25 vs ESP 5%) from
+            # mutually-confirmed extreme alkali (SAR >= 20 AND ESP >= 25% where carbonate shifts Gapon K_G).
+            mutually_confirmed_extreme_alkali = (float(sar) >= 20.0 and float(esp_pct) >= 25.0)
+            if mutually_confirmed_extreme_alkali:
+                constraints.append({
+                    "axis": "Data Consistency",
+                    "severity": "Moderate",
+                    "rule_id": "USDA-SAR-ESP-HIGH-ALKALI-SHIFT",
+                    "diagnosis": (
+                        f"Both SAR ({sar:.1f}) and ESP ({esp_pct:.1f}%) independently confirm severe sodicity "
+                        f"(Gapon equilibrium predicts ESP ≈ {expected_esp:.1f}%; carbonate alkalinity can shift Gapon K_G). "
+                        "Computing staged provisional gypsum — confirm Schoonover Gypsum Requirement (GR) in lab."
+                    ),
+                })
+                human_review_reasons.append(
+                    f"Extreme alkali SAR ({sar:.1f}) / ESP ({esp_pct:.1f}%) divergence: confirm lab Schoonover GR before bulk gypsum."
+                )
+            else:
+                sar_esp_inconsistent = True
+                constraints.append({
+                    "axis": "Data Consistency",
+                    "severity": "High",
+                    "rule_id": "USDA-SAR-ESP-MISMATCH",
+                    "diagnosis": (
+                        f"Chemical inconsistency detected between SAR ({sar:.1f}) and ESP ({esp_pct:.1f}%): "
+                        f"USDA Gapon equilibrium predicts ESP ≈ {expected_esp:.1f}% for SAR {sar:.1f}. "
+                        "Verify laboratory units and repeat sodium extraction before applying gypsum."
+                    ),
+                })
+                human_review_reasons.append(
+                    f"SAR ({sar:.1f}) vs ESP ({esp_pct:.1f}%) mismatch (expected ESP ≈ {expected_esp:.1f}%): re-verify lab sheet before gypsum."
+                )
     elif sar is not None and esp_pct is None:
         gapon = -0.0126 + 0.01475 * float(sar)
         estimated_esp_pct = round(max(0.0, min(100.0, (100.0 * gapon) / (1.0 + gapon))), 1) if gapon > -0.95 else 0.0
@@ -887,7 +940,15 @@ def classify_soil_constraints(
         water_quality_summary["status"] = wq_sev
         extended_findings.append(f"Irrigation water quality ({irr_norm or 'measured'}): {wq_sev} (ECw={water_ec_ds_m}, SARw={water_sar}, RSC={water_rsc_meq_l} meq/L).")
 
-    if temperature is not None and temperature >= 40.0:
+    if temperature is not None and temperature >= 44.0:
+        constraints.append({
+            "axis": "Thermal Stress",
+            "severity": "Critical",
+            "rule_id": "FAO-HEAT-LETHAL",
+            "diagnosis": f"Lethal extreme heat ({temperature:.1f}°C >= 44°C, FAO EcoCrop): exceeds survival envelope of conventional annual crops; only oasis perennials (date palm) or protected shade-house systems are feasible.",
+        })
+        human_review_reasons.append(f"Lethal extreme heat ({temperature:.1f}°C >= 44°C) renders standard annual crop recommendations unsafe.")
+    elif temperature is not None and temperature >= 40.0:
         constraints.append({
             "axis": "Thermal Stress",
             "severity": "High",
@@ -1006,7 +1067,7 @@ def classify_soil_constraints(
 
     # Formal 6-State V2 Diagnostic State Machine (NORMAL / WATCH / CONSTRAINED / SEVERE / EXPERT_REVIEW / OUT_OF_DOMAIN)
     mehlich_calc_warn = "mehlich" in p_method_clean and (ph >= 7.5 or (caco3_pct is not None and caco3_pct >= 5.0))
-    if is_histosol or ec > 10.0 or ph > 9.8 or ph < 3.8:
+    if is_histosol or ec > 10.0 or ph > 9.8 or ph < 3.8 or (temperature is not None and temperature >= 46.0):
         diagnostic_state = "OUT_OF_DOMAIN"
     elif plausibility_blocked or sar_esp_inconsistent or mehlich_calc_warn or (is_suspected_sodic and not sodicity_measured):
         diagnostic_state = "EXPERT_REVIEW"

@@ -169,9 +169,33 @@ export function SoilHealthGauge({ sample }) {
 
         {/* Top-3 Recommended Crops */}
         <div>
-          <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--chrome)', marginBottom: 12, fontWeight: 600 }}>
-            Top-3 Crop Suitability {isProvisional ? '(Provisional Only)' : '(Absolute Biophysical Score)'}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: cropSummary?.planting_calendar_context ? 4 : 12 }}>
+            <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--chrome)', fontWeight: 600 }}>
+              Top-3 Crop Suitability {isProvisional ? '(Provisional Only)' : '(Absolute Biophysical Score)'}
+            </div>
+            {cropSummary?.eligibility_status === 'INSUFFICIENT_ELIGIBLE_CROPS' && (
+              <span
+                className="font-mono"
+                title="Fewer than 3 crops cleared Stage 1 biophysical eligibility — soil/climate remediation advised"
+                style={{
+                  fontSize: '0.58rem',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  background: 'var(--amber-soft)',
+                  color: 'var(--on-warning-container)',
+                  border: '1px solid rgba(245,158,11,0.45)'
+                }}
+              >
+                INSUFFICIENT ELIGIBLE CROPS ({cropSummary?.viable_candidates_count ?? 0}/3)
+              </span>
+            )}
           </div>
+          {cropSummary?.planting_calendar_context && (
+            <div className="font-mono" style={{ fontSize: '0.62rem', color: 'var(--muted)', marginBottom: 10 }}>
+              Calendar: {cropSummary.planting_calendar_context}
+            </div>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {topCrops.map((c, idx) => {
               const absSuit = c.absolute_suitability_pct != null ? Number(c.absolute_suitability_pct) : Number(c.confidence || 0) * 100;
