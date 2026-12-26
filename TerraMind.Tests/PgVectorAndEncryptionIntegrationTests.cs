@@ -637,7 +637,7 @@ public sealed class PgVectorAndEncryptionIntegrationTests
         };
         var multanTop = EcoCropSqiEngine.EvaluateEcoCropTop3(multanReq, true);
         for (int i = 0; i < multanTop.Count - 1; i++)
-            Assert.That(multanTop[i].AbsoluteSuitabilityPct, Is.GreaterThanOrEqualTo(multanTop[i + 1].AbsoluteSuitabilityPct));
+            Assert.That(multanTop[i].AbsoluteSuitabilityPct ?? 0.0, Is.GreaterThanOrEqualTo(multanTop[i + 1].AbsoluteSuitabilityPct ?? 0.0));
         Assert.That(multanTop[0].SuitabilityFactors!.ContainsKey("sodicity_esp_fit"), Is.True);
         Assert.That(multanTop[0].SuitabilityFactors!.ContainsKey("sodicity_tolerance"), Is.True);
 

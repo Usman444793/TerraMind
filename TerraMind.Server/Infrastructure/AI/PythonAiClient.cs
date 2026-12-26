@@ -746,18 +746,27 @@ public sealed class PythonAiClient : IPythonAiClient
     {
         JsonElement? registry = null;
         JsonElement? provenance = null;
+        JsonElement? thresholds = null;
         var regPath = ResolveAiArtifactPath("artifacts", "model_registry.json");
         var provPath = ResolveAiArtifactPath("data", "dataset_provenance_manifest.json");
+        var thrPath = ResolveAiArtifactPath("data", "threshold_governance.json");
         if (regPath is not null && File.Exists(regPath))
             registry = JsonDocument.Parse(await File.ReadAllTextAsync(regPath, ct)).RootElement.Clone();
         if (provPath is not null && File.Exists(provPath))
             provenance = JsonDocument.Parse(await File.ReadAllTextAsync(provPath, ct)).RootElement.Clone();
+        if (thrPath is not null && File.Exists(thrPath))
+            thresholds = JsonDocument.Parse(await File.ReadAllTextAsync(thrPath, ct)).RootElement.Clone();
 
         var combined = JsonSerializer.Serialize(new
         {
+            governance_version = "TM-GOV-3.3.0",
+            release_tag = Environment.GetEnvironmentVariable("TERRAMIND_RELEASE_TAG") ?? "v3.3.0-validation-governance",
             rule_engine_version = ScientificAgronomyEngine.RuleEngineVersion,
+            crop_kb_version = EcoCropSqiEngine.CropKbVersion,
+            crop_count = 45,
             price_table_version = ScientificAgronomyEngine.PriceTableVersion,
             price_table_disclaimer = ScientificAgronomyEngine.PriceTableDisclaimer,
+            threshold_governance = thresholds,
             model_registry = registry,
             dataset_provenance = provenance
         });
@@ -768,6 +777,8 @@ public sealed class PythonAiClient : IPythonAiClient
     {
         var candidates = new[]
         {
+            AppContext.BaseDirectory,
+            Directory.GetCurrentDirectory(),
             Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "TerraMind.AI")),
             Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "TerraMind.AI"))
         };

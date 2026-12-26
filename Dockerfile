@@ -17,15 +17,19 @@ RUN dotnet publish TerraMind.Server/TerraMind.Server.csproj -c Release -o /app/p
 
 # Stage 3: Minimal Non-Root Production Runtime (with Linux fonts for QuestPDF & Render/Cloud Run dynamic $PORT)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+ARG RENDER_GIT_COMMIT=unknown
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=server-build /app/publish .
+COPY TerraMind.AI/data/threshold_governance.json /app/data/threshold_governance.json
 RUN chown -R app:app /app
 USER app
 
 ENV PORT=8080
 ENV ASPNETCORE_ENVIRONMENT=Production
+ENV TERRAMIND_BUILD_COMMIT=${RENDER_GIT_COMMIT}
+ENV TERRAMIND_RELEASE_TAG=v3.3.0-validation-governance
 EXPOSE 8080
 
 ENTRYPOINT ["sh", "-c", "ASPNETCORE_URLS=http://+:${PORT:-8080} exec dotnet TerraMind.Server.dll"]

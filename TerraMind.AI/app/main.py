@@ -137,15 +137,32 @@ async def security_tracing_and_metrics(request: Request, call_next):
     return response
 @app.get("/health")
 def health_check() -> dict[str, Any]:
+    from app.services.agronomy_rules_engine import RULE_ENGINE_VERSION
+    from app.services.ecocrop_sqi_engine import CROP_KB_VERSION, ECOCROP_REGISTRY
     return {
         "status": "healthy" if engine.is_loaded else "initializing",
-        "version": "2.0.0",
+        "version": "3.3.0",
+        "release_tag": os.getenv("TERRAMIND_RELEASE_TAG", "v3.3.0-validation-governance"),
+        "git_commit": (os.getenv("RENDER_GIT_COMMIT") or os.getenv("GIT_COMMIT") or "local")[:12],
+        "rule_engine_version": RULE_ENGINE_VERSION,
+        "crop_kb_version": CROP_KB_VERSION,
+        "crop_count": len(ECOCROP_REGISTRY),
         "models_loaded": engine.is_loaded,
         "ood_guard_active": engine.ood_detector is not None,
         "mcp_tools_count": len(MCP_TOOLS_REGISTRY),
         "mcp_tools": sorted(MCP_TOOLS_REGISTRY.keys()),
         "gemini_live_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
     }
+
+
+@app.get("/api/v1/governance/thresholds")
+def get_threshold_governance() -> dict[str, Any]:
+    import json
+    from pathlib import Path
+    gov_path = Path(__file__).resolve().parents[1] / "data" / "threshold_governance.json"
+    if not gov_path.exists():
+        raise HTTPException(status_code=404, detail="Threshold governance registry not found.")
+    return json.loads(gov_path.read_text(encoding="utf-8"))
 @app.get("/metrics", response_class=PlainTextResponse)
 def prometheus_metrics() -> str:
     """100% free Prometheus-compatible observability endpoint."""

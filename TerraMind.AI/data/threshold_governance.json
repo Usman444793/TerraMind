@@ -1,0 +1,244 @@
+{
+  "governance_version": "TM-GOV-3.3.0",
+  "release_tag": "v3.3.0-validation-governance",
+  "rule_engine_version": "TM-AGRO-2.0.0",
+  "crop_kb_version": "TM-CROP-KB-3.2.0",
+  "crop_catalog_count": 45,
+  "validation_status": "PRE_EXTERNAL_FIELD_VALIDATION_PENDING_PROFESSOR_LAB_DATASET",
+  "confidence_semantics": {
+    "deterministic_rule_certainty": {
+      "definition": "Reflects input completeness, laboratory method compatibility, and consistency against published physical/chemical equations (USDA/FAO/NFDC). NOT a statistical harvest probability.",
+      "levels": [
+        "MEASURED_LAB_CONFIRMED",
+        "PARTIAL_MEASURED_ESTIMATES_USED",
+        "UNVERIFIED_MISSING_CRITICAL_LAB_PARAMETERS",
+        "EXPERT_REVIEW_OR_OUT_OF_DOMAIN"
+      ]
+    },
+    "statistical_model_confidence": {
+      "definition": "Empirical predictive reliability of ML probability and suitability rankings measured ONLY on unseen external ground truth via Brier score, Expected Calibration Error (ECE), reliability diagrams, and subgroup calibration (by region and missing-data %).",
+      "current_status": "Calibrated on Tier-2 ISRIC WoSIS spatial CV (ECE=0.094) and public Kaggle crop benchmark (ECE=0.025); Tier-1 local farm/lab yield calibration pending external dataset ingestion."
+    }
+  },
+  "thresholds": [
+    {
+      "id": "THR-SALINITY-ECE",
+      "axis": "Soil Salinity (ECe)",
+      "units": "dS/m (saturated paste extract)",
+      "scope": "universal_soil_chemistry_plus_crop_specific_maas_hoffman",
+      "cutoffs": {
+        "non_saline_max": 2.0,
+        "slightly_saline_max": 4.0,
+        "moderately_saline_max": 8.0,
+        "strongly_saline_max": 16.0,
+        "ood_gate_gt": 10.0,
+        "crop_specific_range_ec_t": "1.0 (kidneybeans) to 11.4 (rye) dS/m"
+      },
+      "source": "USDA Agriculture Handbook No. 60 (Richards, 1954); Maas & Hoffman (1977) J. Irrig. Drain. Div. 103:115-134",
+      "caveat": "EC1:5 or EC1:2.5 extracts must be converted to ECe using texture-specific conversion factors before evaluation.",
+      "sign_off_status": "PUBLISHED_STANDARD"
+    },
+    {
+      "id": "THR-SODICITY-SAR-ESP",
+      "axis": "Soil Sodicity (SAR / ESP)",
+      "units": "SAR (unitless) / ESP (%)",
+      "scope": "universal_soil_chemistry_plus_crop_specific_esp_max",
+      "cutoffs": {
+        "watch_min": 8.0,
+        "confirmed_sodic_sar_gte": 13.0,
+        "confirmed_sodic_esp_gte": 15.0,
+        "gapon_mismatch_delta_pct": 7.5,
+        "mutually_confirmed_extreme_alkali": "SAR >= 20 AND ESP >= 25 (carbonate Gapon K_G shift -> staged provisional gypsum + lab Schoonover GR)",
+        "crop_specific_esp_max_range": "8% (tea) to 45% (barley)"
+      },
+      "source": "USDA Agriculture Handbook No. 60 (1954), Eq. 26 (Gapon ESP-SAR) & Table 8 (crop ESP tolerance); Schoonover (1952) Gypsum Requirement",
+      "caveat": "Never assumes zero when SAR/ESP are blank; withholds gypsum when unmeasured or directionally contradictory.",
+      "sign_off_status": "PUBLISHED_STANDARD_GYPSUM_RATE_PENDING_LOCAL_LAB_SIGN_OFF"
+    },
+    {
+      "id": "THR-PH-REACTION-LIME",
+      "axis": "Soil Reaction (pH) & Lime Requirement",
+      "units": "pH units (1:2.5 H2O default)",
+      "scope": "soil_texture_and_cec_buffered_plus_crop_specific_trapezoid",
+      "cutoffs": {
+        "ultra_acidic_lt": 4.5,
+        "strongly_acidic_lt": 5.5,
+        "optimal_band": "6.5 to 7.5",
+        "moderately_alkaline_max": 8.5,
+        "strongly_alkaline_gt": 8.5,
+        "ood_gate": "< 3.8 or > 9.8",
+        "lime_target_ph": 6.2,
+        "lime_cec_buffer_exponent": 0.55
+      },
+      "source": "FAO Soils Bulletin 47; Brady & Weil (Nature & Properties of Soils); FAO EcoCrop crop pH envelopes",
+      "caveat": "0.01M CaCl2 pH reads ~0.5 units lower than H2O. Lime rates are provisional estimates until lab SMP/Sikora buffer pH is measured.",
+      "sign_off_status": "PROVISIONAL_REQUIRES_BUFFER_PH_TEST"
+    },
+    {
+      "id": "THR-BORON-TOXICITY",
+      "axis": "Boron Deficiency & Toxicity",
+      "units": "mg/kg (hot-water / DTPA-sorbitol extract)",
+      "scope": "crop_specific_fao29_table16_plus_soil_sqi_warning",
+      "cutoffs": {
+        "deficient_lt": 0.5,
+        "soil_toxicity_warning_gt": 2.0,
+        "critical_human_review_gte": 3.0,
+        "crop_specific_tolerance_range": "0.75 (citrus/apple/grapes/kidneybeans) to 6.0 (barley/cotton) mg/kg"
+      },
+      "source": "FAO Irrigation & Drainage Paper 29 (Ayers & Westcot, 1985), Table 16 (Relative Boron Tolerance of Agricultural Crops)",
+      "caveat": "Crop-specific tolerance governs exclusion/ranking (barley/cotton remain viable up to 6.0 mg/kg while pulses/orchards are excluded above 1.0 mg/kg).",
+      "sign_off_status": "PUBLISHED_STANDARD"
+    },
+    {
+      "id": "THR-WATER-QUALITY-FAO29-WAPDA",
+      "axis": "Irrigation Water Salinity (ECw), Sodicity (SARw) & Bicarbonate (RSC)",
+      "units": "ECw (dS/m), SARw (unitless), RSC (meq/L)",
+      "scope": "soil_texture_specific_leaching_and_regional_wapda",
+      "cutoffs": {
+        "ecw_moderate_gte": 0.7,
+        "ecw_hazardous_gt": 3.0,
+        "sarw_moderate_gte": 6.0,
+        "sarw_high_gt": 10.0,
+        "sarw_critical_gt": 15.0,
+        "rsc_watch_gte": 1.25,
+        "rsc_unsuitable_gt": 2.5,
+        "texture_concentration_factor_x": {
+          "clay_lf_0.10": 2.1,
+          "loam_lf_0.15": 1.5,
+          "sand_lf_0.25": 1.1
+        },
+        "water_gypsum_stoichiometry": "86.1 kg pure CaSO4.2H2O per 1,000 m3 per meq/L excess RSC above 1.25"
+      },
+      "source": "FAO Irrigation & Drainage Paper 29 (Ayers & Westcot, 1985); WAPDA Pakistan SCARP Water Quality Standards",
+      "caveat": "3-season root-zone ECe drift assumes uniform irrigation without monsoon dilution; canal blending reduces effective ECw proportionally.",
+      "sign_off_status": "PUBLISHED_STANDARD_WAPDA_PAKISTAN_CALIBRATED"
+    },
+    {
+      "id": "THR-THERMAL-HEAT-FROST",
+      "axis": "Thermal Envelope (Frost & Lethal Heat)",
+      "units": "degrees Celsius (growing-season mean air temperature)",
+      "scope": "crop_specific_ecocrop_plus_universal_lethal_safety_gate",
+      "cutoffs": {
+        "frost_advisory_lte": 5.0,
+        "cool_temperate_spring_cereal_unlock_lte": 19.5,
+        "tropical_apple_chill_exclusion": "T >= 26.0 C AND RH >= 70%",
+        "high_heat_stress_gte": 40.0,
+        "lethal_annual_heat_critical_gte": 44.0,
+        "ood_extreme_thermal_gate_gte": 46.0
+      },
+      "source": "FAO EcoCrop Thermal Envelopes; FAO-56 Agrometeorology",
+      "caveat": "Individual crops follow crop-specific [temp_abs_min, temp_opt_min, temp_opt_max, temp_abs_max]; >=44 C triggers safety review because virtually all non-oasis annual crops experience pollen sterility.",
+      "sign_off_status": "PUBLISHED_STANDARD_REVIEW_ARID_PERENNIALS"
+    },
+    {
+      "id": "THR-NUTRIENTS-NFDC-PARC",
+      "axis": "Macronutrients (N, P, K) & Micronutrients (Zn, Fe) Prescription",
+      "units": "N/P/K (kg/ha available); DTPA-Zn / DTPA-Fe (mg/kg)",
+      "scope": "region_specific_pakistan_nfdc_parc_baseline",
+      "cutoffs": {
+        "n_deficient_lt": 40.0,
+        "p_deficient_lt": 20.0,
+        "k_deficient_lt": 30.0,
+        "dtpa_zn_critical_lt": 0.6,
+        "dtpa_fe_critical_lt": 4.5,
+        "p_method_olsen_credit": 1.15,
+        "p_method_ab_dtpa_credit": 1.60,
+        "p_method_mehlich3_calcareous_warning": "pH >= 7.5 OR CaCO3 >= 5.0%"
+      },
+      "source": "NFDC/PARC Pakistan Fertilizer Recommendations; Soltanpour & Schwab (1977) AB-DTPA; Olsen et al. (1954)",
+      "caveat": "Stoichiometric DAP 18% N credit is mathematically exact; regional soil-test response curves outside Pakistan require local calibration.",
+      "sign_off_status": "PENDING_PROFESSOR_REGIONAL_SIGN_OFF"
+    }
+  ],
+  "regional_calibration_profiles": [
+    {
+      "region_group": "Pakistan",
+      "subregions": ["Punjab", "Sindh", "Balochistan", "Khyber Pakhtunkhwa"],
+      "calibration_tier": "Tier-2 (NFDC/PARC Rules + 229 WoSIS Lab Profiles; Pending Tier-1 University Lab Retraining)",
+      "standard_p_extraction": ["Olsen (NaHCO3)", "AB-DTPA"],
+      "standard_ph_method": "1:2.5 or 1:1 soil:water; saturated paste pHs for saline-sodic soils",
+      "planting_windows": {
+        "Rabi": "Oct-Nov sowing -> Apr-May harvest (wheat, barley, chickpea, mustard, canola, lentil)",
+        "Kharif": "May-Jul sowing -> Oct-Nov harvest (cotton, rice, maize, sugarcane, sorghum, millet, guar, mungbean)",
+        "Zaid": "Mar-Jun short-duration melons/pulses"
+      },
+      "dominant_irrigation_practices": ["Canal", "Conjunctive Canal + Tubewell (monitor ECw/RSC)", "Rainfed (Potohar/Chakwal/Balochistan)"],
+      "key_soil_hazards": ["Calcareous alkalinity (CaCO3 5-15%)", "Secondary tubewell sodicity (high RSC)", "DTPA-Zn & Olsen-P deficiency", "Low organic carbon (<0.6%)"],
+      "pending_local_calibration": "Professor's district soil lab dataset + soil-test-calibrated yield-response curves for Punjab/Sindh cultivars"
+    },
+    {
+      "region_group": "South Asia (Non-Pakistan)",
+      "subregions": ["India (Indo-Gangetic Plain, Rajasthan, Haryana, Assam, Kerala)", "Bangladesh"],
+      "calibration_tier": "Tier-2 (ISRIC WoSIS + FAO EcoCrop + ICAR Reference Bounds)",
+      "standard_p_extraction": ["Olsen (alkaline/neutral)", "Bray-1 (acidic Assam/Kerala)"],
+      "standard_ph_method": "1:2.5 soil:water",
+      "planting_windows": {
+        "Kharif_Monsoon": "Jun-Oct (rice, jute, cotton, maize, sugarcane, groundnut)",
+        "Rabi_Winter": "Nov-Mar (wheat, barley, mustard, chickpea, potato)",
+        "Perennial_Tropical": "Year-round (tea, coconut, banana, pineapple, rubber)"
+      },
+      "dominant_irrigation_practices": ["Monsoon rainfed", "Canal + groundwater", "Coastal/deltaic paddy"],
+      "key_soil_hazards": ["Acidic red/lateritic Al toxicity (Assam/Kerala)", "Alkali sodic soils (Haryana/UP)", "Zinc deficiency in flooded rice (Bangladesh)"],
+      "pending_local_calibration": "State-level ICAR/BARI soil-test-based fertilizer equations"
+    },
+    {
+      "region_group": "Sub-Saharan Africa",
+      "subregions": ["Kenya (Highlands & Rift)", "Nigeria (Humid & Savanna)", "Ethiopia (Highlands)"],
+      "calibration_tier": "Tier-2 (ISRIC WoSIS + AfSIS Reference + FAO EcoCrop)",
+      "standard_p_extraction": ["Mehlich-3", "Bray-1", "Olsen (calcareous Rift)"],
+      "standard_ph_method": "1:2.5 H2O or 0.01M CaCl2",
+      "planting_windows": {
+        "Long_Rains_Main": "Mar-Aug (maize, cassava, cowpea, groundnut, highland wheat/barley/faba_bean)",
+        "Short_Rains": "Oct-Jan (early-maturing legumes, sorghum, millet)",
+        "Perennial": "Year-round (tea, coffee, banana, oil_palm)"
+      },
+      "dominant_irrigation_practices": ["Predominantly rainfed (>85%)", "Smallholder supplemental irrigation"],
+      "key_soil_hazards": ["Strong acidity & P fixation (Oxisols/Ultisols)", "Low CEC sandy leaching", "Organic matter depletion"],
+      "pending_local_calibration": "National KALRO/EIAR/IITA cultivar & lime-response field trials"
+    },
+    {
+      "region_group": "Middle East / Arid Oasis",
+      "subregions": ["Saudi Arabia (Al-Qassim, Al-Ahsa, Riyadh)", "United Arab Emirates (UAE)"],
+      "calibration_tier": "Tier-2 (FAO-29 Salinity/Irrigation Physics + FAO EcoCrop)",
+      "standard_p_extraction": ["Olsen (NaHCO3)"],
+      "standard_ph_method": "Saturated paste / 1:1 H2O",
+      "planting_windows": {
+        "Winter_Cool": "Oct-Mar (barley, wheat, alfalfa/fodder, cool vegetables)",
+        "Summer_Extreme": "May-Sep (lethal heat >=44 C restricts open-field annuals; date_palm oasis / shade-house only)",
+        "Perennial": "Year-round (date_palm, pomegranate under drip irrigation)"
+      },
+      "dominant_irrigation_practices": ["Pressurized drip irrigation", "Desalinated or brackish groundwater (high ECw leaching fractions)"],
+      "key_soil_hazards": ["Extreme salinity (ECe > 8-20 dS/m)", "Gypsiferous/calcareous low-CEC sand", "Lethal summer air temperatures (>=44 C)"],
+      "pending_local_calibration": "MEWA/ICBA local brackish-water date palm & halophyte yield trials"
+    },
+    {
+      "region_group": "Europe (Temperate)",
+      "subregions": ["France", "Germany"],
+      "calibration_tier": "Tier-2 (EU LUCAS 21,859 Topsoil Survey + FAO EcoCrop)",
+      "standard_p_extraction": ["Olsen (France)", "CAL / Double-Lactate (Germany)"],
+      "standard_ph_method": "0.01M CaCl2 (Germany) / H2O (France)",
+      "planting_windows": {
+        "Winter_Sown": "Sep-Nov sowing -> Jul-Aug harvest (winter wheat, winter barley, canola/rapeseed, rye)",
+        "Spring_Sown": "Mar-Apr sowing -> Aug-Oct harvest (sugar_beet, potato, maize, oats, faba_bean, sunflower)"
+      },
+      "dominant_irrigation_practices": ["Predominantly rainfed temperate", "Supplemental sprinkler in southern France/sandy plains"],
+      "key_soil_hazards": ["Nitrate leaching regulations (EU Nitrates Directive)", "Subsoil compaction", "Acidic sandy soils (northern plains)"],
+      "pending_local_calibration": "VDLUFA (Germany) / COMIFER (France) regional P/K/N balance tables"
+    },
+    {
+      "region_group": "Southeast Asia (Humid Equatorial)",
+      "subregions": ["Indonesia (Sumatra, Java, Kalimantan)", "Malaysia (Peninsular, Sabah, Sarawak)"],
+      "calibration_tier": "Tier-2 (ISRIC WoSIS + FAO EcoCrop + Tropical Plantation Registry)",
+      "standard_p_extraction": ["Bray-1", "Bray-2", "Mehlich-1 (acidic mineral soils)"],
+      "standard_ph_method": "1:2.5 H2O and 1M KCl (exchangeable Al3+)",
+      "planting_windows": {
+        "Wet_Season": "Oct-Apr (paddy rice, maize, cassava, soybean)",
+        "Dry_Season": "May-Sep (irrigated rice, groundnut, soybean)",
+        "Perennial_Plantation": "Year-round (oil_palm, rubber, coconut, coffee, tea, banana, pineapple)"
+      },
+      "dominant_irrigation_practices": ["High-rainfall equatorial (>2,000 mm/yr)", "Irrigated lowland paddy"],
+      "key_soil_hazards": ["Strongly acidic Ultisols/Oxisols (pH 4.2-5.2, Al3+ toxicity)", "Tropical Peat / Histosols (OC >= 12% OOD gate)", "Heavy rainfall K/N leaching"],
+      "pending_local_calibration": "MPOB / ICALRRD soil-test fertilizer & peat water-table management guidelines"
+    }
+  ]
+}

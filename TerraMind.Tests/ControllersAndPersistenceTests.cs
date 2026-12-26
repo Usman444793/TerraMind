@@ -11,6 +11,7 @@ using TerraMind.Server.Application.DTOs;
 using TerraMind.Server.Controllers;
 using TerraMind.Server.Domain.Entities;
 using TerraMind.Server.Infrastructure.AI;
+using TerraMind.Server.Infrastructure.Observability;
 using TerraMind.Server.Infrastructure.Persistence;
 using TerraMind.Server.Infrastructure.Reporting;
 using TerraMind.Server.Infrastructure.Security;
@@ -394,5 +395,34 @@ public sealed class ControllersAndPersistenceTests
         // Disable 2FA cleanly
         var disableRes = await auth.DisableTwoFactor(new TotpCodeRequest { Code = totp.ComputeCode(secret) }, CancellationToken.None) as OkObjectResult;
         Assert.That(disableRes, Is.Not.Null);
+    }
+
+    [Test]
+    public async Task V33_GovernanceRegistry_And_ProductionTelemetrySnapshot_ExposeExactVersionsAndMetrics()
+    {
+        var (db, config, _, _, _) = CreateTestContext();
+        await using var _db = db;
+        var aiClient = new PythonAiClient(
+            new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1") },
+            config,
+            NullLogger<PythonAiClient>.Instance);
+
+        var gov = await aiClient.GetGovernanceAsync(CancellationToken.None);
+        Assert.That(gov.GetProperty("governance_version").GetString(), Is.EqualTo("TM-GOV-3.3.0"));
+        Assert.That(gov.GetProperty("rule_engine_version").GetString(), Is.EqualTo(ScientificAgronomyEngine.RuleEngineVersion));
+        Assert.That(gov.GetProperty("crop_kb_version").GetString(), Is.EqualTo(EcoCropSqiEngine.CropKbVersion));
+        Assert.That(gov.GetProperty("crop_count").GetInt32(), Is.EqualTo(45));
+        Assert.That(gov.TryGetProperty("threshold_governance", out var tg) && tg.ValueKind == JsonValueKind.Object, Is.True);
+        Assert.That(tg.GetProperty("regional_calibration_profiles").GetArrayLength(), Is.GreaterThanOrEqualTo(6));
+
+        var metrics = new TelemetryMetricsStore();
+        metrics.Record(200, 12.5);
+        metrics.Record(500, 40.0);
+        var snap = JsonSerializer.SerializeToElement(metrics.GetSnapshot());
+        Assert.That(snap.GetProperty("requests_total").GetInt64(), Is.EqualTo(2));
+        Assert.That(snap.GetProperty("errors_4xx_5xx_total").GetInt64(), Is.EqualTo(1));
+        Assert.That(snap.GetProperty("errors_5xx_total").GetInt64(), Is.EqualTo(1));
+        Assert.That(snap.GetProperty("error_rate_pct").GetDouble(), Is.EqualTo(50.0));
+        Assert.That(metrics.RenderPrometheusText(), Does.Contain("terramind_server_errors_5xx_total 1"));
     }
 }

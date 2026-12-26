@@ -410,10 +410,34 @@ app.UseOutputCache();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/healthz", () => Results.Ok(new
+var deployedGitCommit = ResolveDeployedGitCommit();
+var releaseTag = Environment.GetEnvironmentVariable("TERRAMIND_RELEASE_TAG") ?? "v3.3.0-validation-governance";
+
+app.MapGet("/healthz", (TelemetryMetricsStore metrics) => Results.Ok(new
 {
     status = "ok",
     service = "TerraMind.Server",
+    release_tag = releaseTag,
+    git_commit = deployedGitCommit,
+    rule_engine_version = ScientificAgronomyEngine.RuleEngineVersion,
+    crop_kb_version = EcoCropSqiEngine.CropKbVersion,
+    crop_count = 45,
+    telemetry = metrics.GetSnapshot(),
+    utc = DateTime.UtcNow
+})).AllowAnonymous();
+
+app.MapGet("/api/system/version", (TelemetryMetricsStore metrics) => Results.Ok(new
+{
+    service = "TerraMind.Server",
+    release_tag = releaseTag,
+    git_commit = deployedGitCommit,
+    rule_engine_version = ScientificAgronomyEngine.RuleEngineVersion,
+    crop_kb_version = EcoCropSqiEngine.CropKbVersion,
+    crop_count = 45,
+    price_table_version = ScientificAgronomyEngine.PriceTableVersion,
+    governance_version = "TM-GOV-3.3.0",
+    uncertainty_disclosure = "Deterministic rule certainty (input completeness & USDA/FAO physics checks) is tracked separately from statistical model confidence (empirical Brier/ECE calibration on unseen external datasets).",
+    live_telemetry = metrics.GetSnapshot(),
     utc = DateTime.UtcNow
 })).AllowAnonymous();
 
@@ -424,6 +448,38 @@ app.MapControllers();
 app.MapFallbackToFile("/index.html");
 
 app.Run();
+
+static string ResolveDeployedGitCommit()
+{
+    foreach (var envName in new[] { "RENDER_GIT_COMMIT", "TERRAMIND_BUILD_COMMIT", "GIT_COMMIT", "SOURCE_VERSION" })
+    {
+        var v = Environment.GetEnvironmentVariable(envName)?.Trim();
+        if (!string.IsNullOrWhiteSpace(v) && !v.Equals("unknown", StringComparison.OrdinalIgnoreCase))
+            return v.Length > 12 ? v[..12] : v;
+    }
+    try
+    {
+        var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+        for (int i = 0; i < 4 && dir is not null; i++, dir = dir.Parent)
+        {
+            var headPath = Path.Combine(dir.FullName, ".git", "HEAD");
+            if (!File.Exists(headPath)) continue;
+            var head = File.ReadAllText(headPath).Trim();
+            if (head.StartsWith("ref:", StringComparison.OrdinalIgnoreCase))
+            {
+                var refPath = Path.Combine(dir.FullName, ".git", head[4..].Trim().Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(refPath))
+                {
+                    var sha = File.ReadAllText(refPath).Trim();
+                    return sha.Length > 12 ? sha[..12] : sha;
+                }
+            }
+            return head.Length > 12 ? head[..12] : head;
+        }
+    }
+    catch { /* read-only fallback */ }
+    return "unknown";
+}
 
 static string NormalizePostgresConnectionString(string raw)
 {
