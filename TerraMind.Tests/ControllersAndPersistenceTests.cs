@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
@@ -500,5 +501,103 @@ public sealed class ControllersAndPersistenceTests
         Assert.That(rec.GetProperty("provenance").GetProperty("crop_kb_version").GetString(), Is.EqualTo(EcoCropSqiEngine.CropKbVersion));
         Assert.That(rec.GetProperty("measured_laboratory_inputs").GetProperty("ph").GetDouble(), Is.EqualTo(7.8));
         Assert.That(rec.GetProperty("shap_explanations").GetProperty("crop_attributions").GetArrayLength(), Is.GreaterThan(0));
+    }
+
+    [Test]
+    public async Task V4_BoundedMemoryCache_EnforcesStrictTenantIsolation_InstantWriteInvalidation_AndTelemetry()
+    {
+        var (db, config, _, hasher, _) = CreateTestContext();
+        await using var _db = db;
+        await DbSeeder.SeedAsync(db, hasher, NullLogger.Instance);
+        var userA = await db.Users.FirstAsync();
+        var userB = new ApplicationUser
+        {
+            FullName = "Tenant B Agronomist",
+            Email = "tenantb@terramind.ai",
+            NormalizedEmail = "TENANTB@TERRAMIND.AI",
+            PasswordHash = hasher.HashPassword("StrongPass@2026!"),
+            Role = "Agronomist"
+        };
+        db.Users.Add(userB);
+        await db.SaveChangesAsync();
+
+        using var memCache = new MemoryCache(new MemoryCacheOptions { SizeLimit = 2048, CompactionPercentage = 0.25 });
+        var versions = new UserCacheVersionStore();
+        var metrics = new TelemetryMetricsStore();
+        var aiClient = new PythonAiClient(
+            new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1") },
+            config,
+            NullLogger<PythonAiClient>.Instance,
+            metrics,
+            memCache);
+
+        var ctrlA = new SoilSamplesController(db, aiClient, new SoilReportPdfService(), metrics, memCache, versions)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        AttachUser(ctrlA, userA.Id, userA.Email, userA.Role);
+
+        var ctrlB = new SoilSamplesController(db, aiClient, new SoilReportPdfService(), metrics, memCache, versions)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        AttachUser(ctrlB, userB.Id, userB.Email, userB.Role);
+
+        // 1. User A: first List() is a cache MISS, second List() is an instant cache HIT
+        var listA1 = await ctrlA.List(page: 1, pageSize: 20, ct: CancellationToken.None) as OkObjectResult;
+        Assert.That(listA1, Is.Not.Null);
+        var countA1 = JsonDocument.Parse(JsonSerializer.Serialize(listA1!.Value)).RootElement.GetProperty("total").GetInt32();
+        Assert.That(countA1, Is.GreaterThan(0));
+
+        var listA2 = await ctrlA.List(page: 1, pageSize: 20, ct: CancellationToken.None) as OkObjectResult;
+        Assert.That(listA2, Is.Not.Null);
+        Assert.That(JsonDocument.Parse(JsonSerializer.Serialize(listA2!.Value)).RootElement.GetProperty("total").GetInt32(), Is.EqualTo(countA1));
+
+        // 2. Strict Tenant Isolation: User B must NEVER see User A's cached list
+        var listB1 = await ctrlB.List(page: 1, pageSize: 20, ct: CancellationToken.None) as OkObjectResult;
+        Assert.That(listB1, Is.Not.Null);
+        Assert.That(JsonDocument.Parse(JsonSerializer.Serialize(listB1!.Value)).RootElement.GetProperty("total").GetInt32(), Is.EqualTo(0));
+
+        // 3. Instant Write Invalidation (O(1) version bump): User A creates a sample -> immediate List() sees countA1 + 1
+        var vBefore = versions.GetVersion(userA.Id);
+        var created = await ctrlA.AnalyzeSoil(new AnalyzeSoilRequest
+        {
+            Region = "Multan, Punjab, Pakistan",
+            Nitrogen = 75, Phosphorus = 28, Potassium = 135,
+            Ph = 8.0, Ec = 1.4, OrganicCarbon = 0.65,
+            Temperature = 30, Humidity = 48, Rainfall = 55,
+            SoilTexture = "Loamy", Season = "Kharif", GenerateAiAdvisory = false
+        }, CancellationToken.None) as CreatedAtActionResult;
+        Assert.That(created, Is.Not.Null);
+        Assert.That(versions.GetVersion(userA.Id), Is.EqualTo(vBefore + 1));
+
+        var newSampleId = JsonDocument.Parse(JsonSerializer.Serialize(created!.Value)).RootElement.GetProperty("Id").GetGuid();
+        var listA3 = await ctrlA.List(page: 1, pageSize: 20, ct: CancellationToken.None) as OkObjectResult;
+        Assert.That(JsonDocument.Parse(JsonSerializer.Serialize(listA3!.Value)).RootElement.GetProperty("total").GetInt32(), Is.EqualTo(countA1 + 1));
+
+        // 4. GetById caches cleanly for User A, denies User B, and invalidates immediately on Delete
+        var getA1 = await ctrlA.GetById(newSampleId, CancellationToken.None) as OkObjectResult;
+        var getA2 = await ctrlA.GetById(newSampleId, CancellationToken.None) as OkObjectResult;
+        Assert.That(getA1, Is.Not.Null);
+        Assert.That(getA2, Is.Not.Null);
+        var getB = await ctrlB.GetById(newSampleId, CancellationToken.None);
+        Assert.That(getB, Is.TypeOf<NotFoundObjectResult>());
+
+        var delRes = await ctrlA.Delete(newSampleId, CancellationToken.None);
+        Assert.That(delRes, Is.TypeOf<NoContentResult>());
+        var getAfterDel = await ctrlA.GetById(newSampleId, CancellationToken.None);
+        Assert.That(getAfterDel, Is.TypeOf<NotFoundObjectResult>());
+
+        // 5. Governance endpoint caches cleanly within SizeLimit and records cache telemetry
+        var gov1 = await aiClient.GetGovernanceAsync(CancellationToken.None);
+        var gov2 = await aiClient.GetGovernanceAsync(CancellationToken.None);
+        Assert.That(gov1.GetProperty("governance_version").GetString(), Is.EqualTo("TM-GOV-3.3.0"));
+        Assert.That(gov2.GetProperty("governance_version").GetString(), Is.EqualTo("TM-GOV-3.3.0"));
+
+        var snap = JsonSerializer.SerializeToElement(metrics.GetSnapshot());
+        Assert.That(snap.GetProperty("cache_hits_total").GetInt64(), Is.GreaterThanOrEqualTo(3));
+        Assert.That(snap.GetProperty("cache_misses_total").GetInt64(), Is.GreaterThanOrEqualTo(4));
+        Assert.That(snap.GetProperty("cache_hit_rate_pct").GetDouble(), Is.GreaterThan(0.0));
+        Assert.That(metrics.RenderPrometheusText(), Does.Contain("terramind_memory_cache_hits_total"));
     }
 }

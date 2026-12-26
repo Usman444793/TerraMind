@@ -53,6 +53,14 @@ builder.Services.AddResponseCompression(options =>
 builder.Services.Configure<BrotliCompressionProviderOptions>(opt => opt.Level = CompressionLevel.Fastest);
 builder.Services.Configure<GzipCompressionProviderOptions>(opt => opt.Level = CompressionLevel.Fastest);
 
+// Bounded In-Memory Caching (SizeLimit protects 512 MB Render containers from OOM while delivering <1ms hits)
+builder.Services.AddMemoryCache(options =>
+{
+    options.SizeLimit = 2048;
+    options.CompactionPercentage = 0.25;
+});
+builder.Services.AddSingleton<UserCacheVersionStore>();
+
 // Sub-millisecond Output Caching for public reference & governance endpoints
 builder.Services.AddOutputCache(options =>
 {

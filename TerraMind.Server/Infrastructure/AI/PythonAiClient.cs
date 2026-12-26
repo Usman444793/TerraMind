@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
 using TerraMind.Server.Application.DTOs;
 using TerraMind.Server.Infrastructure.Observability;
 namespace TerraMind.Server.Infrastructure.AI;
@@ -42,14 +43,21 @@ public sealed class PythonAiClient : IPythonAiClient
     private readonly HttpClient _http;
     private readonly ILogger<PythonAiClient> _logger;
     private readonly TelemetryMetricsStore? _metrics;
+    private readonly IMemoryCache? _cache;
     private readonly string? _internalApiKey;
     private readonly string? _geminiApiKey;
     private readonly string _geminiModel;
-    public PythonAiClient(HttpClient http, IConfiguration configuration, ILogger<PythonAiClient> logger, TelemetryMetricsStore? metrics = null)
+    public PythonAiClient(
+        HttpClient http,
+        IConfiguration configuration,
+        ILogger<PythonAiClient> logger,
+        TelemetryMetricsStore? metrics = null,
+        IMemoryCache? cache = null)
     {
         _http = http;
         _logger = logger;
         _metrics = metrics;
+        _cache = cache;
         _internalApiKey = configuration["AiService:InternalApiKey"]
             ?? Environment.GetEnvironmentVariable("TERRAMIND_AI_INTERNAL_KEY");
         _geminiApiKey = configuration["Gemini:ApiKey"]
@@ -490,11 +498,18 @@ public sealed class PythonAiClient : IPythonAiClient
     {
         var lat = Math.Round(Math.Clamp(latitude, -85.0, 85.0), 4);
         var lon = Math.Round(Math.Clamp(longitude, -180.0, 180.0), 4);
-        var cacheKey = $"{lat:F2},{lon:F2}";
-        if (GeoCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > DateTime.UtcNow)
+        var cacheKey = $"geo:climate:{lat:F2},{lon:F2}";
+        if (_cache is not null && _cache.TryGetValue(cacheKey, out string? cachedMemJson) && !string.IsNullOrEmpty(cachedMemJson))
         {
+            _metrics?.RecordCacheAccess(hit: true);
+            return JsonDocument.Parse(cachedMemJson).RootElement.Clone();
+        }
+        if (_cache is null && GeoCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > DateTime.UtcNow)
+        {
+            _metrics?.RecordCacheAccess(hit: true);
             return JsonDocument.Parse(cached.Json).RootElement.Clone();
         }
+        _metrics?.RecordCacheAccess(hit: false);
         var latStr = lat.ToString(CultureInfo.InvariantCulture);
         var lonStr = lon.ToString(CultureInfo.InvariantCulture);
         var sources = new List<string>();
@@ -736,7 +751,19 @@ public sealed class PythonAiClient : IPythonAiClient
             geospatial_soil_estimate = geospatialSoilEstimate,
             attribution_note = "Open-Meteo (non-commercial research tier), NASA POWER Public Climatology & ISRIC SoilGrids 2.0 (modelled estimate kept strictly separate from lab); cached 15 min."
         });
-        GeoCache[cacheKey] = (DateTime.UtcNow.AddMinutes(15), payload);
+        if (_cache is not null)
+        {
+            _cache.Set(cacheKey, payload, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15),
+                Size = 4
+            });
+        }
+        else
+        {
+            if (GeoCache.Count >= 256) GeoCache.Clear();
+            GeoCache[cacheKey] = (DateTime.UtcNow.AddMinutes(15), payload);
+        }
         return JsonDocument.Parse(payload).RootElement.Clone();
     }
 
@@ -937,12 +964,21 @@ public sealed class PythonAiClient : IPythonAiClient
     }
     public async Task<JsonElement> GetBenchmarksAsync(CancellationToken ct = default)
     {
+        const string cacheKey = "system:benchmarks:v4";
+        if (_cache is not null && _cache.TryGetValue(cacheKey, out string? cachedJson) && !string.IsNullOrEmpty(cachedJson))
+        {
+            _metrics?.RecordCacheAccess(hit: true);
+            return JsonDocument.Parse(cachedJson).RootElement.Clone();
+        }
+        _metrics?.RecordCacheAccess(hit: false);
+
+        string resolvedJson;
         try
         {
             using var req = CreateRequest(HttpMethod.Get, "/api/v1/benchmarks");
             using var resp = await _http.SendAsync(req, ct);
             resp.EnsureSuccessStatusCode();
-            return await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            resolvedJson = await resp.Content.ReadAsStringAsync(ct);
         }
         catch (Exception ex)
         {
@@ -950,21 +986,36 @@ public sealed class PythonAiClient : IPythonAiClient
             var localPath = ResolveAiArtifactPath("artifacts", "benchmarks.json");
             if (localPath is not null && File.Exists(localPath))
             {
-                var json = await File.ReadAllTextAsync(localPath, ct);
-                return JsonDocument.Parse(json).RootElement.Clone();
+                resolvedJson = await File.ReadAllTextAsync(localPath, ct);
             }
-            var fallback = JsonSerializer.Serialize(new
+            else
             {
-                status = "fallback",
-                message = "Start TerraMind.AI FastAPI service to inspect live 7-model CV benchmarks.",
-                selected_production_models = new { crop_model = "Random Forest", fertility_model = "XGBoost" }
-            });
-            return JsonDocument.Parse(fallback).RootElement.Clone();
+                resolvedJson = JsonSerializer.Serialize(new
+                {
+                    status = "fallback",
+                    message = "Start TerraMind.AI FastAPI service to inspect live 7-model CV benchmarks.",
+                    selected_production_models = new { crop_model = "Random Forest", fertility_model = "XGBoost" }
+                });
+            }
         }
+        _cache?.Set(cacheKey, resolvedJson, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15),
+            Size = 6
+        });
+        return JsonDocument.Parse(resolvedJson).RootElement.Clone();
     }
 
     public async Task<JsonElement> GetGovernanceAsync(CancellationToken ct = default)
     {
+        const string cacheKey = "system:governance:v4";
+        if (_cache is not null && _cache.TryGetValue(cacheKey, out string? cachedJson) && !string.IsNullOrEmpty(cachedJson))
+        {
+            _metrics?.RecordCacheAccess(hit: true);
+            return JsonDocument.Parse(cachedJson).RootElement.Clone();
+        }
+        _metrics?.RecordCacheAccess(hit: false);
+
         JsonElement? registry = null;
         JsonElement? provenance = null;
         JsonElement? thresholds = null;
@@ -981,7 +1032,7 @@ public sealed class PythonAiClient : IPythonAiClient
         var combined = JsonSerializer.Serialize(new
         {
             governance_version = "TM-GOV-3.3.0",
-            release_tag = Environment.GetEnvironmentVariable("TERRAMIND_RELEASE_TAG") ?? "v3.3.0-validation-governance",
+            release_tag = Environment.GetEnvironmentVariable("TERRAMIND_RELEASE_TAG") ?? "v4.0.0-production-intelligence",
             rule_engine_version = ScientificAgronomyEngine.RuleEngineVersion,
             crop_kb_version = EcoCropSqiEngine.CropKbVersion,
             crop_count = 45,
@@ -990,6 +1041,11 @@ public sealed class PythonAiClient : IPythonAiClient
             threshold_governance = thresholds,
             model_registry = registry,
             dataset_provenance = provenance
+        });
+        _cache?.Set(cacheKey, combined, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
+            Size = 8
         });
         return JsonDocument.Parse(combined).RootElement.Clone();
     }

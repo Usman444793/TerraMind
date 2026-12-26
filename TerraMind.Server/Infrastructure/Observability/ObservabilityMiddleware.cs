@@ -1,7 +1,21 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 
 namespace TerraMind.Server.Infrastructure.Observability;
+
+/// <summary>
+/// O(1) lock-free per-user cache version registry enabling instant tenant-scoped cache invalidation
+/// across paginated lists and detail views without key enumeration or cross-account interference.
+/// </summary>
+public sealed class UserCacheVersionStore
+{
+    private readonly ConcurrentDictionary<Guid, long> _versions = new();
+
+    public long GetVersion(Guid userId) => _versions.GetOrAdd(userId, 1L);
+
+    public long InvalidateUser(Guid userId) => _versions.AddOrUpdate(userId, 2L, (_, cur) => cur + 1L);
+}
 
 public sealed class TelemetryMetricsStore
 {
@@ -20,6 +34,8 @@ public sealed class TelemetryMetricsStore
     private long _dbQueriesTotal;
     private long _dbLatencyMsBits;
     private long _dbLatencyCursor;
+    private long _cacheHitsTotal;
+    private long _cacheMissesTotal;
 
     public void Record(int statusCode, double elapsedMs)
     {
@@ -48,6 +64,12 @@ public sealed class TelemetryMetricsStore
         Interlocked.Add(ref _dbLatencyMsBits, (long)(elapsedMs * 100));
         var slot = (int)((Interlocked.Increment(ref _dbLatencyCursor) - 1) & (WindowSize - 1));
         _dbLatencyRing[slot] = elapsedMs;
+    }
+
+    public void RecordCacheAccess(bool hit)
+    {
+        if (hit) Interlocked.Increment(ref _cacheHitsTotal);
+        else Interlocked.Increment(ref _cacheMissesTotal);
     }
 
     private static (double P50, double P95, double P99) ComputePercentiles(double[] ring, long count)
@@ -83,6 +105,11 @@ public sealed class TelemetryMetricsStore
         var dbAvgMs = dbTotal > 0 ? (Interlocked.Read(ref _dbLatencyMsBits) / 100.0) / dbTotal : 0.0;
         var (_, dbP95, _) = ComputePercentiles(_dbLatencyRing, Interlocked.Read(ref _dbLatencyCursor));
 
+        var cacheHits = Interlocked.Read(ref _cacheHitsTotal);
+        var cacheMisses = Interlocked.Read(ref _cacheMissesTotal);
+        var cacheTotal = cacheHits + cacheMisses;
+        var cacheHitRatePct = cacheTotal > 0 ? Math.Round(100.0 * cacheHits / cacheTotal, 2) : 0.0;
+
         return new
         {
             started_utc = _startedUtc,
@@ -101,7 +128,10 @@ public sealed class TelemetryMetricsStore
             unusual_lab_inputs_total = unusualLab,
             db_queries_tracked = dbTotal,
             db_avg_latency_ms = Math.Round(dbAvgMs, 2),
-            db_p95_latency_ms = dbP95
+            db_p95_latency_ms = dbP95,
+            cache_hits_total = cacheHits,
+            cache_misses_total = cacheMisses,
+            cache_hit_rate_pct = cacheHitRatePct
         };
     }
 
@@ -147,8 +177,12 @@ public sealed class TelemetryMetricsStore
         sb.AppendLine($"terramind_unusual_lab_inputs_total {unusualLab}");
         sb.AppendLine("# HELP terramind_db_avg_latency_ms Average tracked PostgreSQL write/query latency in ms");
         sb.AppendLine("# TYPE terramind_db_avg_latency_ms gauge");
+        var cacheHits = Interlocked.Read(ref _cacheHitsTotal);
+        var cacheMisses = Interlocked.Read(ref _cacheMissesTotal);
         sb.AppendLine($"terramind_db_avg_latency_ms {dbAvgMs:F2}");
         sb.AppendLine($"terramind_db_queries_tracked_total {dbTotal}");
+        sb.AppendLine($"terramind_memory_cache_hits_total {cacheHits}");
+        sb.AppendLine($"terramind_memory_cache_misses_total {cacheMisses}");
         return sb.ToString();
     }
 }

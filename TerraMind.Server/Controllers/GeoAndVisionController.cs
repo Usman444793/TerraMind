@@ -1,10 +1,11 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 using TerraMind.Server.Application.DTOs;
 using TerraMind.Server.Infrastructure.AI;
+using TerraMind.Server.Infrastructure.Observability;
 using TerraMind.Server.Infrastructure.Security;
 namespace TerraMind.Server.Controllers;
 [ApiController]
@@ -12,12 +13,11 @@ namespace TerraMind.Server.Controllers;
 [Route("api/v1")]
 public sealed class GeoAndVisionController(
     IPythonAiClient aiClient,
-    IHttpClientFactory httpClientFactory) : ControllerBase
+    IHttpClientFactory httpClientFactory,
+    IMemoryCache? cache = null,
+    TelemetryMetricsStore? metrics = null) : ControllerBase
 {
     private static readonly string[] AllowedImageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
-    private static readonly ConcurrentDictionary<string, (DateTime ExpiresUtc, object Results)> SearchCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, (DateTime ExpiresUtc, object Forecast)> ForecastCache = new(StringComparer.OrdinalIgnoreCase);
-    private const int MaxGeoCacheEntries = 500;
     [HttpGet("geo/search")]
     [EnableRateLimiting("ai-inference")]
     public async Task<IActionResult> SearchLocations([FromQuery] string q, CancellationToken ct)
@@ -25,8 +25,13 @@ public sealed class GeoAndVisionController(
         var clean = InputSanitizer.SanitizePlainText(q, 100);
         if (clean.Length < 2)
             return Ok(new { results = Array.Empty<object>() });
-        if (SearchCache.TryGetValue(clean, out var hit) && hit.ExpiresUtc > DateTime.UtcNow)
-            return Ok(new { source = "open-meteo-global-geocoding-cached", license = "Open-Meteo non-commercial research tier", results = hit.Results });
+        var searchKey = $"geo:search:{clean.ToLowerInvariant()}";
+        if (cache is not null && cache.TryGetValue(searchKey, out object? cachedResults) && cachedResults is not null)
+        {
+            metrics?.RecordCacheAccess(hit: true);
+            return Ok(new { source = "open-meteo-global-geocoding-cached", license = "Open-Meteo non-commercial research tier", results = cachedResults });
+        }
+        metrics?.RecordCacheAccess(hit: false);
         try
         {
             var http = httpClientFactory.CreateClient("GeoSearch");
@@ -46,18 +51,11 @@ public sealed class GeoAndVisionController(
                         longitude = item.TryGetProperty("longitude", out var lon) ? lon.GetDouble() : 0,
                         elevation = item.TryGetProperty("elevation", out var el) && el.ValueKind == JsonValueKind.Number ? el.GetDouble() : (double?)null
                     }).ToList();
-                    if (SearchCache.Count >= MaxGeoCacheEntries)
+                    cache?.Set(searchKey, (object)items, new MemoryCacheEntryOptions
                     {
-                        var now = DateTime.UtcNow;
-                        foreach (var kv in SearchCache)
-                        {
-                            if (kv.Value.ExpiresUtc <= now || SearchCache.Count >= MaxGeoCacheEntries)
-                                SearchCache.TryRemove(kv.Key, out _);
-                            if (SearchCache.Count < MaxGeoCacheEntries / 2)
-                                break;
-                        }
-                    }
-                    SearchCache[clean] = (DateTime.UtcNow.AddMinutes(30), items);
+                        AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
+                        Size = 2
+                    });
                     return Ok(new { source = "open-meteo-global-geocoding", license = "Open-Meteo non-commercial research tier", results = items });
                 }
             }
@@ -80,9 +78,13 @@ public sealed class GeoAndVisionController(
     {
         var cLat = Math.Clamp(lat, -85, 85);
         var cLon = Math.Clamp(lon, -180, 180);
-        var key = $"{Math.Round(cLat, 2):F2},{Math.Round(cLon, 2):F2}";
-        if (ForecastCache.TryGetValue(key, out var hit) && hit.ExpiresUtc > DateTime.UtcNow)
-            return Ok(hit.Forecast);
+        var key = $"geo:forecast:{Math.Round(cLat, 2):F2},{Math.Round(cLon, 2):F2}";
+        if (cache is not null && cache.TryGetValue(key, out object? cachedForecast) && cachedForecast is not null)
+        {
+            metrics?.RecordCacheAccess(hit: true);
+            return Ok(cachedForecast);
+        }
+        metrics?.RecordCacheAccess(hit: false);
 
         var days = new List<object>();
         var source = "open-meteo-7day-forecast";
@@ -159,8 +161,11 @@ public sealed class GeoAndVisionController(
             longitude = Math.Round(cLon, 4),
             days
         };
-        if (ForecastCache.Count >= MaxGeoCacheEntries) ForecastCache.Clear();
-        ForecastCache[key] = (DateTime.UtcNow.AddMinutes(30), payload);
+        cache?.Set(key, (object)payload, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
+            Size = 2
+        });
         return Ok(payload);
     }
     private static (string Verdict, string Tone) ClassifyAgronomicWindow(double rainMm, double windKmh, double et0Mm)

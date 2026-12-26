@@ -9,6 +9,7 @@
 **/.vs/
 *.user
 *.suo
+~$*
 
 # Large raw public datasets (manifest & hashes tracked instead)
 TerraMind.AI/data/Table.txt

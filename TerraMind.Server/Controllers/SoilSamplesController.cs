@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using TerraMind.Server.Application.DTOs;
 using TerraMind.Server.Domain.Entities;
 using TerraMind.Server.Infrastructure.AI;
@@ -23,7 +24,9 @@ public sealed class SoilSamplesController(
     TerraMindDbContext db,
     IPythonAiClient aiClient,
     ISoilReportPdfService pdfService,
-    TelemetryMetricsStore? metrics = null) : ControllerBase
+    TelemetryMetricsStore? metrics = null,
+    IMemoryCache? cache = null,
+    UserCacheVersionStore? cacheVersions = null) : ControllerBase
 {
     private Guid GetUserId()
     {
@@ -169,6 +172,7 @@ public sealed class SoilSamplesController(
         await db.SaveChangesAsync(ct);
         dbSw.Stop();
         metrics?.RecordDbQuery(dbSw.Elapsed.TotalMilliseconds);
+        cacheVersions?.InvalidateUser(userId);
         await PgVectorStoreHelper.UpsertVectorAsync(db, entity.Id, vectorLiteral, ct);
         return CreatedAtAction(nameof(GetById), new { id = entity.Id }, MapSampleDetail(entity, savedAdvisory));
     }
@@ -290,6 +294,7 @@ public sealed class SoilSamplesController(
             }
         }
         await db.SaveChangesAsync(ct);
+        cacheVersions?.InvalidateUser(userId);
         await PgVectorStoreHelper.SyncAllMissingVectorsAsync(db, ct);
 
         return Ok(new
@@ -312,6 +317,15 @@ public sealed class SoilSamplesController(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var userId = GetUserId();
+        var userVer = cacheVersions?.GetVersion(userId) ?? 0L;
+        var listCacheKey = $"soil:list:{userId}:v{userVer}:{page}:{pageSize}:{search?.Trim().ToLowerInvariant()}:{fertilityClass?.Trim()}:{season?.Trim()}";
+        if (cache is not null && cache.TryGetValue(listCacheKey, out object? cachedList) && cachedList is not null)
+        {
+            metrics?.RecordCacheAccess(hit: true);
+            return Ok(cachedList);
+        }
+        metrics?.RecordCacheAccess(hit: false);
+        var dbSw = Stopwatch.StartNew();
         IQueryable<SoilSample> query = db.SoilSamples.AsNoTracking()
             .Where(s => s.UserId == userId);
         if (!string.IsNullOrWhiteSpace(fertilityClass))
@@ -358,18 +372,40 @@ public sealed class SoilSamplesController(
                 s.CreatedAtUtc
             })
             .ToListAsync(ct);
-        return Ok(new { total, page, pageSize, items });
+        dbSw.Stop();
+        metrics?.RecordDbQuery(dbSw.Elapsed.TotalMilliseconds);
+        var payload = new { total, page, pageSize, items };
+        cache?.Set(listCacheKey, (object)payload, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2),
+            Size = 4
+        });
+        return Ok(payload);
     }
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
         var userId = GetUserId();
+        var userVer = cacheVersions?.GetVersion(userId) ?? 0L;
+        var itemCacheKey = $"soil:item:{userId}:v{userVer}:{id}";
+        if (cache is not null && cache.TryGetValue(itemCacheKey, out object? cachedItem) && cachedItem is not null)
+        {
+            metrics?.RecordCacheAccess(hit: true);
+            return Ok(cachedItem);
+        }
+        metrics?.RecordCacheAccess(hit: false);
         var sample = await db.SoilSamples
             .Include(s => s.AdvisoryReports.OrderByDescending(a => a.CreatedAtUtc).Take(3))
             .FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId, ct);
         if (sample is null)
             return NotFound(new { error = "NotFound", message = "Soil sample not found." });
-        return Ok(MapSampleDetail(sample, sample.AdvisoryReports.FirstOrDefault()));
+        var detail = MapSampleDetail(sample, sample.AdvisoryReports.FirstOrDefault());
+        cache?.Set(itemCacheKey, detail, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2),
+            Size = 2
+        });
+        return Ok(detail);
     }
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
@@ -381,6 +417,7 @@ public sealed class SoilSamplesController(
             return NotFound();
         db.SoilSamples.Remove(sample);
         await db.SaveChangesAsync(ct);
+        cacheVersions?.InvalidateUser(userId);
         return NoContent();
     }
     [HttpGet("{id:guid}/similar")]
@@ -659,6 +696,7 @@ public sealed class SoilSamplesController(
             Details = $"Sample {sample.SampleCode} updated to QC={sample.QcStatus}"
         });
         await db.SaveChangesAsync(ct);
+        cacheVersions?.InvalidateUser(userId);
 
         return Ok(new
         {
@@ -734,6 +772,7 @@ public sealed class SoilSamplesController(
         };
         db.RecommendationFeedbacks.Add(feedback);
         await db.SaveChangesAsync(ct);
+        cacheVersions?.InvalidateUser(userId);
 
         return Created($"/api/v1/soil-samples/{id}/feedback", new
         {
