@@ -14,7 +14,9 @@ from pathlib import Path
 
 from scripts.evaluate_blind_external_dataset import (
     compute_brier_and_ece,
+    compute_classification_metrics,
     compute_kendall_tau_and_spearman,
+    compute_ndcg_at_k,
     evaluate_external_records,
     independent_schoonover_pure_gypsum_t_ha,
 )
@@ -137,3 +139,14 @@ def test_v33_blind_external_evaluator_pipeline_and_stratification():
     assert "0%_complete" in report["statistical_confidence_calibration"]["calibration_by_missing_data_tier"]
     assert "gt_25%_missing" in report["statistical_confidence_calibration"]["calibration_by_missing_data_tier"]
     assert "UNVERIFIED_MISSING_CRITICAL_LAB_PARAMETERS" in report["deterministic_rule_certainty_distribution"]
+    # V4 Phase 2-3 additions: Weighted-F1, Confusion Matrix, NDCG@3 & 3-track ground-truth separation
+    assert report["diagnosis_evaluation"]["weighted_f1"] is not None
+    assert isinstance(report["diagnosis_evaluation"]["confusion_matrix"], dict)
+    assert report["crop_ranking_evaluation"]["mean_ndcg_at_3"] is not None
+    assert "agronomist_opinion_track" in report["crop_ranking_evaluation"]
+    assert "historical_crop_planted_track" in report["crop_ranking_evaluation"]
+    assert "observed_yield_track" in report["crop_ranking_evaluation"]
+    assert compute_ndcg_at_k(["wheat", "barley", "mustard"], ["wheat", "barley", "mustard"], 3) == 1.0
+    cm_check = compute_classification_metrics(["A", "A", "B"], ["A", "B", "B"])
+    assert cm_check["confusion_matrix"]["A"]["B"] == 1
+    assert cm_check["weighted_f1"] is not None

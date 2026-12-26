@@ -1,0 +1,274 @@
+{
+  "report_type": "TerraMind-V4-RealLab-Tier2-ISRIC-WoSIS-External-Validation",
+  "honest_scope_disclosure": "Evaluates genuine ISRIC WoSIS laboratory soil profiles (real measured lab pH, EC, OC, CEC, Clay, CaCO3, BD). Because WoSIS does not include farmer crop yields or local agronomist prescriptions, this validates real-lab soil diagnostics, missing-data safety, physical invariants, and cross-country stability \u2014 NOT field harvest yield prediction.",
+  "git_commit": "69af84e",
+  "rule_engine_version": "TM-AGRO-2.0.0",
+  "crop_kb_version": "TM-CROP-KB-3.2.0",
+  "total_real_lab_profiles_evaluated": 663,
+  "cohort_breakdown": {
+    "South_Asia_WoSIS": 313,
+    "Global_WoSIS_Stratified": 350
+  },
+  "countries_covered": 89,
+  "top_countries": {
+    "India": 161,
+    "Pakistan": 79,
+    "Afghanistan": 19,
+    "Nepal": 17,
+    "Sri Lanka": 17,
+    "Bangladesh": 14,
+    "Botswana": 12,
+    "Kenya": 12,
+    "Niger": 12,
+    "Rwanda": 12,
+    "United States of America": 12,
+    "Thailand": 12
+  },
+  "diagnostic_state_distribution": {
+    "WATCH": 320,
+    "NORMAL": 85,
+    "EXPERT_REVIEW": 39,
+    "CONSTRAINED": 105,
+    "SEVERE": 100,
+    "OUT_OF_DOMAIN": 14
+  },
+  "safety_and_physics_invariants": {
+    "maas_hoffman_physics_checks": 1982,
+    "maas_hoffman_physics_drifts": 0,
+    "rank_inversions": 0,
+    "blind_gypsum_violations_on_unmeasured_sar_esp": 0,
+    "unmeasured_sodicity_falsely_marked_measured": 0,
+    "real_histosols_caught_ood": 0,
+    "real_lab_ph_caco3_contradictions_caught": 0
+  },
+  "measured_lab_ph_reaction_evaluation": {
+    "n": 663,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "weighted_f1": 1.0,
+    "per_class": {
+      "Acidic": {
+        "support": 188,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Moderately_Alkaline": {
+        "support": 188,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Neutral": {
+        "support": 253,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Strongly_Alkaline": {
+        "support": 34,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "confusion_matrix": {
+      "Acidic": {
+        "Acidic": 188,
+        "Moderately_Alkaline": 0,
+        "Neutral": 0,
+        "Strongly_Alkaline": 0
+      },
+      "Moderately_Alkaline": {
+        "Acidic": 0,
+        "Moderately_Alkaline": 188,
+        "Neutral": 0,
+        "Strongly_Alkaline": 0
+      },
+      "Neutral": {
+        "Acidic": 0,
+        "Moderately_Alkaline": 0,
+        "Neutral": 253,
+        "Strongly_Alkaline": 0
+      },
+      "Strongly_Alkaline": {
+        "Acidic": 0,
+        "Moderately_Alkaline": 0,
+        "Neutral": 0,
+        "Strongly_Alkaline": 34
+      }
+    }
+  },
+  "measured_lab_ec_salinity_evaluation": {
+    "n": 216,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "weighted_f1": 1.0,
+    "per_class": {
+      "Non_Saline": {
+        "support": 204,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Saline": {
+        "support": 10,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Slightly_Saline": {
+        "support": 2,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "confusion_matrix": {
+      "Non_Saline": {
+        "Non_Saline": 204,
+        "Saline": 0,
+        "Slightly_Saline": 0
+      },
+      "Saline": {
+        "Non_Saline": 0,
+        "Saline": 10,
+        "Slightly_Saline": 0
+      },
+      "Slightly_Saline": {
+        "Non_Saline": 0,
+        "Saline": 0,
+        "Slightly_Saline": 2
+      }
+    }
+  },
+  "diagnostic_confidence_calibration": {
+    "overall": {
+      "n": 663,
+      "brier_score": 0.1071,
+      "ece": 0.3237,
+      "mean_predicted_confidence": 0.6763,
+      "empirical_accuracy": 1.0,
+      "reliability_bins": [
+        {
+          "bin_range": "0.3-0.4",
+          "count": 7,
+          "mean_predicted_confidence": 0.355,
+          "empirical_accuracy": 1.0,
+          "calibration_gap": 0.645
+        },
+        {
+          "bin_range": "0.4-0.5",
+          "count": 7,
+          "mean_predicted_confidence": 0.4493,
+          "empirical_accuracy": 1.0,
+          "calibration_gap": 0.5507
+        },
+        {
+          "bin_range": "0.5-0.6",
+          "count": 36,
+          "mean_predicted_confidence": 0.5899,
+          "empirical_accuracy": 1.0,
+          "calibration_gap": 0.4101
+        },
+        {
+          "bin_range": "0.6-0.7",
+          "count": 570,
+          "mean_predicted_confidence": 0.6856,
+          "empirical_accuracy": 1.0,
+          "calibration_gap": 0.3144
+        },
+        {
+          "bin_range": "0.7-0.8",
+          "count": 43,
+          "mean_predicted_confidence": 0.715,
+          "empirical_accuracy": 1.0,
+          "calibration_gap": 0.285
+        }
+      ]
+    },
+    "by_cohort": {
+      "Global_WoSIS_Stratified": {
+        "n": 350,
+        "brier_score": 0.1041,
+        "ece": 0.3211,
+        "mean_predicted_confidence": 0.6789,
+        "empirical_accuracy": 1.0,
+        "reliability_bins": [
+          {
+            "bin_range": "0.4-0.5",
+            "count": 5,
+            "mean_predicted_confidence": 0.447,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.553
+          },
+          {
+            "bin_range": "0.5-0.6",
+            "count": 3,
+            "mean_predicted_confidence": 0.58,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.42
+          },
+          {
+            "bin_range": "0.6-0.7",
+            "count": 310,
+            "mean_predicted_confidence": 0.6799,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.3201
+          },
+          {
+            "bin_range": "0.7-0.8",
+            "count": 32,
+            "mean_predicted_confidence": 0.715,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.285
+          }
+        ]
+      },
+      "South_Asia_WoSIS": {
+        "n": 313,
+        "brier_score": 0.1104,
+        "ece": 0.3266,
+        "mean_predicted_confidence": 0.6734,
+        "empirical_accuracy": 1.0,
+        "reliability_bins": [
+          {
+            "bin_range": "0.3-0.4",
+            "count": 7,
+            "mean_predicted_confidence": 0.355,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.645
+          },
+          {
+            "bin_range": "0.4-0.5",
+            "count": 2,
+            "mean_predicted_confidence": 0.455,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.545
+          },
+          {
+            "bin_range": "0.5-0.6",
+            "count": 33,
+            "mean_predicted_confidence": 0.5908,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.4092
+          },
+          {
+            "bin_range": "0.6-0.7",
+            "count": 260,
+            "mean_predicted_confidence": 0.6924,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.3076
+          },
+          {
+            "bin_range": "0.7-0.8",
+            "count": 11,
+            "mean_predicted_confidence": 0.715,
+            "empirical_accuracy": 1.0,
+            "calibration_gap": 0.285
+          }
+        ]
+      }
+    }
+  }
+}

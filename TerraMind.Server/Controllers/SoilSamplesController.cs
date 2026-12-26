@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using TerraMind.Server.Application.DTOs;
 using TerraMind.Server.Domain.Entities;
 using TerraMind.Server.Infrastructure.AI;
+using TerraMind.Server.Infrastructure.Observability;
 using TerraMind.Server.Infrastructure.Persistence;
 using TerraMind.Server.Infrastructure.Reporting;
 using TerraMind.Server.Infrastructure.Security;
@@ -18,7 +22,8 @@ namespace TerraMind.Server.Controllers;
 public sealed class SoilSamplesController(
     TerraMindDbContext db,
     IPythonAiClient aiClient,
-    ISoilReportPdfService pdfService) : ControllerBase
+    ISoilReportPdfService pdfService,
+    TelemetryMetricsStore? metrics = null) : ControllerBase
 {
     private Guid GetUserId()
     {
@@ -59,6 +64,12 @@ public sealed class SoilSamplesController(
             ? PgVectorStoreHelper.ToVectorLiteral(prediction.Embedding128d)
             : null;
         var constraintsDiag = ScientificAgronomyEngine.ClassifySoilConstraints(request);
+        var diagStateName = constraintsDiag.Payload.TryGetValue("diagnostic_state", out var dsVal) ? dsVal?.ToString() : null;
+        if (diagStateName is ("OUT_OF_DOMAIN" or "EXPERT_REVIEW")
+            || (constraintsDiag.Payload.TryGetValue("plausibility_blocked", out var pbVal) && pbVal is true))
+        {
+            metrics?.RecordUnusualLabInput();
+        }
         var recStatus = string.IsNullOrWhiteSpace(prediction.RecommendationStatus)
             ? (constraintsDiag.OverallRiskLevel == "Critical" ? "PROVISIONAL_REQUIRES_EXPERT_VERIFICATION" : "STANDARD_BENCHMARK")
             : prediction.RecommendationStatus;
@@ -104,7 +115,7 @@ public sealed class SoilSamplesController(
             RecommendationStatus = recStatus,
             SoilConstraintsJson = JsonSerializer.Serialize(prediction.SoilConstraints ?? constraintsDiag.Payload),
             AgronomistReviewRequired = reviewRequired,
-            ModelVersionUsed = "terramind-ml-v2.0.0-dev",
+            ModelVersionUsed = "terramind-ml-v4.0.0-global",
             RuleEngineVersion = ScientificAgronomyEngine.RuleEngineVersion,
             EncryptedFieldNotes = cleanNotes,
             EncryptedPlotIdentifier = cleanPlot,
@@ -154,7 +165,10 @@ public sealed class SoilSamplesController(
             StatusCode = 201,
             Details = $"Analyzed sample {entity.SampleCode}: {entity.FertilityClass} -> {entity.TopRecommendedCrop}"
         });
+        var dbSw = Stopwatch.StartNew();
         await db.SaveChangesAsync(ct);
+        dbSw.Stop();
+        metrics?.RecordDbQuery(dbSw.Elapsed.TotalMilliseconds);
         await PgVectorStoreHelper.UpsertVectorAsync(db, entity.Id, vectorLiteral, ct);
         return CreatedAtAction(nameof(GetById), new { id = entity.Id }, MapSampleDetail(entity, savedAdvisory));
     }
@@ -418,6 +432,121 @@ public sealed class SoilSamplesController(
             return NotFound();
         var pdfBytes = pdfService.GenerateSoilReportPdf(sample, sample.AdvisoryReports.FirstOrDefault());
         return File(pdfBytes, "application/pdf", $"TerraMind-Report-{sample.SampleCode}.pdf");
+    }
+
+    [HttpGet("{id:guid}/audit-bundle")]
+    public async Task<IActionResult> ExportReproducibleAuditBundle(Guid id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        var sample = await db.SoilSamples
+            .AsNoTracking()
+            .Include(s => s.AdvisoryReports.OrderByDescending(a => a.CreatedAtUtc).Take(1))
+            .FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId, ct);
+        if (sample is null)
+            return NotFound(new { error = "NotFound", message = "Soil sample not found." });
+
+        var latestAdv = sample.AdvisoryReports.FirstOrDefault();
+        var gitCommit = Environment.GetEnvironmentVariable("RENDER_GIT_COMMIT")
+            ?? Environment.GetEnvironmentVariable("TERRAMIND_BUILD_COMMIT")
+            ?? Environment.GetEnvironmentVariable("GIT_COMMIT")
+            ?? "local";
+        if (gitCommit.Length > 12) gitCommit = gitCommit[..12];
+
+        var auditPayload = new
+        {
+            audit_schema_version = "TM-AUDIT-BUNDLE-4.0.0",
+            exported_at_utc = DateTime.UtcNow,
+            sample_id = sample.Id,
+            sample_code = sample.SampleCode,
+            recommendation_timestamp_utc = sample.CreatedAtUtc,
+            provenance = new
+            {
+                git_commit = gitCommit,
+                release_tag = Environment.GetEnvironmentVariable("TERRAMIND_RELEASE_TAG") ?? "v4.0.0-production-intelligence",
+                model_version_used = sample.ModelVersionUsed,
+                rule_engine_version = sample.RuleEngineVersion,
+                crop_kb_version = EcoCropSqiEngine.CropKbVersion,
+                governance_version = "TM-GOV-3.3.0",
+                price_table_version = ScientificAgronomyEngine.PriceTableVersion,
+                data_provenance = sample.DataProvenance,
+                lab_name = sample.LabName,
+                qc_status = sample.QcStatus,
+                agronomist_review_required = sample.AgronomistReviewRequired,
+                approved_at_utc = sample.ApprovedAtUtc
+            },
+            measured_laboratory_inputs = new
+            {
+                region = sample.Region,
+                soil_texture = sample.SoilTexture,
+                season = sample.Season,
+                nitrogen_kg_ha = sample.Nitrogen,
+                phosphorus_kg_ha = sample.Phosphorus,
+                potassium_kg_ha = sample.Potassium,
+                ph = sample.Ph,
+                ph_method = sample.PhMethod ?? "Unspecified (Assumed H2O)",
+                ec_dsm = sample.Ec,
+                organic_carbon_pct = sample.OrganicCarbon,
+                temperature_c = sample.Temperature,
+                humidity_pct = sample.Humidity,
+                rainfall_mm = sample.Rainfall,
+                sar = sample.Sar,
+                esp_pct = sample.EspPct,
+                cec_cmol_kg = sample.CecCmolKg,
+                caco3_pct = sample.CaCo3Pct,
+                zinc_mg_kg = sample.ZincMgKg,
+                iron_mg_kg = sample.IronMgKg,
+                boron_mg_kg = sample.BoronMgKg,
+                sand_pct = sample.SandPct,
+                silt_pct = sample.SiltPct,
+                clay_pct = sample.ClayPct,
+                bulk_density_g_cm3 = sample.BulkDensityGCm3,
+                soil_depth_cm = sample.SoilDepthCm,
+                phosphorus_method = sample.PhosphorusMethod ?? "Unspecified (Assumed Olsen)",
+                potassium_method = sample.PotassiumMethod ?? "Unspecified"
+            },
+            diagnostic_and_threshold_trace = new
+            {
+                fertility_class = sample.FertilityClass,
+                fertility_confidence = sample.FertilityConfidence,
+                soil_health_score = sample.SoilHealthScore,
+                recommendation_status = sample.RecommendationStatus,
+                soil_constraints_and_uncertainty = string.IsNullOrWhiteSpace(sample.SoilConstraintsJson)
+                    ? null
+                    : JsonSerializer.Deserialize<object>(sample.SoilConstraintsJson),
+                environmental_telemetry_separate = string.IsNullOrWhiteSpace(sample.EnvironmentalTelemetryJson)
+                    ? null
+                    : JsonSerializer.Deserialize<object>(sample.EnvironmentalTelemetryJson)
+            },
+            crop_eligibility_and_rankings = JsonSerializer.Deserialize<object>(sample.TopCropsJson),
+            shap_explanations = new
+            {
+                crop_attributions = JsonSerializer.Deserialize<object>(sample.ShapCropJson),
+                fertility_attributions = JsonSerializer.Deserialize<object>(sample.ShapFertilityJson)
+            },
+            model_metadata = JsonSerializer.Deserialize<object>(sample.ModelMetadataJson),
+            advisory_trace = latestAdv is null ? null : new
+            {
+                latestAdv.Language,
+                latestAdv.EngineMode,
+                latestAdv.ModelUsed,
+                fertilizer_prescription = JsonSerializer.Deserialize<object>(latestAdv.FertilizerPrescriptionJson),
+                salinity_assessment = JsonSerializer.Deserialize<object>(latestAdv.SalinityAssessmentJson),
+                mcp_tool_trace = JsonSerializer.Deserialize<object>(latestAdv.McpToolTraceJson)
+            },
+            verify_report_url = $"/verify/{Uri.EscapeDataString(sample.SampleCode)}"
+        };
+
+        var canonicalJson = JsonSerializer.Serialize(auditPayload);
+        var bundleHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonicalJson))).ToLowerInvariant();
+
+        var envelope = new
+        {
+            bundle_integrity_sha256 = bundleHash,
+            integrity_note = "SHA-256 computed over canonical JSON of 'record'; any post-export alteration invalidates this checksum.",
+            record = auditPayload
+        };
+        Response.Headers["X-TerraMind-Audit-SHA256"] = bundleHash;
+        return Ok(envelope);
     }
     private static object MapSampleDetail(SoilSample s, AdvisoryReport? latestAdvisory) => new
     {

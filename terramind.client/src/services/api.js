@@ -141,6 +141,7 @@ export const api = {
   listAdvisories: (sampleId) => request(`/api/v1/advisory/sample/${sampleId}`),
   getBenchmarks: () => request('/api/v1/models/benchmarks'),
   getGovernance: () => request('/api/v1/models/governance'),
+  getAuditBundle: (sampleId) => request(`/api/v1/soil-samples/${sampleId}/audit-bundle`),
   getMcpTools: () => request('/api/v1/models/mcp-tools'),
   getDataDrift: () => request('/api/v1/models/drift'),
   getHealth: () => request('/api/v1/models/health'),

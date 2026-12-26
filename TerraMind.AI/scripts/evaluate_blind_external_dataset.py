@@ -141,15 +141,20 @@ def compute_brier_and_ece(probs: list[float], outcomes: list[int], n_bins: int =
 def compute_classification_metrics(y_true: list[str], y_pred: list[str]) -> dict[str, Any]:
     n = len(y_true)
     if n == 0:
-        return {"n": 0, "accuracy": None, "macro_f1": None, "per_class": {}}
+        return {"n": 0, "accuracy": None, "macro_f1": None, "weighted_f1": None, "per_class": {}, "confusion_matrix": {}}
     acc = sum(1 for a, b in zip(y_true, y_pred) if a == b) / n
     labels = sorted(set(y_true) | set(y_pred))
     per_class: dict[str, dict[str, Any]] = {}
     f1s: list[float] = []
+    weighted_f1_num = 0.0
+    total_support = 0
+    cm: dict[str, dict[str, int]] = {t: {p: 0 for p in labels} for t in labels}
+    for a, b in zip(y_true, y_pred):
+        cm[a][b] += 1
     for lbl in labels:
-        tp = sum(1 for a, b in zip(y_true, y_pred) if a == lbl and b == lbl)
-        fp = sum(1 for a, b in zip(y_true, y_pred) if a != lbl and b == lbl)
-        fn = sum(1 for a, b in zip(y_true, y_pred) if a == lbl and b != lbl)
+        tp = cm[lbl][lbl]
+        fp = sum(cm[t][lbl] for t in labels if t != lbl)
+        fn = sum(cm[lbl][p] for p in labels if p != lbl)
         support = tp + fn
         prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
         rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
@@ -162,12 +167,31 @@ def compute_classification_metrics(y_true: list[str], y_pred: list[str]) -> dict
         }
         if support > 0:
             f1s.append(f1)
+            weighted_f1_num += f1 * support
+            total_support += support
     return {
         "n": n,
         "accuracy": round(acc, 4),
         "macro_f1": round(sum(f1s) / len(f1s), 4) if f1s else None,
+        "weighted_f1": round(weighted_f1_num / total_support, 4) if total_support > 0 else None,
         "per_class": per_class,
+        "confusion_matrix": cm,
     }
+
+
+def compute_ndcg_at_k(expert_ranks: list[str], pred_ranks: list[str], k: int = 3) -> float | None:
+    """Compute NDCG@k where expert_ranks[0] has graded relevance 3, [1] has 2, [2] has 1."""
+    if not expert_ranks or not pred_ranks:
+        return None
+    rel_map = {crop: max(1, k - idx) for idx, crop in enumerate(expert_ranks[:k])}
+    dcg = 0.0
+    for idx, crop in enumerate(pred_ranks[:k]):
+        rel = rel_map.get(crop, 0)
+        if rel > 0:
+            dcg += (2 ** rel - 1) / math.log2(idx + 2)
+    ideal_rels = sorted(rel_map.values(), reverse=True)[:k]
+    idcg = sum((2 ** rel - 1) / math.log2(idx + 2) for idx, rel in enumerate(ideal_rels))
+    return round(dcg / idcg, 4) if idcg > 0 else 0.0
 
 
 def compute_kendall_tau_and_spearman(expert_ranks: list[str], pred_ranks: list[str]) -> tuple[float | None, float | None]:
@@ -233,6 +257,11 @@ def evaluate_external_records(rows: list[dict[str, Any]], engine: TerraMindInfer
     crop_eval_n = 0
     kendall_vals: list[float] = []
     spearman_vals: list[float] = []
+    ndcg3_vals: list[float] = []
+    # Strict V4 Phase 3 separation: never conflate agronomist opinion, historical crop planted, and observed crop yield!
+    historical_planted_n = 0
+    historical_planted_top3_hits = 0
+    observed_yield_records = 0
 
     # Calibration arrays (predicted confidence in [0,1] vs empirical binary correctness)
     diag_cal_p: list[float] = []
@@ -369,7 +398,7 @@ def evaluate_external_records(rows: list[dict[str, Any]], engine: TerraMindInfer
             fert_true.append(exp_fert.strip().lower())
             fert_pred.append(str(pred["fertility_class"]).strip().lower())
 
-        # C. Crop Ranking Ground-Truth Evaluation
+        # C. Crop Ranking Ground-Truth Evaluation (3 Strictly Separated Tracks)
         exp_rank_list = [
             c.lower() for c in (
                 _parse_str(raw.get("expert_top1_crop")),
@@ -377,8 +406,14 @@ def evaluate_external_records(rows: list[dict[str, Any]], engine: TerraMindInfer
                 _parse_str(raw.get("expert_top3_crop")),
             ) if c
         ]
-        if not exp_rank_list and _parse_str(raw.get("observed_crop_grown")):
-            exp_rank_list = [_parse_str(raw.get("observed_crop_grown")).lower()]  # type: ignore[union-attr]
+        hist_crop = (_parse_str(raw.get("observed_crop_grown")) or "").lower()
+        obs_yield = _parse_float(raw.get("observed_yield_t_ha"))
+        if hist_crop:
+            historical_planted_n += 1
+            if hist_crop in pred_names:
+                historical_planted_top3_hits += 1
+        if obs_yield is not None:
+            observed_yield_records += 1
 
         if exp_rank_list:
             crop_eval_n += 1
@@ -395,6 +430,9 @@ def evaluate_external_records(rows: list[dict[str, Any]], engine: TerraMindInfer
                 kendall_vals.append(tau)
             if rho is not None:
                 spearman_vals.append(rho)
+            ndcg3 = compute_ndcg_at_k(exp_rank_list, pred_names, k=3)
+            if ndcg3 is not None:
+                ndcg3_vals.append(ndcg3)
 
         # D. Fertilizer & Amendment Error vs Agronomist Prescription
         if _parse_float(raw.get("expert_urea_kg_ha")) is not None:
@@ -445,12 +483,30 @@ def evaluate_external_records(rows: list[dict[str, Any]], engine: TerraMindInfer
         "diagnosis_evaluation": compute_classification_metrics(diag_true, diag_pred),
         "fertility_evaluation": compute_classification_metrics(fert_true, fert_pred),
         "crop_ranking_evaluation": {
+            "agronomist_opinion_track": {
+                "n": crop_eval_n,
+                "top1_agreement": round(top1_hits / crop_eval_n, 4) if crop_eval_n else None,
+                "top3_agreement": round(top3_hits / crop_eval_n, 4) if crop_eval_n else None,
+                "mean_ndcg_at_3": round(sum(ndcg3_vals) / len(ndcg3_vals), 4) if ndcg3_vals else None,
+                "mean_kendall_tau": round(sum(kendall_vals) / len(kendall_vals), 4) if kendall_vals else None,
+                "mean_spearman_rho": round(sum(spearman_vals) / len(spearman_vals), 4) if spearman_vals else None,
+                "per_crop_top1_metrics": compute_classification_metrics(crop_top1_true, crop_top1_pred),
+            },
+            "historical_crop_planted_track": {
+                "n": historical_planted_n,
+                "top3_coverage": round(historical_planted_top3_hits / historical_planted_n, 4) if historical_planted_n else None,
+                "note": "Historical planting reflects farmer choice/market tradition, kept strictly separate from agronomist optimality.",
+            },
+            "observed_yield_track": {
+                "n": observed_yield_records,
+                "note": "Observed harvest yield (t/ha) kept strictly separate from subjective ranking or suitability scores.",
+            },
             "n": crop_eval_n,
             "top1_agreement": round(top1_hits / crop_eval_n, 4) if crop_eval_n else None,
             "top3_agreement": round(top3_hits / crop_eval_n, 4) if crop_eval_n else None,
+            "mean_ndcg_at_3": round(sum(ndcg3_vals) / len(ndcg3_vals), 4) if ndcg3_vals else None,
             "mean_kendall_tau": round(sum(kendall_vals) / len(kendall_vals), 4) if kendall_vals else None,
             "mean_spearman_rho": round(sum(spearman_vals) / len(spearman_vals), 4) if spearman_vals else None,
-            "per_crop_top1_metrics": compute_classification_metrics(crop_top1_true, crop_top1_pred),
         },
         "fertilizer_and_amendment_errors": {
             k: compute_regression_errors(yt, yp) for k, (yt, yp) in rx_pairs.items()

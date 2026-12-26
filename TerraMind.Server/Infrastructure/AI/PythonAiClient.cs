@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using TerraMind.Server.Application.DTOs;
+using TerraMind.Server.Infrastructure.Observability;
 namespace TerraMind.Server.Infrastructure.AI;
 public interface IPythonAiClient
 {
@@ -40,13 +41,15 @@ public sealed class PythonAiClient : IPythonAiClient
     private static readonly ConcurrentDictionary<string, (DateTime ExpiresUtc, string Json)> GeoCache = new();
     private readonly HttpClient _http;
     private readonly ILogger<PythonAiClient> _logger;
+    private readonly TelemetryMetricsStore? _metrics;
     private readonly string? _internalApiKey;
     private readonly string? _geminiApiKey;
     private readonly string _geminiModel;
-    public PythonAiClient(HttpClient http, IConfiguration configuration, ILogger<PythonAiClient> logger)
+    public PythonAiClient(HttpClient http, IConfiguration configuration, ILogger<PythonAiClient> logger, TelemetryMetricsStore? metrics = null)
     {
         _http = http;
         _logger = logger;
+        _metrics = metrics;
         _internalApiKey = configuration["AiService:InternalApiKey"]
             ?? Environment.GetEnvironmentVariable("TERRAMIND_AI_INTERNAL_KEY");
         _geminiApiKey = configuration["Gemini:ApiKey"]
@@ -109,12 +112,16 @@ public sealed class PythonAiClient : IPythonAiClient
             resp.EnsureSuccessStatusCode();
             var parsed = await resp.Content.ReadFromJsonAsync<AiPredictionResponse>(cancellationToken: ct);
             if (parsed is not null && parsed.TopCrops.Count > 0)
+            {
+                _metrics?.RecordAiInference(usedFallback: false);
                 return parsed;
+            }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Python FastAPI predict unavailable; using deterministic fallback engine.");
         }
+        _metrics?.RecordAiInference(usedFallback: true);
         return BuildFallbackPrediction(sample);
     }
     public async Task<AiAdvisoryEnvelope> GenerateAdvisoryAsync(
@@ -144,12 +151,16 @@ public sealed class PythonAiClient : IPythonAiClient
             resp.EnsureSuccessStatusCode();
             var parsed = await resp.Content.ReadFromJsonAsync<AiAdvisoryEnvelope>(cancellationToken: ct);
             if (parsed is not null && !string.IsNullOrWhiteSpace(parsed.Advisory.AdvisoryMarkdown))
+            {
+                _metrics?.RecordAiInference(usedFallback: false);
                 return parsed;
+            }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Python FastAPI advisory unavailable; using deterministic bilingual fallback.");
         }
+        _metrics?.RecordAiInference(usedFallback: true);
         var fallbackPred = BuildFallbackPrediction(sample);
         var topCrop = cleanTargetCrop ?? fallbackPred.TopCrops[0].Crop;
         var diag = ScientificAgronomyEngine.ClassifySoilConstraints(sample);
@@ -487,124 +498,201 @@ public sealed class PythonAiClient : IPythonAiClient
         var latStr = lat.ToString(CultureInfo.InvariantCulture);
         var lonStr = lon.ToString(CultureInfo.InvariantCulture);
         var sources = new List<string>();
-        double? tempC = null, humidity = null, rainfall = null, soilTemp = null, soilMoisture = null, et0 = null, solar = null, windMs = null, dewPoint = null, vpdKpa = null;
+        double? tempC = null, humidity = null, rainfall = null, soilTemp = null, soilMoisture = null, et0 = null, solar = null, windMs = null, dewPoint = null, vpdKpa = null, elevationM = null;
         string? resolvedPlace = null;
+        object? seasonalClimatology = null;
+        object? geospatialSoilEstimate = null;
         using var liveHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-        liveHttp.DefaultRequestHeaders.UserAgent.ParseAdd("TerraMind-Enterprise/2.0");
-        try
-        {
-            var omUrl =
-                $"https://api.open-meteo.com/v1/forecast?latitude={latStr}&longitude={lonStr}" +
-                "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,dew_point_2m" +
-                "&hourly=soil_temperature_0cm,soil_moisture_3_to_9cm,vapour_pressure_deficit" +
-                "&daily=precipitation_sum,et0_fao_evapotranspiration" +
-                "&forecast_days=14&timezone=auto";
+        liveHttp.DefaultRequestHeaders.UserAgent.ParseAdd("TerraMind-Enterprise/4.0");
 
-            using var omResp = await liveHttp.GetAsync(omUrl, ct);
-            if (omResp.IsSuccessStatusCode)
+        // Phase 4 & 5: Fetch Open-Meteo (live + elevation), NASA POWER (10-year monthly climatology for GDD & seasonal rain),
+        // ISRIC SoilGrids 2.0 (modelled 0-15 cm topsoil — strictly isolated from measured lab values), and Nominatim IN PARALLEL.
+        var omTask = Task.Run(async () =>
+        {
+            try
             {
-                using var doc = JsonDocument.Parse(await omResp.Content.ReadAsStringAsync(ct));
-                var root = doc.RootElement;
-                if (root.TryGetProperty("current", out var curr))
-                {
-                    if (curr.TryGetProperty("temperature_2m", out var t) && t.ValueKind == JsonValueKind.Number) tempC = t.GetDouble();
-                    if (curr.TryGetProperty("relative_humidity_2m", out var h) && h.ValueKind == JsonValueKind.Number) humidity = h.GetDouble();
-                    if (curr.TryGetProperty("wind_speed_10m", out var ws) && ws.ValueKind == JsonValueKind.Number) windMs = Math.Round(ws.GetDouble() / 3.6, 2);
-                    if (curr.TryGetProperty("dew_point_2m", out var dp) && dp.ValueKind == JsonValueKind.Number) dewPoint = Math.Round(dp.GetDouble(), 1);
-                }
-                if (root.TryGetProperty("daily", out var daily))
-                {
-                    if (daily.TryGetProperty("precipitation_sum", out var pr) && pr.ValueKind == JsonValueKind.Array)
-                    {
-                        var vals = pr.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
-                        if (vals.Count > 0) rainfall = Math.Round(Math.Clamp(vals.Sum() * 4.5, 35.0, 350.0), 1);
-                    }
-                    if (daily.TryGetProperty("et0_fao_evapotranspiration", out var e) && e.ValueKind == JsonValueKind.Array)
-                    {
-                        var vals = e.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
-                        if (vals.Count > 0) et0 = Math.Round(vals.Average(), 2);
-                    }
-                }
-                if (root.TryGetProperty("hourly", out var hourly))
-                {
-                    if (hourly.TryGetProperty("soil_temperature_0cm", out var st) && st.ValueKind == JsonValueKind.Array)
-                    {
-                        var vals = st.EnumerateArray().Take(24).Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
-                        if (vals.Count > 0) soilTemp = Math.Round(vals.Average(), 1);
-                    }
-                    if (hourly.TryGetProperty("soil_moisture_3_to_9cm", out var sm) && sm.ValueKind == JsonValueKind.Array)
-                    {
-                        var vals = sm.EnumerateArray().Take(24).Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
-                        if (vals.Count > 0) soilMoisture = Math.Round(vals.Average(), 3);
-                    }
-                    if (hourly.TryGetProperty("vapour_pressure_deficit", out var vpd) && vpd.ValueKind == JsonValueKind.Array)
-                    {
-                        var vals = vpd.EnumerateArray().Take(24).Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
-                        if (vals.Count > 0) vpdKpa = Math.Round(vals.Average(), 2);
-                    }
-                }
-                sources.Add("Open-Meteo Live Weather & Copernicus Soil Moisture API (Free)");
+                var omUrl =
+                    $"https://api.open-meteo.com/v1/forecast?latitude={latStr}&longitude={lonStr}" +
+                    "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,dew_point_2m" +
+                    "&hourly=soil_temperature_0cm,soil_moisture_3_to_9cm,vapour_pressure_deficit" +
+                    "&daily=precipitation_sum,et0_fao_evapotranspiration" +
+                    "&forecast_days=14&timezone=auto";
+                using var omResp = await liveHttp.GetAsync(omUrl, ct);
+                if (omResp.IsSuccessStatusCode)
+                    return await omResp.Content.ReadAsStringAsync(ct);
             }
-        }
-        catch (Exception ex)
+            catch (Exception ex) { _logger.LogWarning(ex, "Live Open-Meteo lookup failed."); }
+            return (string?)null;
+        }, ct);
+
+        var nasaTask = Task.Run(async () =>
         {
-            _logger.LogWarning(ex, "Live Open-Meteo lookup failed.");
-        }
-        try
-        {
-            var nasaUrl =
-                $"https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=T2M,RH2M,PRECTOTCORR,ALLSKY_SFC_SW_DWN,WS2M,T2MDEW&community=AG&longitude={lonStr}&latitude={latStr}&format=JSON";
-            using var nasaResp = await liveHttp.GetAsync(nasaUrl, ct);
-            if (nasaResp.IsSuccessStatusCode)
+            try
             {
-                using var doc = JsonDocument.Parse(await nasaResp.Content.ReadAsStringAsync(ct));
-                if (doc.RootElement.TryGetProperty("properties", out var props) && props.TryGetProperty("parameter", out var p))
-                {
-                    static double? GetAnn(JsonElement parent, string key) =>
-                        parent.TryGetProperty(key, out var obj) && obj.TryGetProperty("ANN", out var v) && v.ValueKind == JsonValueKind.Number && v.GetDouble() > -90
-                            ? v.GetDouble() : null;
-                    var nt = GetAnn(p, "T2M");
-                    var nh = GetAnn(p, "RH2M");
-                    var np = GetAnn(p, "PRECTOTCORR");
-                    var ns = GetAnn(p, "ALLSKY_SFC_SW_DWN");
-                    var nw = GetAnn(p, "WS2M");
-                    var nd = GetAnn(p, "T2MDEW");
-                    if (nt.HasValue) tempC = tempC.HasValue ? Math.Round((tempC.Value + nt.Value) / 2.0, 1) : Math.Round(nt.Value, 1);
-                    if (nh.HasValue) humidity = humidity.HasValue ? Math.Round((humidity.Value + nh.Value) / 2.0, 1) : Math.Round(nh.Value, 1);
-                    if (np.HasValue && np.Value >= 0) rainfall = Math.Round(Math.Clamp(np.Value * 90.0, 25.0, 420.0), 1);
-                    if (ns.HasValue && ns.Value > 0) solar = Math.Round(ns.Value, 2);
-                    if (nw.HasValue && nw.Value >= 0 && !windMs.HasValue) windMs = Math.Round(nw.Value, 2);
-                    if (nd.HasValue && !dewPoint.HasValue) dewPoint = Math.Round(nd.Value, 1);
-                    sources.Add("NASA POWER Agroclimatology API (Free Public Earth Science)");
-                }
+                var nasaUrl =
+                    $"https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=T2M,T2M_MAX,T2M_MIN,RH2M,PRECTOTCORR,ALLSKY_SFC_SW_DWN,WS2M,T2MDEW&community=AG&longitude={lonStr}&latitude={latStr}&format=JSON";
+                using var nasaResp = await liveHttp.GetAsync(nasaUrl, ct);
+                if (nasaResp.IsSuccessStatusCode)
+                    return await nasaResp.Content.ReadAsStringAsync(ct);
             }
-        }
-        catch (Exception ex)
+            catch (Exception ex) { _logger.LogWarning(ex, "Live NASA POWER lookup failed."); }
+            return (string?)null;
+        }, ct);
+
+        var soilGridsTask = Task.Run(async () =>
         {
-            _logger.LogWarning(ex, "Live NASA POWER lookup failed.");
-        }
-        try
-        {
-            var geoUrl = $"https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat={latStr}&lon={lonStr}&zoom=10";
-            using var geoResp = await liveHttp.GetAsync(geoUrl, ct);
-            if (geoResp.IsSuccessStatusCode)
+            try
             {
-                using var doc = JsonDocument.Parse(await geoResp.Content.ReadAsStringAsync(ct));
-                if (doc.RootElement.TryGetProperty("address", out var addr))
+                var sgUrl =
+                    $"https://rest.isric.org/soilgrids/v2.0/properties/query?lon={lonStr}&lat={latStr}" +
+                    "&property=phh2o&property=soc&property=cec&property=clay&property=sand&property=silt&property=bdod" +
+                    "&depth=0-5cm&depth=5-15cm&value=mean";
+                using var sgResp = await liveHttp.GetAsync(sgUrl, ct);
+                if (sgResp.IsSuccessStatusCode)
+                    return await sgResp.Content.ReadAsStringAsync(ct);
+            }
+            catch (Exception ex) { _logger.LogInformation(ex, "ISRIC SoilGrids 2.0 lookup skipped/unavailable."); }
+            return (string?)null;
+        }, ct);
+
+        var geoTask = Task.Run(async () =>
+        {
+            try
+            {
+                var geoUrl = $"https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat={latStr}&lon={lonStr}&zoom=10";
+                using var geoResp = await liveHttp.GetAsync(geoUrl, ct);
+                if (geoResp.IsSuccessStatusCode)
+                    return await geoResp.Content.ReadAsStringAsync(ct);
+            }
+            catch { }
+            return (string?)null;
+        }, ct);
+
+        await Task.WhenAll(omTask, nasaTask, soilGridsTask, geoTask);
+
+        if (omTask.Result is not null)
+        {
+            using var doc = JsonDocument.Parse(omTask.Result);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("elevation", out var elv) && elv.ValueKind == JsonValueKind.Number)
+                elevationM = Math.Round(elv.GetDouble(), 1);
+            if (root.TryGetProperty("current", out var curr))
+            {
+                if (curr.TryGetProperty("temperature_2m", out var t) && t.ValueKind == JsonValueKind.Number) tempC = t.GetDouble();
+                if (curr.TryGetProperty("relative_humidity_2m", out var h) && h.ValueKind == JsonValueKind.Number) humidity = h.GetDouble();
+                if (curr.TryGetProperty("wind_speed_10m", out var ws) && ws.ValueKind == JsonValueKind.Number) windMs = Math.Round(ws.GetDouble() / 3.6, 2);
+                if (curr.TryGetProperty("dew_point_2m", out var dp) && dp.ValueKind == JsonValueKind.Number) dewPoint = Math.Round(dp.GetDouble(), 1);
+            }
+            if (root.TryGetProperty("daily", out var daily))
+            {
+                if (daily.TryGetProperty("precipitation_sum", out var pr) && pr.ValueKind == JsonValueKind.Array)
                 {
-                    var city = addr.TryGetProperty("city", out var c) ? c.GetString()
-                        : addr.TryGetProperty("town", out var t) ? t.GetString()
-                        : addr.TryGetProperty("county", out var co) ? co.GetString()
-                        : addr.TryGetProperty("state", out var st) ? st.GetString() : null;
-                    var country = addr.TryGetProperty("country", out var cn) ? cn.GetString() : null;
-                    if (!string.IsNullOrWhiteSpace(city))
-                        resolvedPlace = string.IsNullOrWhiteSpace(country) ? city : $"{city}, {country}";
+                    var vals = pr.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
+                    if (vals.Count > 0) rainfall = Math.Round(Math.Clamp(vals.Sum() * 4.5, 35.0, 350.0), 1);
+                }
+                if (daily.TryGetProperty("et0_fao_evapotranspiration", out var e) && e.ValueKind == JsonValueKind.Array)
+                {
+                    var vals = e.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
+                    if (vals.Count > 0) et0 = Math.Round(vals.Average(), 2);
                 }
             }
+            if (root.TryGetProperty("hourly", out var hourly))
+            {
+                if (hourly.TryGetProperty("soil_temperature_0cm", out var st) && st.ValueKind == JsonValueKind.Array)
+                {
+                    var vals = st.EnumerateArray().Take(24).Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
+                    if (vals.Count > 0) soilTemp = Math.Round(vals.Average(), 1);
+                }
+                if (hourly.TryGetProperty("soil_moisture_3_to_9cm", out var sm) && sm.ValueKind == JsonValueKind.Array)
+                {
+                    var vals = sm.EnumerateArray().Take(24).Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
+                    if (vals.Count > 0) soilMoisture = Math.Round(vals.Average(), 3);
+                }
+                if (hourly.TryGetProperty("vapour_pressure_deficit", out var vpd) && vpd.ValueKind == JsonValueKind.Array)
+                {
+                    var vals = vpd.EnumerateArray().Take(24).Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetDouble()).ToList();
+                    if (vals.Count > 0) vpdKpa = Math.Round(vals.Average(), 2);
+                }
+            }
+            sources.Add("Open-Meteo Live Weather, Elevation & Copernicus Soil Moisture API (Free)");
         }
-        catch
+
+        if (nasaTask.Result is not null)
         {
+            using var doc = JsonDocument.Parse(nasaTask.Result);
+            if (doc.RootElement.TryGetProperty("properties", out var props) && props.TryGetProperty("parameter", out var p))
+            {
+                static double? GetAnn(JsonElement parent, string key) =>
+                    parent.TryGetProperty(key, out var obj) && obj.TryGetProperty("ANN", out var v) && v.ValueKind == JsonValueKind.Number && v.GetDouble() > -90
+                        ? v.GetDouble() : null;
+                static double[]? GetMonths(JsonElement parent, string key)
+                {
+                    if (!parent.TryGetProperty(key, out var obj)) return null;
+                    string[] keys = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+                    var arr = new double[12];
+                    for (int i = 0; i < 12; i++)
+                    {
+                        if (!obj.TryGetProperty(keys[i], out var v) || v.ValueKind != JsonValueKind.Number || v.GetDouble() <= -90)
+                            return null;
+                        arr[i] = v.GetDouble();
+                    }
+                    return arr;
+                }
+                var nt = GetAnn(p, "T2M");
+                var nh = GetAnn(p, "RH2M");
+                var np = GetAnn(p, "PRECTOTCORR");
+                var ns = GetAnn(p, "ALLSKY_SFC_SW_DWN");
+                var nw = GetAnn(p, "WS2M");
+                var nd = GetAnn(p, "T2MDEW");
+                if (nt.HasValue) tempC = tempC.HasValue ? Math.Round((tempC.Value + nt.Value) / 2.0, 1) : Math.Round(nt.Value, 1);
+                if (nh.HasValue) humidity = humidity.HasValue ? Math.Round((humidity.Value + nh.Value) / 2.0, 1) : Math.Round(nh.Value, 1);
+                if (np.HasValue && np.Value >= 0) rainfall = Math.Round(Math.Clamp(np.Value * 90.0, 25.0, 420.0), 1);
+                if (ns.HasValue && ns.Value > 0) solar = Math.Round(ns.Value, 2);
+                if (nw.HasValue && nw.Value >= 0 && !windMs.HasValue) windMs = Math.Round(nw.Value, 2);
+                if (nd.HasValue && !dewPoint.HasValue) dewPoint = Math.Round(nd.Value, 1);
+
+                var mMean = GetMonths(p, "T2M");
+                var mMax = GetMonths(p, "T2M_MAX") ?? mMean;
+                var mMin = GetMonths(p, "T2M_MIN") ?? mMean;
+                var mRain = GetMonths(p, "PRECTOTCORR");
+                if (mMean is not null && mMax is not null && mMin is not null && mRain is not null)
+                    seasonalClimatology = ComputeSeasonalClimatologySummary(mMean, mMax, mMin, mRain);
+
+                sources.Add("NASA POWER Multi-Year Agroclimatology API (Free Public Earth Science)");
+            }
         }
+
+        if (soilGridsTask.Result is not null)
+        {
+            geospatialSoilEstimate = ParseSoilGridsEstimate(soilGridsTask.Result, elevationM);
+            if (geospatialSoilEstimate is not null)
+                sources.Add("ISRIC SoilGrids 2.0 (250m Modelled Topsoil Estimate — Separate From Lab)");
+        }
+        geospatialSoilEstimate ??= new
+        {
+            status = "unavailable_offline",
+            observation_type = "MODELLED_GEOSPATIAL_ESTIMATE",
+            overwrites_measured_lab = false,
+            elevation_m = elevationM,
+            source = "ISRIC SoilGrids 2.0 (250m Modelled Topsoil 0-15 cm)",
+            disclaimer = "Modelled remote-sensing/geospatial baseline estimate — NEVER overwrites or substitutes measured laboratory chemistry."
+        };
+
+        if (geoTask.Result is not null)
+        {
+            using var doc = JsonDocument.Parse(geoTask.Result);
+            if (doc.RootElement.TryGetProperty("address", out var addr))
+            {
+                var city = addr.TryGetProperty("city", out var c) ? c.GetString()
+                    : addr.TryGetProperty("town", out var t) ? t.GetString()
+                    : addr.TryGetProperty("county", out var co) ? co.GetString()
+                    : addr.TryGetProperty("state", out var st) ? st.GetString() : null;
+                var country = addr.TryGetProperty("country", out var cn) ? cn.GetString() : null;
+                if (!string.IsNullOrWhiteSpace(city))
+                    resolvedPlace = string.IsNullOrWhiteSpace(country) ? city : $"{city}, {country}";
+            }
+        }
+
         var isLive = sources.Count > 0;
         if (!isLive) sources.Add("Offline Latitude Climatology Fallback (Network Unavailable)");
         var finalTemp = Math.Round(tempC ?? Math.Clamp(31.5 - 0.36 * Math.Abs(lat), 8.0, 36.0), 1);
@@ -623,8 +711,9 @@ public sealed class PythonAiClient : IPythonAiClient
         {
             latitude = lat,
             longitude = lon,
+            elevation_m = elevationM,
             resolved_location = resolvedPlace ?? $"{lat:F2}°N, {lon:F2}°E",
-            mode = isLive ? "live_nasa_open_meteo" : "offline_climatology",
+            mode = isLive ? "live_nasa_open_meteo_soilgrids" : "offline_climatology",
             sources,
             temperature = finalTemp,
             humidity = finalHum,
@@ -643,10 +732,142 @@ public sealed class PythonAiClient : IPythonAiClient
                     : "Optimal Soil Moisture Reserve — Favorable Germination Window",
             estimated_vegetation_vigor_index = finalSoilM < 0.16 ? 0.28 : (finalSoilM < 0.25 ? 0.52 : 0.74),
             suggested_season = season,
-            attribution_note = "Open-Meteo (non-commercial research tier) & NASA POWER Public Earth Science API; cached 15 min."
+            seasonal_climatology = seasonalClimatology,
+            geospatial_soil_estimate = geospatialSoilEstimate,
+            attribution_note = "Open-Meteo (non-commercial research tier), NASA POWER Public Climatology & ISRIC SoilGrids 2.0 (modelled estimate kept strictly separate from lab); cached 15 min."
         });
         GeoCache[cacheKey] = (DateTime.UtcNow.AddMinutes(15), payload);
         return JsonDocument.Parse(payload).RootElement.Clone();
+    }
+
+    public static object ComputeSeasonalClimatologySummary(double[] tMean, double[] tMax, double[] tMin, double[] precipMmDay)
+    {
+        int[] daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        var monthlyRain = new double[12];
+        for (int i = 0; i < 12; i++) monthlyRain[i] = Math.Max(0.0, precipMmDay[i]) * daysInMonth[i];
+
+        // Rabi (Nov-Apr: indices 10,11,0,1,2,3) and Kharif (May-Oct: indices 4,5,6,7,8,9)
+        int[] rabiIdx = [10, 11, 0, 1, 2, 3];
+        int[] kharifIdx = [4, 5, 6, 7, 8, 9];
+
+        double CalcGdd(int[] idx, double baseC)
+        {
+            double total = 0.0;
+            foreach (var m in idx)
+                total += Math.Max(0.0, ((tMax[m] + tMin[m]) / 2.0) - baseC) * daysInMonth[m];
+            return Math.Round(total, 0);
+        }
+
+        double rabiRain = Math.Round(rabiIdx.Sum(i => monthlyRain[i]), 1);
+        double kharifRain = Math.Round(kharifIdx.Sum(i => monthlyRain[i]), 1);
+        double annualRain = Math.Round(monthlyRain.Sum(), 1);
+        double meanMonthlyRain = monthlyRain.Average();
+        double sdMonthlyRain = Math.Sqrt(monthlyRain.Average(r => Math.Pow(r - meanMonthlyRain, 2)));
+        double rainCvPct = meanMonthlyRain > 0.1 ? Math.Round(100.0 * sdMonthlyRain / meanMonthlyRain, 1) : 0.0;
+        double peakTmax = Math.Round(tMax.Max(), 1);
+        double coldestTmin = Math.Round(tMin.Min(), 1);
+        int hotMonths38 = tMax.Count(v => v >= 38.0);
+
+        return new
+        {
+            source = "NASA POWER Multi-Year Monthly Climatology (12-Month Distribution)",
+            annual_rainfall_mm = annualRain,
+            rainfall_variability_cv_pct = rainCvPct,
+            driest_month_mm = Math.Round(monthlyRain.Min(), 1),
+            wettest_month_mm = Math.Round(monthlyRain.Max(), 1),
+            drought_stress_risk = annualRain < 250.0 ? "Severe Arid (Irrigation Mandatory)" : (annualRain < 500.0 ? "Moderate Semi-Arid" : "Low-to-Moderate"),
+            heat_stress_risk = peakTmax >= 42.0 ? "Critical Summer Heat (>=42°C peak)" : (peakTmax >= 38.0 ? "High Summer Heat (>=38°C peak)" : "Low-to-Moderate"),
+            peak_monthly_tmax_c = peakTmax,
+            coldest_monthly_tmin_c = coldestTmin,
+            months_exceeding_38c = hotMonths38,
+            rabi_nov_apr = new
+            {
+                mean_temp_c = Math.Round(rabiIdx.Average(i => tMean[i]), 1),
+                mean_tmin_c = Math.Round(rabiIdx.Average(i => tMin[i]), 1),
+                mean_tmax_c = Math.Round(rabiIdx.Average(i => tMax[i]), 1),
+                cumulative_rainfall_mm = rabiRain,
+                gdd_base5_c_days = CalcGdd(rabiIdx, 5.0),
+                gdd_base10_c_days = CalcGdd(rabiIdx, 10.0)
+            },
+            kharif_may_oct = new
+            {
+                mean_temp_c = Math.Round(kharifIdx.Average(i => tMean[i]), 1),
+                mean_tmin_c = Math.Round(kharifIdx.Average(i => tMin[i]), 1),
+                mean_tmax_c = Math.Round(kharifIdx.Average(i => tMax[i]), 1),
+                cumulative_rainfall_mm = kharifRain,
+                gdd_base10_c_days = CalcGdd(kharifIdx, 10.0),
+                gdd_base15_c_days = CalcGdd(kharifIdx, 15.0)
+            }
+        };
+    }
+
+    public static object? ParseSoilGridsEstimate(string rawJson, double? elevationM)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(rawJson);
+            if (!doc.RootElement.TryGetProperty("properties", out var props)
+                || !props.TryGetProperty("layers", out var layers)
+                || layers.ValueKind != JsonValueKind.Array)
+                return null;
+
+            double? ExtractTop15Mean(string layerName, double scale)
+            {
+                foreach (var layer in layers.EnumerateArray())
+                {
+                    if (!layer.TryGetProperty("name", out var nm) || !string.Equals(nm.GetString(), layerName, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (!layer.TryGetProperty("depths", out var depths) || depths.ValueKind != JsonValueKind.Array)
+                        return null;
+                    double wSum = 0.0, wTotal = 0.0;
+                    foreach (var d in depths.EnumerateArray())
+                    {
+                        var lbl = d.TryGetProperty("label", out var l) ? l.GetString() : "";
+                        double w = lbl == "0-5cm" ? 5.0 : (lbl == "5-15cm" ? 10.0 : 0.0);
+                        if (w <= 0) continue;
+                        if (d.TryGetProperty("values", out var vals) && vals.TryGetProperty("mean", out var m) && m.ValueKind == JsonValueKind.Number)
+                        {
+                            wSum += m.GetDouble() * w;
+                            wTotal += w;
+                        }
+                    }
+                    return wTotal > 0 ? Math.Round((wSum / wTotal) / scale, 2) : null;
+                }
+                return null;
+            }
+
+            var ph = ExtractTop15Mean("phh2o", 10.0);
+            var socPct = ExtractTop15Mean("soc", 100.0);
+            var cec = ExtractTop15Mean("cec", 10.0);
+            var clay = ExtractTop15Mean("clay", 10.0);
+            var sand = ExtractTop15Mean("sand", 10.0);
+            var silt = ExtractTop15Mean("silt", 10.0);
+            var bd = ExtractTop15Mean("bdod", 100.0);
+            if (ph is null && socPct is null && cec is null && clay is null)
+                return null;
+
+            return new
+            {
+                status = "available",
+                observation_type = "MODELLED_GEOSPATIAL_ESTIMATE",
+                overwrites_measured_lab = false,
+                depth_interval = "0-15 cm (depth-weighted mean of 0-5 cm & 5-15 cm)",
+                elevation_m = elevationM,
+                estimated_ph_h2o = ph,
+                estimated_organic_carbon_pct = socPct,
+                estimated_cec_cmol_kg = cec,
+                estimated_clay_pct = clay,
+                estimated_sand_pct = sand,
+                estimated_silt_pct = silt,
+                estimated_bulk_density_g_cm3 = bd,
+                source = "ISRIC SoilGrids 2.0 (250m Modelled Topsoil Estimate)",
+                disclaimer = "Modelled remote-sensing/geospatial baseline estimate — NEVER overwrites or substitutes measured laboratory chemistry."
+            };
+        }
+        catch
+        {
+            return null;
+        }
     }
     public async Task<JsonElement> AnalyzeVisionAsync(
         Stream imageStream,

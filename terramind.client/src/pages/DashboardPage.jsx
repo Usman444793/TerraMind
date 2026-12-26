@@ -608,6 +608,23 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
     }
   };
 
+  const handleDownloadAuditBundle = async (sampleId, sampleCode) => {
+    try {
+      const bundle = await api.getAuditBundle(sampleId);
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `TerraMind-AuditBundle-${sampleCode || sampleId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setWorkbenchError(err.message || 'Could not export reproducible audit bundle.');
+    }
+  };
+
   const handleVectorQuery = async () => {
     setLoadingSimilar(true);
     try {
@@ -1435,6 +1452,15 @@ export function DashboardPage({ initialTab = 'workbench', onBackHome }) {
                     >
                       Verify QR
                     </a>
+                    <button
+                      type="button"
+                      className="btn btn-chrome"
+                      title="Export tamper-evident SHA-256 Reproducible Scientific Audit Bundle (JSON)"
+                      style={{ padding: '6px 12px', fontSize: '0.73rem' }}
+                      onClick={() => handleDownloadAuditBundle(result.id, result.sampleCode)}
+                    >
+                      Audit JSON
+                    </button>
                     <button
                       type="button"
                       disabled={downloadingPdf}

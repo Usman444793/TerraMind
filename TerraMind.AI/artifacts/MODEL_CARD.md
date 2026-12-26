@@ -1,8 +1,10 @@
-# TerraMind Model Card (`terramind-ml-v3.3.0-global`)
+# TerraMind Model Card (`terramind-ml-v4.0.0-global`)
 
 ## 1. Status & Intended Use
-- **Approval Status**: `DEVELOPMENT_BENCHMARK_PENDING_PROFESSOR_LAB_SIGNOFF`
-- **Release Tag & Governance**: `v3.3.0-validation-governance` | Threshold Governance Registry `TM-GOV-3.3.0` ([threshold_governance.json](../data/threshold_governance.json)) covering 6 priority global regions and explicit separation of *Deterministic Rule Certainty* vs. *Statistical Model Confidence*
+- **Approval Status**: `TIER_2_OPEN_LAB_VALIDATED_PENDING_LOCAL_FIELD_TRIALS`
+- **Release Tag & Governance**: `v4.0.0-production-intelligence` | Threshold Governance Registry `TM-GOV-3.3.0` ([threshold_governance.json](../data/threshold_governance.json)) covering 6 priority global regions and explicit separation of *Deterministic Rule Certainty* vs. *Statistical Model Confidence*
+- **Geospatial & Temporal Intelligence (V4)**: Live free **ISRIC SoilGrids 2.0 (250m, 0–15 cm)** + Open-Meteo Elevation (strictly isolated as `MODELLED_GEOSPATIAL_ESTIMATE`, `overwrites_measured_lab: false`) + **10-Year NASA POWER Monthly Climatology** (Rabi/Kharif Growing-Degree Days `GDD`, seasonal cumulative rain, rainfall CV%, drought & summer heat-stress risk)
+- **Production Observability & Reproducibility (V4)**: Live p50/p95/p99 request latency, AI fallback rate, unusual lab-input counter, DB latency (`/api/system/version`, `/healthz`, `/metrics`), and per-sample tamper-evident SHA-256 Reproducible Audit Bundles (`GET /api/v1/soil-samples/{id}/audit-bundle`)
 - **Agronomy Rules Engine**: `TM-AGRO-2.0.0` (USDA Handbook 60 / FAO-29 Leaching, Boron & Salt Drift / WAPDA RSC / NFDC-PARC deterministic layer; independent of Gemini LLM)
 - **Crop Knowledge Base**: `TM-CROP-KB-3.2.0` — **45-crop** global biophysical Maas-Hoffman, USDA Handbook 60 ESP, FAO-29 Table 16 Boron, and FAO EcoCrop thermal/moisture registry (with 3-stage hard monthly+annual hydro-climatic eligibility, tropical chill exclusion, cool-temperate spring cereal physics, Liebig NPK/aridity ceilings, strict rank monotonicity, `INSUFFICIENT_ELIGIBLE_CROPS` gating, planting calendar context, absolute suitability, 3-tier viability & tie bands)
 - **Intended Use**: Decision-support workbench for soil laboratories, researchers, and agronomists.
@@ -34,9 +36,13 @@
 - **Batch 2 Global & Edge-Case Audit (30 Scenarios, `T25`–`T54`) & Scientific Consistency Audit V2**:
   - Frozen Pre-Fix Baseline (`ea180a2`, `docs/TerraMind_Batch2_30Case_Honest_Audit.csv`): uncovered 8 real defects (`C1` monthly tropical AEZ & apple in Kerala, `C2` rank inversions, `C3` starvation/arid over-scoring, `M1` false Kaggle IsolationForest `PROVISIONAL` on healthy soils, `M2` false gypsum hold on mutually-confirmed extreme alkali, `M3` Boron/RSC/48 °C missing from SQI/OOD, `M4` 5 missing tropical crops & canola/humid-paddy calibration, `N1` Python/C# sodicity key name drift).
   - Post-Fix V3.2 (`v3.2.0-scientific-consistency-v2`, `docs/TerraMind_Batch2_30Case_PostFix_Audit.csv` & `TerraMind.AI/artifacts/scientific_consistency_audit_v2.json`): **30/30 verified** (`18 PASS`, `12 REVIEW` for expected severe/OOD hazards, **`0 WARNING`, `0 FAIL`**) by the independent mathematical consistency checker (`run_scientific_consistency_audit_v2.py`).
-- **External Blind Validation Readiness (`V3.3`)**:
-  - Standalone zero-leakage evaluator (`TerraMind.AI/scripts/evaluate_blind_external_dataset.py`) ready for unseen university/lab CSVs (`docs/TerraMind_Blind_External_Validation_Template.csv`), computing independent reference physics cross-checks, diagnosis/fertility precision-recall, Top-1/Top-3 agronomist agreement, Kendall's Tau / Spearman's rho, fertilizer MAE/RMSE, and Brier/ECE/reliability curves stratified by region and missing-data %.
-  - Production deployment verification exposed via `GET /healthz`, `GET /api/system/version`, and `GET /metrics` (`git_commit`, `release_tag`, `rule_engine_version`, `crop_kb_version`, live request/5xx/latency telemetry).
+- **Tier-2 Real-Laboratory External Validation (`V4` — Genuine ISRIC WoSIS Lab Profiles, Zero Synthetic Rows)**:
+  - Report: `docs/TerraMind_V4_RealLab_WoSIS_Validation_Report.json` (`run_v4_wosis_real_lab_validation.py`).
+  - **663 genuine laboratory topsoil profiles across 89 countries** (`313` South Asia real lab profiles including `79` Pakistan, `161` India, `14` Bangladesh + `350` stratified global profiles).
+  - **Physics & Safety Invariants**: `1,982 / 1,982` independent Maas-Hoffman physics checks (`0` drifts), `0` rank inversions, `0` blind gypsum prescriptions on unmeasured SAR/ESP, `0` unmeasured sodicity fields falsely marked measured, `14` extreme `OUT_OF_DOMAIN` & `39` `EXPERT_REVIEW` escalations caught cleanly.
+  - **Measured Real-Lab Chemistry Fidelity**: pH reaction (`n=663`) & EC salinity (`n=216`) = `100%` USDA consistency (`Macro-F1 = 1.0`, `Weighted-F1 = 1.0`, full confusion matrices saved). Explicitly discloses that WoSIS does not contain farmer yields or local agronomist prescriptions.
+- **External Blind Validation Readiness (`V3.3 / V4`)**:
+  - Standalone zero-leakage evaluator (`TerraMind.AI/scripts/evaluate_blind_external_dataset.py`) with **Weighted-F1, full Confusion Matrix, NDCG@3**, Kendall's Tau, Spearman's rho, Brier/ECE/reliability curves stratified by region & missingness, and strict 3-track ground-truth separation (`agronomist_opinion` vs. `historical_crop_planted` vs. `observed_yield`).
 - **Cross-Engine Parity & Mutation Testing**: **500/500** Python↔C# differential parity (`0` mismatches), **12/12** mutation kill score (`100%`), **2,000-soil** property test (`0` violations).
 
 ## 3. Explicit Limitations

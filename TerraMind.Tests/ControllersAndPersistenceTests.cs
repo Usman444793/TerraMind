@@ -417,12 +417,88 @@ public sealed class ControllersAndPersistenceTests
 
         var metrics = new TelemetryMetricsStore();
         metrics.Record(200, 12.5);
+        metrics.Record(200, 20.0);
         metrics.Record(500, 40.0);
+        metrics.RecordAiInference(usedFallback: false);
+        metrics.RecordAiInference(usedFallback: true);
+        metrics.RecordUnusualLabInput();
+        metrics.RecordDbQuery(4.2);
         var snap = JsonSerializer.SerializeToElement(metrics.GetSnapshot());
-        Assert.That(snap.GetProperty("requests_total").GetInt64(), Is.EqualTo(2));
+        Assert.That(snap.GetProperty("requests_total").GetInt64(), Is.EqualTo(3));
         Assert.That(snap.GetProperty("errors_4xx_5xx_total").GetInt64(), Is.EqualTo(1));
         Assert.That(snap.GetProperty("errors_5xx_total").GetInt64(), Is.EqualTo(1));
-        Assert.That(snap.GetProperty("error_rate_pct").GetDouble(), Is.EqualTo(50.0));
+        Assert.That(snap.GetProperty("p50_latency_ms").GetDouble(), Is.EqualTo(20.0).Within(0.1));
+        Assert.That(snap.GetProperty("p95_latency_ms").GetDouble(), Is.EqualTo(40.0).Within(0.1));
+        Assert.That(snap.GetProperty("p99_latency_ms").GetDouble(), Is.EqualTo(40.0).Within(0.1));
+        Assert.That(snap.GetProperty("ai_fallback_rate_pct").GetDouble(), Is.EqualTo(50.0));
+        Assert.That(snap.GetProperty("unusual_lab_inputs_total").GetInt64(), Is.EqualTo(1));
+        Assert.That(snap.GetProperty("db_queries_tracked").GetInt64(), Is.EqualTo(1));
         Assert.That(metrics.RenderPrometheusText(), Does.Contain("terramind_server_errors_5xx_total 1"));
+        Assert.That(metrics.RenderPrometheusText(), Does.Contain("quantile=\"0.95\""));
+
+        // V4 Phase 4 & 5: Offline verification of 10-year NASA Seasonal GDD + ISRIC SoilGrids 2.0 parser (strictly separate from lab)
+        double[] tMean = [12, 15, 21, 27, 33, 36, 34, 33, 31, 26, 19, 14];
+        double[] tMax  = [19, 22, 28, 35, 41, 43, 39, 38, 37, 33, 27, 21];
+        double[] tMin  = [ 5,  8, 14, 19, 25, 29, 29, 28, 25, 19, 11,  7];
+        double[] pDay  = [0.4, 0.5, 0.8, 0.5, 0.4, 1.1, 3.8, 3.5, 1.5, 0.2, 0.1, 0.2];
+        var clim = JsonSerializer.SerializeToElement(PythonAiClient.ComputeSeasonalClimatologySummary(tMean, tMax, tMin, pDay));
+        Assert.That(clim.GetProperty("rabi_nov_apr").GetProperty("gdd_base5_c_days").GetDouble(), Is.GreaterThan(2000));
+        Assert.That(clim.GetProperty("kharif_may_oct").GetProperty("gdd_base10_c_days").GetDouble(), Is.GreaterThan(3500));
+        Assert.That(clim.GetProperty("peak_monthly_tmax_c").GetDouble(), Is.EqualTo(43.0));
+
+        const string sampleSgJson = """
+        {"properties":{"layers":[
+          {"name":"phh2o","depths":[{"label":"0-5cm","values":{"mean":78}},{"label":"5-15cm","values":{"mean":81}}]},
+          {"name":"soc","depths":[{"label":"0-5cm","values":{"mean":75}},{"label":"5-15cm","values":{"mean":60}}]},
+          {"name":"cec","depths":[{"label":"0-5cm","values":{"mean":160}},{"label":"5-15cm","values":{"mean":160}}]},
+          {"name":"clay","depths":[{"label":"0-5cm","values":{"mean":240}},{"label":"5-15cm","values":{"mean":270}}]}
+        ]}}
+        """;
+        var sg = JsonSerializer.SerializeToElement(PythonAiClient.ParseSoilGridsEstimate(sampleSgJson, 184.0)!);
+        Assert.That(sg.GetProperty("observation_type").GetString(), Is.EqualTo("MODELLED_GEOSPATIAL_ESTIMATE"));
+        Assert.That(sg.GetProperty("overwrites_measured_lab").GetBoolean(), Is.False);
+        Assert.That(sg.GetProperty("estimated_ph_h2o").GetDouble(), Is.EqualTo(8.0).Within(0.05));
+        Assert.That(sg.GetProperty("estimated_organic_carbon_pct").GetDouble(), Is.EqualTo(0.65).Within(0.02));
+        Assert.That(sg.GetProperty("estimated_cec_cmol_kg").GetDouble(), Is.EqualTo(16.0).Within(0.1));
+        Assert.That(sg.GetProperty("elevation_m").GetDouble(), Is.EqualTo(184.0));
+    }
+
+    [Test]
+    public async Task V4_ReproducibleAuditBundle_ContainsTamperEvidentSha256AndProvenance()
+    {
+        var (db, config, _, hasher, _) = CreateTestContext();
+        await using var _db = db;
+        await DbSeeder.SeedAsync(db, hasher, NullLogger.Instance);
+        var user = await db.Users.FirstAsync();
+
+        var aiClient = new PythonAiClient(new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1") }, config, NullLogger<PythonAiClient>.Instance);
+        var metrics = new TelemetryMetricsStore();
+        var ctrl = new SoilSamplesController(db, aiClient, new SoilReportPdfService(), metrics)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        AttachUser(ctrl, user.Id, user.Email, user.Role);
+
+        var created = await ctrl.AnalyzeSoil(new AnalyzeSoilRequest
+        {
+            Region = "Faisalabad, Punjab, Pakistan",
+            Nitrogen = 95, Phosphorus = 32, Potassium = 140,
+            Ph = 7.8, Ec = 1.2, OrganicCarbon = 0.75,
+            Temperature = 20, Humidity = 55, Rainfall = 35,
+            SoilTexture = "Loamy", Season = "Rabi", GenerateAiAdvisory = true
+        }, CancellationToken.None) as CreatedAtActionResult;
+        Assert.That(created, Is.Not.Null);
+        var sampleId = JsonDocument.Parse(JsonSerializer.Serialize(created!.Value)).RootElement.GetProperty("Id").GetGuid();
+
+        var auditRes = await ctrl.ExportReproducibleAuditBundle(sampleId, CancellationToken.None) as OkObjectResult;
+        Assert.That(auditRes, Is.Not.Null);
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(auditRes!.Value));
+        var sha = doc.RootElement.GetProperty("bundle_integrity_sha256").GetString();
+        Assert.That(sha, Is.Not.Null.And.Length.EqualTo(64));
+        var rec = doc.RootElement.GetProperty("record");
+        Assert.That(rec.GetProperty("audit_schema_version").GetString(), Is.EqualTo("TM-AUDIT-BUNDLE-4.0.0"));
+        Assert.That(rec.GetProperty("provenance").GetProperty("crop_kb_version").GetString(), Is.EqualTo(EcoCropSqiEngine.CropKbVersion));
+        Assert.That(rec.GetProperty("measured_laboratory_inputs").GetProperty("ph").GetDouble(), Is.EqualTo(7.8));
+        Assert.That(rec.GetProperty("shap_explanations").GetProperty("crop_attributions").GetArrayLength(), Is.GreaterThan(0));
     }
 }

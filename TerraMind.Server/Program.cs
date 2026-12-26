@@ -411,7 +411,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 var deployedGitCommit = ResolveDeployedGitCommit();
-var releaseTag = Environment.GetEnvironmentVariable("TERRAMIND_RELEASE_TAG") ?? "v3.3.0-validation-governance";
+var releaseTag = Environment.GetEnvironmentVariable("TERRAMIND_RELEASE_TAG") ?? "v4.0.0-production-intelligence";
 
 app.MapGet("/healthz", (TelemetryMetricsStore metrics) => Results.Ok(new
 {

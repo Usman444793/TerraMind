@@ -29,7 +29,7 @@ USER app
 ENV PORT=8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV TERRAMIND_BUILD_COMMIT=${RENDER_GIT_COMMIT}
-ENV TERRAMIND_RELEASE_TAG=v3.3.0-validation-governance
+ENV TERRAMIND_RELEASE_TAG=v4.0.0-production-intelligence
 EXPOSE 8080
 
 ENTRYPOINT ["sh", "-c", "ASPNETCORE_URLS=http://+:${PORT:-8080} exec dotnet TerraMind.Server.dll"]

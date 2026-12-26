@@ -203,8 +203,8 @@ export function NasaEnvironmentBar({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {geoTelemetry ? (
-            <span className={`pill ${geoTelemetry.mode === 'live_nasa_open_meteo' ? 'pill-emerald' : 'pill-amber'}`} style={{ fontSize: '0.66rem' }}>
-              {geoTelemetry.mode === 'live_nasa_open_meteo' ? '● LIVE NASA POWER + OPEN-METEO' : '● OFFLINE CLIMATOLOGY'}
+            <span className={`pill ${String(geoTelemetry.mode || '').startsWith('live_') ? 'pill-emerald' : 'pill-amber'}`} style={{ fontSize: '0.66rem' }}>
+              {String(geoTelemetry.mode || '').startsWith('live_') ? '● LIVE NASA + OPEN-METEO + SOILGRIDS' : '● OFFLINE CLIMATOLOGY'}
             </span>
           ) : (
             <span className="pill pill-chrome" style={{ fontSize: '0.66rem' }}>
@@ -240,13 +240,43 @@ export function NasaEnvironmentBar({
             <span>
               Locked Location: <strong style={{ color: 'var(--text-strong)' }}>{geoTelemetry.resolved_location}</strong>{' '}
               <span className="font-mono" style={{ color: 'var(--muted)' }}>
-                ({geoTelemetry.latitude}°, {geoTelemetry.longitude}°)
+                ({geoTelemetry.latitude}°, {geoTelemetry.longitude}°{geoTelemetry.elevation_m != null ? ` • ${geoTelemetry.elevation_m}m elev` : ''})
               </span>
             </span>
             <span style={{ color: 'var(--accent-emerald-text)' }}>
               {geoTelemetry.moisture_status} • Auto-integrated into ML, Advisory &amp; QuestPDF Report
             </span>
           </div>
+
+          {/* V4 Phase 4 & 5: Separated 10-Yr NASA Seasonal Climatology (GDD) + ISRIC SoilGrids 2.0 Modelled Baseline */}
+          {(geoTelemetry.seasonal_climatology || geoTelemetry.geospatial_soil_estimate?.status === 'available') && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10, marginTop: 10 }}>
+              {geoTelemetry.seasonal_climatology && (
+                <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 10, padding: '9px 12px' }}>
+                  <div className="font-mono" style={{ fontSize: '0.6rem', color: 'var(--info)', letterSpacing: '0.06em', marginBottom: 4 }}>
+                    NASA POWER 10-YR SEASONAL CLIMATOLOGY &amp; GDD
+                  </div>
+                  <div className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--text-strong)', lineHeight: 1.55 }}>
+                    Rabi GDD₅: <strong>{geoTelemetry.seasonal_climatology.rabi_nov_apr?.gdd_base5_c_days}</strong> • Rain {geoTelemetry.seasonal_climatology.rabi_nov_apr?.cumulative_rainfall_mm} mm
+                    <br />
+                    Kharif GDD₁₀: <strong>{geoTelemetry.seasonal_climatology.kharif_may_oct?.gdd_base10_c_days}</strong> • Rain {geoTelemetry.seasonal_climatology.kharif_may_oct?.cumulative_rainfall_mm} mm • Peak {geoTelemetry.seasonal_climatology.peak_monthly_tmax_c}°C
+                  </div>
+                </div>
+              )}
+              {geoTelemetry.geospatial_soil_estimate?.status === 'available' && (
+                <div style={{ background: 'var(--card-inner)', border: '1px solid var(--border)', borderRadius: 10, padding: '9px 12px' }}>
+                  <div className="font-mono" style={{ fontSize: '0.6rem', color: 'var(--accent-amber-text)', letterSpacing: '0.06em', marginBottom: 4 }}>
+                    ISRIC SOILGRIDS 2.0 (MODELLED 0–15cm — NEVER OVERWRITES LAB)
+                  </div>
+                  <div className="font-mono" style={{ fontSize: '0.72rem', color: 'var(--text-strong)', lineHeight: 1.55 }}>
+                    Est. pH <strong>{geoTelemetry.geospatial_soil_estimate.estimated_ph_h2o ?? '—'}</strong> • SOC <strong>{geoTelemetry.geospatial_soil_estimate.estimated_organic_carbon_pct ?? '—'}%</strong> • CEC <strong>{geoTelemetry.geospatial_soil_estimate.estimated_cec_cmol_kg ?? '—'}</strong> cmol+/kg
+                    <br />
+                    Clay {geoTelemetry.geospatial_soil_estimate.estimated_clay_pct ?? '—'}% • Sand {geoTelemetry.geospatial_soil_estimate.estimated_sand_pct ?? '—'}% • BD {geoTelemetry.geospatial_soil_estimate.estimated_bulk_density_g_cm3 ?? '—'} g/cm³
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
