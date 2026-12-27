@@ -2,6 +2,7 @@
 
 > **Group No. 7 — Soil Fertility Classification & Crop Recommendation System**  
 > **Team Members:** Amna Rehman (Leader), Hadia Imran, Maham Munir, Sibgha Mushtaq, M. Talal, Tayyaba, Samra Khalid, M. Haris, Momina Imran, M. Usman Amjad  
+> **Live Production App:** [https://terramind-922g.onrender.com](https://terramind-922g.onrender.com/) | **Live Health & Telemetry:** [/healthz](https://terramind-922g.onrender.com/healthz) · [/api/system/version](https://terramind-922g.onrender.com/api/system/version)  
 > **Release:** `v4.0.0-production-intelligence` | **Rules:** `TM-AGRO-2.0.0` | **Crop KB:** `TM-CROP-KB-3.2.0` (**45 Global Crops**) | **Governance:** `TM-GOV-3.3.0`  
 > **Complete V4 Documentation & Viva Guide:** [TerraMind_Complete_Documentation_and_Viva_Guide_v4.docx](docs/TerraMind_Complete_Documentation_and_Viva_Guide_v4.docx) | **External Validation Protocol:** [TERRAMIND_V33_EXTERNAL_VALIDATION_PROTOCOL.md](docs/TERRAMIND_V33_EXTERNAL_VALIDATION_PROTOCOL.md)
 
@@ -72,7 +73,7 @@ TerraMind runs **100% free out of the box** (NASA POWER, Open-Meteo, ISRIC SoilG
 ### Deploy & Verify on Render
 ```bash
 git push origin master --tags
-curl https://<your-render-service>.onrender.com/api/system/version
+curl https://terramind-922g.onrender.com/api/system/version
 ```
 
 ### Local Development
@@ -87,10 +88,10 @@ dotnet run --project TerraMind.Server
 
 ---
 
-## 6. Automated Verification Suite (**90 / 90 Passing**)
+## 6. Automated Verification Suite (**91 / 91 Passing**)
 
 | Test Suite | Command | Verified Result |
 |---|---|---|
 | **Python AI, Scientific Rules, Property Suite, V3.2–V4.0 Audits & FastAPI** | `.\TerraMind.AI\.venv\Scripts\python.exe -m pytest TerraMind.AI\tests -v` | **43 / 43 Passed** |
-| **.NET 10 Backend, Security, 500/500 Parity, Telemetry, Audit Bundle & Latency** | `dotnet test TerraMind.Tests/TerraMind.Tests.csproj` | **36 / 36 Passed** |
+| **.NET 10 Backend, Security, 500/500 Parity, Bounded Cache, Telemetry, Audit Bundle & Latency** | `dotnet test TerraMind.Tests/TerraMind.Tests.csproj` | **37 / 37 Passed** |
 | **React 19 Frontend UI, Router, Modal, Charts & MFA QR** | `npm run lint && npx vitest run && npm run build` | **11 / 11 Passed (0 Lint Errors)** |
