@@ -12,6 +12,7 @@ WORKDIR /src
 COPY TerraMind.Server/TerraMind.Server.csproj TerraMind.Server/
 RUN dotnet restore TerraMind.Server/TerraMind.Server.csproj
 COPY TerraMind.Server/ TerraMind.Server/
+RUN rm -rf TerraMind.Server/wwwroot
 COPY --from=client-build /src/terramind.client/dist TerraMind.Server/wwwroot
 RUN dotnet publish TerraMind.Server/TerraMind.Server.csproj -c Release -o /app/publish --no-restore
 
