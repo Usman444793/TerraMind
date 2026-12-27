@@ -987,6 +987,9 @@ button {
 }
 .leaflet-pane { z-index: 400; }
 .leaflet-tile-pane { z-index: 200; }
+.tm-map-dark-tiles .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%);
+}
 .leaflet-overlay-pane { z-index: 400; }
 .leaflet-shadow-pane { z-index: 500; }
 .leaflet-marker-pane { z-index: 600; }

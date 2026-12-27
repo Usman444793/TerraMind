@@ -4,27 +4,23 @@ import { useTheme } from '../context/ThemeContext';
 import { IconMap } from './Icons';
 
 const TILE_PROVIDERS = {
-  streetLight: {
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    options: { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }
-  },
-  streetDark: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    options: { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }
+  street: {
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    options: { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }
   },
   satellite: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     options: { maxZoom: 18, attribution: 'Tiles &copy; Esri — World Imagery' }
   },
-  osmFallback: {
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    options: { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }
+  topoFallback: {
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    options: { subdomains: 'abc', maxZoom: 17, attribution: '&copy; OpenStreetMap contributors, &copy; OpenTopoMap' }
   }
 };
 
 /**
- * Interactive 100% Free Geospatial Farm Plot Map (CARTO / OpenStreetMap + Esri Satellite).
- * Theme-aware (Light/Dark) with automatic OSM tile fallback and ResizeObserver layout sync.
+ * Interactive 100% Free Geospatial Farm Plot Map (OpenStreetMap + Esri World Imagery Satellite).
+ * Zero API keys required; theme-aware (Light/Dark CSS tile tone) with automatic OpenTopoMap fallback.
  */
 export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspectSample }) {
   const { theme } = useTheme();
@@ -91,7 +87,7 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 2. Swap tile layer cleanly on theme or Street/Satellite toggle, with automatic OSM fallback
+  // 2. Swap tile layer cleanly on Street/Satellite toggle, with automatic OpenTopoMap fallback
   useEffect(() => {
     const map = instanceRef.current;
     if (!map) return;
@@ -101,12 +97,7 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
       tileLayerRef.current = null;
     }
 
-    const providerKey =
-      mapStyle === 'satellite'
-        ? 'satellite'
-        : theme === 'light'
-          ? 'streetLight'
-          : 'streetDark';
+    const providerKey = mapStyle === 'satellite' ? 'satellite' : 'street';
     const provider = TILE_PROVIDERS[providerKey];
 
     let fellBack = false;
@@ -116,7 +107,7 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
       fellBack = true;
       try {
         map.removeLayer(tileLayer);
-        const fb = L.tileLayer(TILE_PROVIDERS.osmFallback.url, TILE_PROVIDERS.osmFallback.options).addTo(map);
+        const fb = L.tileLayer(TILE_PROVIDERS.topoFallback.url, TILE_PROVIDERS.topoFallback.options).addTo(map);
         tileLayerRef.current = fb;
       } catch {
         // ignore
@@ -124,7 +115,7 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
     });
     tileLayer.addTo(map);
     tileLayerRef.current = tileLayer;
-  }, [theme, mapStyle]);
+  }, [mapStyle]);
 
   // 3. Render GPS plot pins & smoothly recenter without destroying map tiles
   useEffect(() => {
@@ -249,6 +240,7 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
 
       <div
         ref={mapRef}
+        className={mapStyle === 'street' && theme === 'dark' ? 'tm-map-dark-tiles' : undefined}
         aria-label="Interactive farm plot locations map"
         style={{
           width: '100%',
