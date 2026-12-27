@@ -1,4 +1,4 @@
-const CACHE_NAME = 'terramind-pwa-v5';
+const CACHE_NAME = 'terramind-pwa-v6';
 const SHELL_ASSETS = ['/favicon.svg', '/manifest.webmanifest', '/images/hero-obsidian.jpg'];
 
 self.addEventListener('install', (event) => {

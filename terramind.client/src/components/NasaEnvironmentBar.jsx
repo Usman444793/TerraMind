@@ -239,7 +239,7 @@ export function NasaEnvironmentBar({
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 10, fontSize: '0.74rem', color: 'var(--chrome)' }}>
             <span>
               Locked Location: <strong style={{ color: 'var(--text-strong)' }}>{geoTelemetry.resolved_location}</strong>{' '}
-              <span className="font-mono" style={{ color: 'var(--muted)' }}>
+              <span className="font-mono" dir="ltr" style={{ color: 'var(--muted)', display: 'inline-block' }}>
                 ({geoTelemetry.latitude}°, {geoTelemetry.longitude}°{geoTelemetry.elevation_m != null ? ` • ${geoTelemetry.elevation_m}m elev` : ''})
               </span>
             </span>

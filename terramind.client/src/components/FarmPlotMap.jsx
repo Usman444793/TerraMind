@@ -30,8 +30,17 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
   const tileLayerRef = useRef(null);
   const layerRef = useRef(null);
 
-  const activeLat = Number(activeSample?.environmentalTelemetry?.latitude ?? geoTelemetry?.latitude ?? 30.1575);
-  const activeLon = Number(activeSample?.environmentalTelemetry?.longitude ?? geoTelemetry?.longitude ?? 71.5249);
+  const hasLiveGeo =
+    Number.isFinite(Number(geoTelemetry?.latitude)) &&
+    Number.isFinite(Number(geoTelemetry?.longitude));
+  const sampleLat = Number(activeSample?.environmentalTelemetry?.latitude);
+  const sampleLon = Number(activeSample?.environmentalTelemetry?.longitude);
+  const hasSampleGeo = Number.isFinite(sampleLat) && Number.isFinite(sampleLon);
+
+  // Always prioritize newly synced Live NASA / GPS coordinates when present so map stays synchronized
+  const activeLat = hasLiveGeo ? Number(geoTelemetry.latitude) : hasSampleGeo ? sampleLat : 30.1575;
+  const activeLon = hasLiveGeo ? Number(geoTelemetry.longitude) : hasSampleGeo ? sampleLon : 71.5249;
+  const boundsRef = useRef([]);
 
   // 1. Create Leaflet map instance once + ResizeObserver to prevent blank-tile sizing glitches
   useEffect(() => {
@@ -126,12 +135,12 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
     layer.clearLayers();
     const bounds = [];
 
-    const makeCircle = (lat, lon, score, label, subtitle, sampleId = null) => {
+    const makeCircle = (lat, lon, score, label, subtitle, sampleId = null, strokeColor = '#FFFFFF') => {
       const color = score >= 75 ? '#22C55E' : score >= 50 ? '#F59E0B' : '#DC2626';
       const marker = L.circleMarker([lat, lon], {
         radius: 10,
         fillColor: color,
-        color: '#FFFFFF',
+        color: strokeColor,
         weight: 2.5,
         opacity: 1,
         fillOpacity: 0.92
@@ -149,15 +158,36 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
       bounds.push([lat, lon]);
     };
 
-    makeCircle(
-      activeLat,
-      activeLon,
-      Number(activeSample?.soilHealthScore ?? 80),
-      activeSample?.sampleCode ? `Active: ${activeSample.sampleCode}` : (geoTelemetry?.resolved_location || 'Selected Farm Location'),
-      activeSample
-        ? `Health: <strong>${Math.round(activeSample.soilHealthScore)}/100</strong> • Crop: <strong>${String(activeSample.topRecommendedCrop || '').replace(/_/g, ' ')}</strong><br/>pH ${activeSample.ph} • EC ${activeSample.ec} dS/m`
-        : `GPS: ${activeLat.toFixed(4)}°, ${activeLon.toFixed(4)}°<br/>Soil Moisture: ${geoTelemetry?.soil_moisture_m3_m3 ?? '—'} m³/m³`
-    );
+    // Plot primary focus marker: live synced NASA/GPS location if active, otherwise active sample
+    if (hasLiveGeo) {
+      makeCircle(
+        activeLat,
+        activeLon,
+        Number(activeSample?.soilHealthScore ?? 85),
+        geoTelemetry?.resolved_location ? `Live NASA Sync: ${geoTelemetry.resolved_location}` : 'Live GPS / NASA Location',
+        `GPS: ${activeLat.toFixed(4)}°, ${activeLon.toFixed(4)}°<br/>Soil Moisture: <strong>${geoTelemetry?.soil_moisture_m3_m3 ?? '—'} m³/m³</strong> • Temp: <strong>${geoTelemetry?.temperature ?? '—'}°C</strong>`,
+        null,
+        '#38BDF8'
+      );
+    }
+
+    if (hasSampleGeo && (!hasLiveGeo || Math.abs(sampleLat - activeLat) > 0.005 || Math.abs(sampleLon - activeLon) > 0.005)) {
+      makeCircle(
+        sampleLat,
+        sampleLon,
+        Number(activeSample?.soilHealthScore ?? 80),
+        activeSample?.sampleCode ? `Active: ${activeSample.sampleCode}` : 'Active Soil Sample',
+        `Health: <strong>${Math.round(activeSample.soilHealthScore)}/100</strong> • Crop: <strong>${String(activeSample.topRecommendedCrop || '').replace(/_/g, ' ')}</strong><br/>pH ${activeSample.ph} • EC ${activeSample.ec} dS/m`
+      );
+    } else if (!hasLiveGeo && !hasSampleGeo) {
+      makeCircle(
+        activeLat,
+        activeLon,
+        Number(activeSample?.soilHealthScore ?? 80),
+        activeSample?.sampleCode ? `Active: ${activeSample.sampleCode}` : 'Default Agricultural Focus',
+        `GPS: ${activeLat.toFixed(4)}°, ${activeLon.toFixed(4)}°`
+      );
+    }
 
     samples.forEach((s) => {
       const lat = Number(s?.environmentalTelemetry?.latitude);
@@ -174,17 +204,15 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
       }
     });
 
-    if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 11, animate: false });
-    } else if (bounds.length === 1) {
-      map.setView(bounds[0], 10, { animate: false });
-    }
+    boundsRef.current = bounds;
+    // Always center directly on the active / newly synced NASA location so live GPS sync never gets hijacked by older plots
+    map.setView([activeLat, activeLon], hasLiveGeo ? 11 : 10, { animate: false });
     try {
       map.invalidateSize(false);
     } catch {
       // ignore
     }
-  }, [activeLat, activeLon, activeSample, geoTelemetry, samples, onInspectSample]);
+  }, [activeLat, activeLon, hasLiveGeo, hasSampleGeo, sampleLat, sampleLon, activeSample, geoTelemetry, samples, onInspectSample]);
 
   return (
     <div className="glass-panel" style={{ padding: 20 }}>
@@ -230,6 +258,32 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
               Satellite
             </button>
           </div>
+          {samples.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const map = instanceRef.current;
+                if (map && boundsRef.current.length > 1) {
+                  map.fitBounds(boundsRef.current, { padding: [36, 36], maxZoom: 11, animate: false });
+                } else if (map) {
+                  map.setView([activeLat, activeLon], 11, { animate: false });
+                }
+              }}
+              className="font-mono"
+              style={{
+                padding: '4px 10px',
+                fontSize: '0.66rem',
+                fontWeight: 700,
+                borderRadius: 999,
+                border: '1px solid var(--border)',
+                cursor: 'pointer',
+                background: 'var(--card-inner)',
+                color: 'var(--chrome)'
+              }}
+            >
+              Fit All Plots
+            </button>
+          )}
           <div className="font-mono" style={{ display: 'flex', gap: 10, fontSize: '0.68rem', color: 'var(--chrome)' }}>
             <span><span style={{ color: '#22C55E' }}>●</span> Optimal (75+)</span>
             <span><span style={{ color: '#F59E0B' }}>●</span> Moderate (50–74)</span>
@@ -238,22 +292,32 @@ export function FarmPlotMap({ geoTelemetry, activeSample, samples = [], onInspec
         </div>
       </div>
 
+      {/* Wrapper carries dark-tile CSS class so React never overwrites Leaflet's own .leaflet-container class on mapRef */}
       <div
-        ref={mapRef}
-        className={mapStyle === 'street' && theme === 'dark' ? 'tm-map-dark-tiles' : undefined}
-        aria-label="Interactive farm plot locations map"
+        className={mapStyle === 'street' && theme === 'dark' ? 'tm-map-dark-tiles' : ''}
         style={{
+          position: 'relative',
           width: '100%',
           height: 310,
           borderRadius: 12,
           overflow: 'hidden',
           border: '1px solid var(--border)',
+          isolation: 'isolate',
           zIndex: 1
         }}
-      />
+      >
+        <div
+          ref={mapRef}
+          aria-label="Interactive farm plot locations map"
+          style={{ width: '100%', height: '100%' }}
+        />
+      </div>
 
       <div className="font-mono" style={{ marginTop: 10, fontSize: '0.7rem', color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <span>Active Focus: {activeLat.toFixed(4)}°N, {activeLon.toFixed(4)}°E</span>
+        <span dir="ltr">
+          Active Focus: {activeLat.toFixed(4)}°N, {activeLon.toFixed(4)}°E
+          {hasLiveGeo && geoTelemetry?.resolved_location ? ` (${geoTelemetry.resolved_location})` : ''}
+        </span>
         <span>Click markers for soil telemetry • Private to your individual account</span>
       </div>
     </div>
