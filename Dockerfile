@@ -23,6 +23,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 
     && rm -rf /var/lib/apt/lists/*
 COPY --from=server-build /app/publish .
 COPY TerraMind.AI/data/threshold_governance.json /app/data/threshold_governance.json
+COPY TerraMind.AI/data/dataset_provenance_manifest.json /app/data/dataset_provenance_manifest.json
+COPY TerraMind.AI/artifacts/model_registry.json /app/artifacts/model_registry.json
+COPY TerraMind.AI/artifacts/benchmarks.json /app/artifacts/benchmarks.json
 RUN chown -R app:app /app
 USER app
 

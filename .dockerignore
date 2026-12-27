@@ -3,7 +3,15 @@
 .vs
 docs
 TerraMind.Tests
-TerraMind.AI
+TerraMind.AI/*
+!TerraMind.AI/data
+TerraMind.AI/data/*
+!TerraMind.AI/data/threshold_governance.json
+!TerraMind.AI/data/dataset_provenance_manifest.json
+!TerraMind.AI/artifacts
+TerraMind.AI/artifacts/*
+!TerraMind.AI/artifacts/model_registry.json
+!TerraMind.AI/artifacts/benchmarks.json
 terramind.client/node_modules
 terramind.client/dist
 **/bin
